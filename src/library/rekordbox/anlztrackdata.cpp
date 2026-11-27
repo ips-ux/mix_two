@@ -143,12 +143,9 @@ bool limitMemoryCues(QList<AnlzCue>* pCues, std::optional<quint32> mainCueMs) {
 
 } // namespace
 
-std::optional<AnlzTrackData> anlzTrackDataFrom(const Track& track,
-        const ConstWaveformPointer& pWaveform,
-        const QString& stickPath,
-        int timingOffsetMs,
-        QStringList* pWarnings,
-        QString* pErrorMessage) {
+// AI-generated (Claude Code). Start of AI-generated text.
+std::optional<AnlzTrackData> anlzCuesAndGridFrom(
+        const Track& track, QStringList* pWarnings, QString* pErrorMessage) {
     const auto fail = [&](const QString& message) {
         if (pErrorMessage) {
             *pErrorMessage = message;
@@ -160,27 +157,14 @@ std::optional<AnlzTrackData> anlzTrackDataFrom(const Track& track,
     if (!sampleRate.isValid()) {
         return fail(kNoSampleRateMessage);
     }
-    // The analyser attaches a waveform that is filled with zeros before it
-    // has processed the track, so a waveform that is not complete is no
-    // waveform.
-    if (!pWaveform || pWaveform->getDataSize() == 0 ||
-            pWaveform->getCompletion() < pWaveform->getDataSize()) {
-        return fail(kNoWaveformMessage);
-    }
-
     AnlzTrackData data;
-    data.stickPath = stickPath;
     data.sampleRate = sampleRate;
     data.frames = static_cast<SINT>(std::lround(track.getDuration() * sampleRate.value()));
     if (data.frames <= 0) {
         return fail(kNoWaveformMessage);
     }
-    data.timingOffsetMs = timingOffsetMs;
-    data.waveforms = anlzWaveformsFrom(*pWaveform, data.frames, sampleRate);
-    if (data.waveforms.detailEntries == 0) {
-        return fail(kNoWaveformMessage);
-    }
     gridFrom(track.getBeats(), data.frames, sampleRate, &data);
+// End of AI-generated text.
 
     bool hasHotCuesAboveH = false;
     std::optional<quint32> mainCueMs;
@@ -255,6 +239,43 @@ std::optional<AnlzTrackData> anlzTrackDataFrom(const Track& track,
                     "The track has more than 10 memory cues. "
                     "The first 10 are written."));
         }
+    }
+    return data;
+}
+
+std::optional<AnlzTrackData> anlzTrackDataFrom(const Track& track,
+        const ConstWaveformPointer& pWaveform,
+        const QString& stickPath,
+        int timingOffsetMs,
+        QStringList* pWarnings,
+        QString* pErrorMessage) {
+    const auto fail = [&](const QString& message) {
+        if (pErrorMessage) {
+            *pErrorMessage = message;
+        }
+        return std::optional<AnlzTrackData>();
+    };
+
+    if (!track.getSampleRate().isValid()) {
+        return fail(kNoSampleRateMessage);
+    }
+    // The analyser attaches a waveform that is filled with zeros before it
+    // has processed the track, so a waveform that is not complete is no
+    // waveform.
+    if (!pWaveform || pWaveform->getDataSize() == 0 ||
+            pWaveform->getCompletion() < pWaveform->getDataSize()) {
+        return fail(kNoWaveformMessage);
+    }
+
+    auto data = anlzCuesAndGridFrom(track, pWarnings, pErrorMessage);
+    if (!data) {
+        return data;
+    }
+    data->stickPath = stickPath;
+    data->timingOffsetMs = timingOffsetMs;
+    data->waveforms = anlzWaveformsFrom(*pWaveform, data->frames, data->sampleRate);
+    if (data->waveforms.detailEntries == 0) {
+        return fail(kNoWaveformMessage);
     }
     return data;
 }

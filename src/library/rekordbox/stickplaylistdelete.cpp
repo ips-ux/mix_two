@@ -151,42 +151,49 @@ QString stickDeleteSummary(const StickDeleteOutcome& outcome) {
     return lines.join(QLatin1Char('\n'));
 }
 
-DlpLibraryCheck dlpFileNameAndSizeCheck(
+DlpLibraryFileMatch dlpFileNameAndSizeMatch(
         const QString& stickRoot, const LibraryFilesOfSize& filesOfSize) {
-    return [root = cleanRoot(stickRoot), filesOfSize](const DlpRemovedTrack& track) {
-        if (!filesOfSize || track.stickPath.isEmpty()) {
-            return false;
+    return [root = cleanRoot(stickRoot),
+                   filesOfSize](const QString& stickPath) -> std::optional<LibraryFileRef> {
+        if (!filesOfSize || stickPath.isEmpty()) {
+            return std::nullopt;
         }
-        const QFileInfo stickFile(root + track.stickPath);
+        const QFileInfo stickFile(root + stickPath);
         if (!stickFile.isFile()) {
-            return false;
+            return std::nullopt;
         }
         // The export copies the bytes, so the size is the same.
         const QList<LibraryFileRef> candidates = filesOfSize(stickFile.size());
         if (candidates.isEmpty()) {
-            return false;
+            return std::nullopt;
         }
         // The name that the export gives the copy.
         for (const LibraryFileRef& candidate : candidates) {
             if (fatSafeName(candidate.fileName)
                             .compare(stickFile.fileName(), Qt::CaseInsensitive) == 0) {
-                return true;
+                return candidate;
             }
         }
         // Another name: compare the bytes. Only files of the same size get
         // here, so this reads few files.
         const QByteArray stickHash = fileHash(stickFile.filePath());
         if (stickHash.isEmpty()) {
-            return false;
+            return std::nullopt;
         }
         for (const LibraryFileRef& candidate : candidates) {
             if (QFileInfo(candidate.location).size() == stickFile.size() &&
                     fileHash(candidate.location) == stickHash) {
-                return true;
+                return candidate;
             }
         }
-        return false;
+        return std::nullopt;
     };
+}
+
+DlpLibraryCheck dlpFileNameAndSizeCheck(
+        const QString& stickRoot, const LibraryFilesOfSize& filesOfSize) {
+    return [match = dlpFileNameAndSizeMatch(stickRoot, filesOfSize)](
+                   const DlpRemovedTrack& track) { return match(track.stickPath).has_value(); };
 }
 
 } // namespace rekordbox

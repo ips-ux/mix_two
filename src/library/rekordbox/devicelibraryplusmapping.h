@@ -29,6 +29,12 @@ int dlpFileType(const QString& fileExtension);
 /// The ANLZ writer uses it for memory cues.
 int dlpColorId(const std::optional<QRgb>& color);
 
+// AI-generated (Claude Code). Start of AI-generated text.
+/// The RGB value of the rekordbox colour with this ID (1-8); no value for 0
+/// or an unknown ID. dlpColorId() of the result gives the ID again.
+std::optional<QRgb> dlpColorRgb(int colorId);
+// End of AI-generated text.
+
 /// The key as Lancelot text (`8A` for A minor, `8B` for C major). An empty
 /// string for an invalid key.
 QString dlpKeyName(track::io::key::ChromaticKey key);

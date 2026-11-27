@@ -86,5 +86,14 @@ std::optional<AnlzTrackData> anlzTrackDataFrom(const Track& track,
         QStringList* pWarnings,
         QString* pErrorMessage);
 
+// AI-generated (Claude Code). Start of AI-generated text.
+/// Mix Two: the part of anlzTrackDataFrom() that needs no waveform: the
+/// sample rate, the length, the beat grid, the hot cues and the memory cues
+/// and loops, with the same rules. "Update from stick" compares a stick with
+/// these values, so that the export and the compare cannot differ.
+std::optional<AnlzTrackData> anlzCuesAndGridFrom(
+        const Track& track, QStringList* pWarnings, QString* pErrorMessage);
+// End of AI-generated text.
+
 } // namespace rekordbox
 } // namespace mixxx

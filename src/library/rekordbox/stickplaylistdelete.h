@@ -2,6 +2,7 @@
 // AI-generated (Claude Code). Start of AI-generated text.
 
 #include <functional>
+#include <optional>
 
 #include <QList>
 #include <QString>
@@ -94,6 +95,8 @@ struct LibraryFileRef {
     QString location;
     /// The file name, without the folder.
     QString fileName;
+    /// The ID of the track in the library; 0 when the caller does not know it.
+    qint64 trackId = 0;
 };
 
 /// Gives the library files with this size in bytes (the `filesize` column of
@@ -109,6 +112,15 @@ using LibraryFilesOfSize = std::function<QList<LibraryFileRef>(qint64 sizeInByte
 ///   different way.
 /// A track whose file is not on the stick is not in the library.
 DlpLibraryCheck dlpFileNameAndSizeCheck(
+        const QString& stickRoot, const LibraryFilesOfSize& filesOfSize);
+
+/// Gives the library file that the check of dlpFileNameAndSizeCheck() finds
+/// for a stick path (from the root of the stick), or no value.
+using DlpLibraryFileMatch = std::function<std::optional<LibraryFileRef>(const QString& stickPath)>;
+
+/// The same check as dlpFileNameAndSizeCheck(), but it gives the library
+/// file (with its track ID) that has the same file.
+DlpLibraryFileMatch dlpFileNameAndSizeMatch(
         const QString& stickRoot, const LibraryFilesOfSize& filesOfSize);
 
 } // namespace rekordbox

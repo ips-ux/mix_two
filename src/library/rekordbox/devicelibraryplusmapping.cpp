@@ -207,6 +207,17 @@ int dlpFileType(const QString& fileExtension) {
     return 0;
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+std::optional<QRgb> dlpColorRgb(int colorId) {
+    for (const RekordboxColor& candidate : kRekordboxColors) {
+        if (candidate.id == colorId) {
+            return candidate.rgb;
+        }
+    }
+    return std::nullopt;
+}
+// End of AI-generated text.
+
 int dlpColorId(const std::optional<QRgb>& color) {
     if (!color.has_value() || (*color & 0xffffff) == 0) {
         return 0;

@@ -1,0 +1,874 @@
+// AI-generated (Claude Code). Start of AI-generated text.
+#include "library/rekordbox/stickupdate.h"
+
+#include <rekordbox_anlz.h>
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QMap>
+#include <algorithm>
+#include <cstdlib>
+#include <exception>
+#include <memory>
+#include <sstream>
+
+#include "library/rekordbox/anlzwriter.h"
+#include "library/rekordbox/devicelibraryplusdb.h"
+#include "library/rekordbox/devicelibraryplusmapping.h"
+#include "library/rekordbox/legacyfromdlp.h"
+#include "library/rekordbox/legacylibrary.h"
+#include "library/rekordbox/legacytodlp.h"
+#include "library/rekordbox/rekordboxbeats.h"
+#include "library/rekordbox/rekordboxconstants.h"
+#include "track/beats.h"
+#include "track/cue.h"
+#include "track/track.h"
+
+namespace mixxx {
+namespace rekordbox {
+
+namespace {
+
+const QString kPlusFile = QStringLiteral("/PIONEER/rekordbox/exportLibrary.db");
+const QString kLegacyFile = QStringLiteral("/PIONEER/rekordbox/export.pdb");
+
+QString text(const char* source) {
+    return QCoreApplication::translate("StickUpdate", source);
+}
+
+QString text(const char* source, int n) {
+    return QCoreApplication::translate("StickUpdate", source, nullptr, n);
+}
+
+QString cleanRoot(const QString& stickRoot) {
+    QString root = QDir::fromNativeSeparators(QDir::cleanPath(stickRoot));
+    while (root.endsWith(QLatin1Char('/'))) {
+        root.chop(1);
+    }
+    return root;
+}
+
+bool isSameTime(quint32 a, quint32 b) {
+    return std::abs(static_cast<qint64>(a) - static_cast<qint64>(b)) <=
+            static_cast<qint64>(kStickUpdateToleranceMs);
+}
+
+bool isSameEnd(const std::optional<quint32>& a, const std::optional<quint32>& b) {
+    if (a.has_value() != b.has_value()) {
+        return false;
+    }
+    return !a.has_value() || isSameTime(*a, *b);
+}
+
+bool isSameRgb(const std::optional<QRgb>& a, const std::optional<QRgb>& b) {
+    if (a.has_value() != b.has_value()) {
+        return false;
+    }
+    return !a.has_value() || (*a & 0xffffff) == (*b & 0xffffff);
+}
+
+bool isSameHotCue(const AnlzCue& a, const AnlzCue& b) {
+    return a.hotCue == b.hotCue && isSameTime(a.timeMs, b.timeMs) &&
+            isSameEnd(a.loopEndMs, b.loopEndMs) && a.comment == b.comment &&
+            isSameRgb(a.color, b.color);
+}
+
+/// A memory cue keeps one of the 8 colour IDs on the stick, so the IDs are
+/// compared.
+bool isSameMemoryCue(const AnlzCue& a, const AnlzCue& b) {
+    return isSameTime(a.timeMs, b.timeMs) && isSameEnd(a.loopEndMs, b.loopEndMs) &&
+            a.comment == b.comment && dlpColorId(a.color) == dlpColorId(b.color);
+}
+
+template<typename Same>
+bool isSameList(const QList<AnlzCue>& a, const QList<AnlzCue>& b, Same same) {
+    if (a.size() != b.size()) {
+        return false;
+    }
+    for (int i = 0; i < a.size(); ++i) {
+        if (!same(a[i], b[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+QList<AnlzCue> sortedHotCues(QList<AnlzCue> cues) {
+    std::stable_sort(cues.begin(), cues.end(), [](const AnlzCue& a, const AnlzCue& b) {
+        return a.hotCue < b.hotCue;
+    });
+    return cues;
+}
+
+/// The memory cues without an end (`loops` false) or with an end (`loops`
+/// true), by time.
+QList<AnlzCue> memoryCuesOf(const QList<AnlzCue>& cues, bool loops) {
+    QList<AnlzCue> result;
+    for (const AnlzCue& cue : cues) {
+        if (cue.loopEndMs.has_value() == loops) {
+            result.append(cue);
+        }
+    }
+    std::stable_sort(result.begin(), result.end(), [](const AnlzCue& a, const AnlzCue& b) {
+        return a.timeMs < b.timeMs;
+    });
+    return result;
+}
+
+bool isSameGrid(const QVector<StickBeat>& a, const QVector<StickBeat>& b) {
+    if (a.size() != b.size()) {
+        return false;
+    }
+    for (int i = 0; i < a.size(); ++i) {
+        if (!isSameTime(a[i].timeMs, b[i].timeMs) || a[i].bpmx100 != b[i].bpmx100) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/// The ms of a stick value without the MP3 offset; never below 0.
+quint32 withoutOffset(quint32 stickMs, int timingOffsetMs) {
+    const qint64 ms = static_cast<qint64>(stickMs) - timingOffsetMs;
+    return ms < 0 ? 0 : static_cast<quint32>(ms);
+}
+
+QString fromUtf16Be(const std::string& bytes) {
+    QString result;
+    for (size_t i = 0; i + 1 < bytes.size(); i += 2) {
+        const auto unit = static_cast<char16_t>(
+                (static_cast<unsigned char>(bytes[i]) << 8) |
+                static_cast<unsigned char>(bytes[i + 1]));
+        if (unit == 0) {
+            break;
+        }
+        result.append(QChar(unit));
+    }
+    return result;
+}
+
+QByteArray readFile(const QString& path) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return {};
+    }
+    return file.readAll();
+}
+
+/// Reads one ANLZ file into `pAnalysis`: the grid when `readGrid`, the cues
+/// when `readCues`. False when the file cannot be parsed.
+bool readAnlzFile(const QByteArray& bytes,
+        int timingOffsetMs,
+        bool readGrid,
+        bool readCues,
+        StickTrackAnalysis* pAnalysis) {
+    try {
+        std::istringstream stream(std::string(bytes.constData(), bytes.size()));
+        kaitai::kstream ks(&stream);
+        rekordbox_anlz_t anlz(&ks);
+        QList<AnlzCue> hotCues;
+        QList<AnlzCue> memoryCues;
+        bool hasExtendedCues = false;
+        for (const auto& section : *anlz.sections()) {
+            switch (section->fourcc()) {
+            case rekordbox_anlz_t::SECTION_TAGS_BEAT_GRID: {
+                if (!readGrid) {
+                    break;
+                }
+                auto* pTag = static_cast<rekordbox_anlz_t::beat_grid_tag_t*>(section->body());
+                for (const auto& beat : *pTag->beats()) {
+                    pAnalysis->beats.append(StickBeat{
+                            withoutOffset(beat->time(), timingOffsetMs),
+                            static_cast<int>(beat->tempo())});
+                }
+            } break;
+            case rekordbox_anlz_t::SECTION_TAGS_CUES: {
+                if (!readCues || hasExtendedCues) {
+                    break;
+                }
+                auto* pTag = static_cast<rekordbox_anlz_t::cue_tag_t*>(section->body());
+                const bool isHotCueList =
+                        pTag->type() == rekordbox_anlz_t::CUE_LIST_TYPE_HOT_CUES;
+                for (const auto& entry : *pTag->cues()) {
+                    AnlzCue cue;
+                    cue.hotCue = isHotCueList ? static_cast<int>(entry->hot_cue()) : 0;
+                    cue.timeMs = withoutOffset(entry->time(), timingOffsetMs);
+                    if (entry->type() == rekordbox_anlz_t::CUE_ENTRY_TYPE_LOOP) {
+                        cue.loopEndMs = withoutOffset(entry->loop_time(), timingOffsetMs);
+                    }
+                    (isHotCueList ? hotCues : memoryCues).append(cue);
+                }
+            } break;
+            case rekordbox_anlz_t::SECTION_TAGS_CUES_2: {
+                if (!readCues) {
+                    break;
+                }
+                if (!hasExtendedCues) {
+                    // The extended list has the comments and colours: it
+                    // replaces the plain list.
+                    hasExtendedCues = true;
+                    hotCues.clear();
+                    memoryCues.clear();
+                }
+                auto* pTag = static_cast<rekordbox_anlz_t::cue_extended_tag_t*>(section->body());
+                const bool isHotCueList =
+                        pTag->type() == rekordbox_anlz_t::CUE_LIST_TYPE_HOT_CUES;
+                for (const auto& entry : *pTag->cues()) {
+                    AnlzCue cue;
+                    cue.hotCue = isHotCueList ? static_cast<int>(entry->hot_cue()) : 0;
+                    cue.timeMs = withoutOffset(entry->time(), timingOffsetMs);
+                    if (entry->type() == rekordbox_anlz_t::CUE_ENTRY_TYPE_LOOP) {
+                        cue.loopEndMs = withoutOffset(entry->loop_time(), timingOffsetMs);
+                    }
+                    cue.comment = fromUtf16Be(entry->comment());
+                    if (isHotCueList) {
+                        cue.color = qRgb(static_cast<int>(entry->color_red()),
+                                static_cast<int>(entry->color_green()),
+                                static_cast<int>(entry->color_blue()));
+                    } else {
+                        cue.color = dlpColorRgb(static_cast<int>(entry->color_id()));
+                    }
+                    (isHotCueList ? hotCues : memoryCues).append(cue);
+                }
+            } break;
+            default:
+                break;
+            }
+        }
+        if (readCues) {
+            pAnalysis->hotCues = sortedHotCues(hotCues);
+            pAnalysis->memoryCues = memoryCues;
+            std::stable_sort(pAnalysis->memoryCues.begin(),
+                    pAnalysis->memoryCues.end(),
+                    [](const AnlzCue& a, const AnlzCue& b) { return a.timeMs < b.timeMs; });
+        }
+        return true;
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
+/// The libraries of a stick, read once.
+struct StickLibraries {
+    std::optional<LegacyLibrary> plus;
+    /// The rows of the Device Library Plus by path, for the library IDs.
+    QHash<QString, DlpContentRef> plusRows;
+    std::optional<LegacyLibrary> legacy;
+};
+
+StickLibraries readStickLibraries(const QString& root, bool readLegacyToo, QString* pError) {
+    StickLibraries result;
+    QStringList errors;
+    if (QFileInfo(root + kPlusFile).isFile()) {
+        QString error;
+        auto pDb = DeviceLibraryPlusDb::open(root, &error);
+        if (pDb) {
+            result.plus = legacyFromDlp(*pDb, &error);
+            const QList<DlpContentRef> rows = pDb->listContents();
+            for (const DlpContentRef& row : rows) {
+                result.plusRows.insert(row.path, row);
+            }
+        }
+        if (!result.plus) {
+            errors.append(error);
+        }
+    }
+    if ((readLegacyToo || !result.plus) && QFileInfo(root + kLegacyFile).isFile()) {
+        QString error;
+        const QByteArray bytes = readFile(root + kLegacyFile);
+        if (!bytes.isEmpty()) {
+            result.legacy = legacyLibraryFromPdb(bytes, &error);
+        }
+        if (!result.legacy) {
+            errors.append(error.isEmpty() ? text("Cannot read export.pdb.") : error);
+        }
+    }
+    if (!result.plus && !result.legacy && pError) {
+        *pError = errors.isEmpty()
+                ? text("The stick has no rekordbox library.")
+                : errors.join(QLatin1Char('\n'));
+    }
+    return result;
+}
+
+QHash<quint32, QString> artistNames(const LegacyLibrary& library) {
+    QHash<quint32, QString> names;
+    for (const LegacyNamedRow& row : library.artists) {
+        names.insert(row.id, row.name);
+    }
+    return names;
+}
+
+StickTrackRef refOf(const LegacyTrack& track,
+        const QHash<quint32, QString>& artists,
+        const QHash<QString, DlpContentRef>& plusRows) {
+    StickTrackRef ref;
+    ref.contentId = track.id;
+    ref.title = track.title;
+    ref.artist = artists.value(track.artistId);
+    ref.stickPath = track.filePath;
+    ref.analyzePath = track.analyzePath;
+    ref.fileSize = track.fileSize;
+    ref.colorId = static_cast<int>(track.colorId);
+    ref.rating = static_cast<int>(track.rating);
+    ref.comment = track.comment;
+    const auto row = plusRows.constFind(track.filePath);
+    if (row != plusRows.constEnd()) {
+        ref.contentId = row->id;
+        ref.masterDbId = row->masterDbId;
+        ref.masterContentId = row->masterContentId;
+    }
+    return ref;
+}
+
+QList<StickHistory> historiesOf(const LegacyLibrary& library,
+        StickHistorySource source,
+        const QHash<QString, DlpContentRef>& plusRows,
+        const std::function<std::optional<qint64>(const StickTrackRef&)>& findLibraryTrack) {
+    const QHash<quint32, QString> artists = artistNames(library);
+    QHash<quint32, const LegacyTrack*> tracks;
+    for (const LegacyTrack& track : library.tracks) {
+        tracks.insert(track.id, &track);
+    }
+    QList<LegacyHistoryEntry> entries = library.historyEntries;
+    std::stable_sort(entries.begin(),
+            entries.end(),
+            [](const LegacyHistoryEntry& a, const LegacyHistoryEntry& b) {
+                return a.entryIndex < b.entryIndex;
+            });
+    QList<StickHistory> result;
+    for (const LegacyHistoryPlaylist& playlist : library.historyPlaylists) {
+        StickHistory history;
+        history.name = playlist.name;
+        history.source = source;
+        for (const LegacyHistoryEntry& entry : std::as_const(entries)) {
+            if (entry.playlistId != playlist.id) {
+                continue;
+            }
+            const LegacyTrack* pTrack = tracks.value(entry.trackId);
+            if (!pTrack) {
+                continue;
+            }
+            const StickTrackRef ref = refOf(*pTrack, artists, plusRows);
+            StickHistoryTrack track;
+            track.title = ref.title;
+            track.artist = ref.artist;
+            track.stickPath = ref.stickPath;
+            if (findLibraryTrack) {
+                track.libraryTrackId = findLibraryTrack(ref);
+            }
+            history.tracks.append(track);
+        }
+        result.append(history);
+    }
+    return result;
+}
+
+QStringList pathsOf(const StickHistory& history) {
+    QStringList paths;
+    for (const StickHistoryTrack& track : history.tracks) {
+        paths.append(track.stickPath);
+    }
+    return paths;
+}
+
+audio::FramePos framesAt(audio::SampleRate sampleRate, quint32 ms) {
+    return audio::FramePos(sampleRate.value() * static_cast<double>(ms) / 1000.0);
+}
+
+audio::FramePos endFramesOf(audio::SampleRate sampleRate, const AnlzCue& cue) {
+    return cue.loopEndMs ? framesAt(sampleRate, *cue.loopEndMs) : audio::kInvalidFramePos;
+}
+
+void setLabelAndColor(const CuePointer& pCue, const AnlzCue& cue) {
+    if (!pCue) {
+        return;
+    }
+    pCue->setLabel(cue.comment);
+    if (cue.color) {
+        pCue->setColor(RgbColor(*cue.color & 0xffffff));
+    }
+}
+
+/// Removes the cues for which `matches` gives true.
+template<typename Matches>
+void removeCues(Track* pTrack, Matches matches) {
+    const QList<CuePointer> cues = pTrack->getCuePoints();
+    for (const CuePointer& pCue : cues) {
+        if (pCue && matches(*pCue)) {
+            pTrack->removeCue(pCue);
+        }
+    }
+}
+
+QString colorName(int colorId) {
+    switch (colorId) {
+    case 1:
+        return text("pink");
+    case 2:
+        return text("red");
+    case 3:
+        return text("orange");
+    case 4:
+        return text("yellow");
+    case 5:
+        return text("green");
+    case 6:
+        return text("aqua");
+    case 7:
+        return text("blue");
+    case 8:
+        return text("purple");
+    default:
+        return text("no colour");
+    }
+}
+
+QString onStickAndInLibrary(const QString& label, int onStick, int inLibrary) {
+    return text("%1: %2 on the stick, %3 in the library")
+            .arg(label, QString::number(onStick), QString::number(inLibrary));
+}
+
+int sizeOf(const QList<AnlzCue>& cues) {
+    return static_cast<int>(cues.size());
+}
+
+} // namespace
+
+StickTrackDiff compareStickWithLibrary(const QList<StickTrackRef>& stickTracks,
+        qint64 mixTwoMasterDbId,
+        const StickUpdateReaders& readers) {
+    StickTrackDiff diff;
+    for (const StickTrackRef& track : stickTracks) {
+        std::optional<qint64> libraryTrackId;
+        if (track.masterDbId == mixTwoMasterDbId && track.masterContentId > 0) {
+            libraryTrackId = track.masterContentId;
+        } else if (readers.findLibraryTrack) {
+            libraryTrackId = readers.findLibraryTrack(track);
+        }
+        if (!libraryTrackId) {
+            ++diff.tracksNotInLibrary;
+            continue;
+        }
+        std::optional<StickTrackAnalysis> onStick;
+        if (readers.readStickAnalysis) {
+            onStick = readers.readStickAnalysis(track);
+        }
+        std::optional<StickTrackAnalysis> inLibrary;
+        if (onStick && readers.readLibraryAnalysis) {
+            inLibrary = readers.readLibraryAnalysis(*libraryTrackId);
+        }
+        if (!onStick || !inLibrary) {
+            diff.unreadable.append(track.stickPath);
+            continue;
+        }
+        ++diff.tracksCompared;
+        if (inLibrary->hasTrackFields && !onStick->hasTrackFields) {
+            // The fields of the stick come from its row.
+            onStick->hasTrackFields = true;
+            onStick->colorId = track.colorId;
+            onStick->rating = track.rating;
+            onStick->comment = track.comment;
+        }
+        StickTrackChange change;
+        change.stickTrack = track;
+        change.libraryTrackId = *libraryTrackId;
+        change.hotCuesChanged = !isSameList(sortedHotCues(onStick->hotCues),
+                sortedHotCues(inLibrary->hotCues),
+                isSameHotCue);
+        change.memoryCuesChanged = !isSameList(memoryCuesOf(onStick->memoryCues, false),
+                memoryCuesOf(inLibrary->memoryCues, false),
+                isSameMemoryCue);
+        change.loopsChanged = !isSameList(memoryCuesOf(onStick->memoryCues, true),
+                memoryCuesOf(inLibrary->memoryCues, true),
+                isSameMemoryCue);
+        change.beatGridChanged = !isSameGrid(onStick->beats, inLibrary->beats);
+        if (onStick->hasTrackFields && inLibrary->hasTrackFields) {
+            change.colorChanged = onStick->colorId != inLibrary->colorId;
+            change.ratingChanged = onStick->rating != inLibrary->rating;
+            change.commentChanged = onStick->comment != inLibrary->comment;
+        }
+        if (change.hotCuesChanged || change.memoryCuesChanged || change.loopsChanged ||
+                change.beatGridChanged || change.colorChanged || change.ratingChanged ||
+                change.commentChanged) {
+            change.onStick = *onStick;
+            change.inLibrary = *inLibrary;
+            diff.changes.append(change);
+        }
+    }
+    return diff;
+}
+
+StickTrackAnalysis stickAnalysisFromAnlzData(const AnlzTrackData& data) {
+    StickTrackAnalysis analysis;
+    analysis.hotCues = sortedHotCues(data.hotCues);
+    analysis.memoryCues = data.memoryCues;
+    for (const GridBeat& beat : data.beats) {
+        analysis.beats.append(
+                StickBeat{anlz::msFromFrames(beat.position, data.sampleRate, 0), beat.tempo});
+    }
+    return analysis;
+}
+
+std::optional<StickTrackAnalysis> libraryAnalysisOf(const Track& track) {
+    const auto data = anlzCuesAndGridFrom(track, nullptr, nullptr);
+    if (!data) {
+        return std::nullopt;
+    }
+    StickTrackAnalysis analysis = stickAnalysisFromAnlzData(*data);
+    analysis.hasTrackFields = true;
+    const RgbColor::optional_t color = track.getColor();
+    analysis.colorId = dlpColorId(
+            color ? std::optional<QRgb>(static_cast<RgbColor::code_t>(*color)) : std::nullopt);
+    analysis.rating = std::clamp(track.getRating(), 0, 5);
+    analysis.comment = track.getComment();
+    return analysis;
+}
+
+std::optional<StickTrackAnalysis> readStickAnalysisFiles(
+        const QString& stickRoot, const QString& analyzePath, int timingOffsetMs) {
+    if (analyzePath.isEmpty() || !dlpIsSafeStickPath(analyzePath)) {
+        return std::nullopt;
+    }
+    const QString datPath = cleanRoot(stickRoot) + analyzePath;
+    const QByteArray dat = readFile(datPath);
+    if (dat.isEmpty()) {
+        return std::nullopt;
+    }
+    StickTrackAnalysis analysis;
+    const QString extPath = datPath.left(datPath.size() - 3) + QStringLiteral("EXT");
+    const QByteArray ext = QFileInfo(extPath).isFile() ? readFile(extPath) : QByteArray();
+    if (ext.isEmpty()) {
+        // Only the legacy file: it has both the grid and the cues.
+        if (!readAnlzFile(dat, timingOffsetMs, true, true, &analysis)) {
+            return std::nullopt;
+        }
+        return analysis;
+    }
+    if (!readAnlzFile(dat, timingOffsetMs, true, false, &analysis) ||
+            !readAnlzFile(ext, timingOffsetMs, false, true, &analysis)) {
+        return std::nullopt;
+    }
+    return analysis;
+}
+
+std::optional<QList<StickTrackRef>> readStickTracks(const QString& stickRoot, QString* pError) {
+    const QString root = cleanRoot(stickRoot);
+    const StickLibraries libraries = readStickLibraries(root, false, pError);
+    const std::optional<LegacyLibrary>& library = libraries.plus ? libraries.plus : libraries.legacy;
+    if (!library) {
+        return std::nullopt;
+    }
+    const QHash<quint32, QString> artists = artistNames(*library);
+    QList<StickTrackRef> tracks;
+    for (const LegacyTrack& track : library->tracks) {
+        StickTrackRef ref = refOf(track, artists, libraries.plusRows);
+        if (ref.fileSize <= 0) {
+            ref.fileSize = QFileInfo(root + ref.stickPath).size();
+        }
+        tracks.append(ref);
+    }
+    return tracks;
+}
+
+StickTakeResult applyStickAnalysis(
+        Track* pTrack, const StickTrackAnalysis& onStick, const StickTakePicks& picks) {
+    StickTakeResult result;
+    if (!pTrack) {
+        return result;
+    }
+    const audio::SampleRate sampleRate = pTrack->getSampleRate();
+    if (sampleRate.isValid()) {
+        if (picks.hotCues) {
+            removeCues(pTrack, [](const Cue& cue) {
+                return cue.getHotCue() != Cue::kNoHotCue &&
+                        (cue.getType() == CueType::HotCue || cue.getType() == CueType::Loop);
+            });
+            for (const AnlzCue& cue : onStick.hotCues) {
+                if (cue.hotCue < 1) {
+                    continue;
+                }
+                const CuePointer pCue = pTrack->createAndAddCue(
+                        cue.loopEndMs ? CueType::Loop : CueType::HotCue,
+                        cue.hotCue - 1,
+                        framesAt(sampleRate, cue.timeMs),
+                        endFramesOf(sampleRate, cue));
+                setLabelAndColor(pCue, cue);
+            }
+        }
+        const auto takeMemoryCues = [&](bool loops) {
+            removeCues(pTrack, [loops](const Cue& cue) {
+                return cue.getType() == CueType::MemoryCue &&
+                        cue.getStartAndEndPosition().endPosition.isValid() == loops;
+            });
+            const QList<AnlzCue> cues = memoryCuesOf(onStick.memoryCues, loops);
+            for (const AnlzCue& cue : cues) {
+                const CuePointer pCue = pTrack->createAndAddCue(CueType::MemoryCue,
+                        Cue::kNoHotCue,
+                        framesAt(sampleRate, cue.timeMs),
+                        endFramesOf(sampleRate, cue));
+                setLabelAndColor(pCue, cue);
+            }
+            return cues;
+        };
+        if (picks.memoryCues) {
+            const QList<AnlzCue> memoryCues = takeMemoryCues(false);
+            if (!memoryCues.isEmpty()) {
+                // The first memory cue is the cue point, where the players
+                // stop when they load the track.
+                pTrack->setMainCuePosition(framesAt(sampleRate, memoryCues.first().timeMs));
+            }
+        }
+        if (picks.loops) {
+            takeMemoryCues(true);
+        }
+        if (picks.beatGrid && !onStick.beats.isEmpty()) {
+            QVector<GridBeat> grid;
+            for (const StickBeat& beat : onStick.beats) {
+                grid.append(GridBeat{framesAt(sampleRate, beat.timeMs), beat.bpmx100});
+            }
+            const auto pBeats = beatsFromGrid(
+                    sampleRate, grid, mixxx::rekordboxconstants::beatsSubversion);
+            if (!pBeats || !pTrack->trySetBeats(pBeats)) {
+                result.beatGridRefused = true;
+            }
+        }
+    } else if (picks.beatGrid) {
+        result.beatGridRefused = true;
+    }
+    if (picks.color) {
+        const auto rgb = dlpColorRgb(onStick.colorId);
+        pTrack->setColor(rgb ? RgbColor::optional_t(RgbColor(*rgb & 0xffffff))
+                             : RgbColor::nullopt());
+    }
+    if (picks.rating) {
+        pTrack->setRating(onStick.rating);
+    }
+    if (picks.comment) {
+        pTrack->setComment(onStick.comment);
+    }
+    return result;
+}
+
+std::optional<QList<StickHistory>> readStickHistories(const QString& stickRoot,
+        const std::function<std::optional<qint64>(const StickTrackRef&)>& findLibraryTrack,
+        QString* pError) {
+    const QString root = cleanRoot(stickRoot);
+    const StickLibraries libraries = readStickLibraries(root, true, pError);
+    if (!libraries.plus && !libraries.legacy) {
+        return std::nullopt;
+    }
+    QList<StickHistory> result;
+    if (libraries.plus) {
+        result = historiesOf(*libraries.plus,
+                StickHistorySource::DeviceLibraryPlus,
+                libraries.plusRows,
+                findLibraryTrack);
+    }
+    if (libraries.legacy) {
+        const QList<StickHistory> legacy = historiesOf(*libraries.legacy,
+                StickHistorySource::Legacy,
+                libraries.plusRows,
+                findLibraryTrack);
+        for (const StickHistory& history : legacy) {
+            const QStringList paths = pathsOf(history);
+            bool inBoth = false;
+            for (StickHistory& plus : result) {
+                if (plus.source == StickHistorySource::DeviceLibraryPlus &&
+                        plus.name == history.name && pathsOf(plus) == paths) {
+                    plus.source = StickHistorySource::Both;
+                    inBoth = true;
+                    break;
+                }
+            }
+            if (!inBoth) {
+                // An older player writes history only to the legacy library.
+                result.append(history);
+            }
+        }
+    }
+    return result;
+}
+
+QList<StickUpdateItem> stickUpdateItems(
+        const StickTrackDiff& diff, const QList<StickHistory>& histories) {
+    QList<StickUpdateItem> items;
+    for (int i = 0; i < diff.changes.size(); ++i) {
+        const StickTrackChange& change = diff.changes[i];
+        const StickTrackAnalysis& onStick = change.onStick;
+        const StickTrackAnalysis& inLibrary = change.inLibrary;
+        const auto add = [&](StickUpdateItemKind kind, const QString& itemText) {
+            items.append(StickUpdateItem{kind, i, itemText, true});
+        };
+        if (change.hotCuesChanged) {
+            add(StickUpdateItemKind::HotCues,
+                    onStickAndInLibrary(text("Hot cues"),
+                            sizeOf(onStick.hotCues),
+                            sizeOf(inLibrary.hotCues)));
+        }
+        if (change.memoryCuesChanged) {
+            add(StickUpdateItemKind::MemoryCues,
+                    onStickAndInLibrary(text("Memory cues"),
+                            sizeOf(memoryCuesOf(onStick.memoryCues, false)),
+                            sizeOf(memoryCuesOf(inLibrary.memoryCues, false))));
+        }
+        if (change.loopsChanged) {
+            add(StickUpdateItemKind::Loops,
+                    onStickAndInLibrary(text("Memory loops"),
+                            sizeOf(memoryCuesOf(onStick.memoryCues, true)),
+                            sizeOf(memoryCuesOf(inLibrary.memoryCues, true))));
+        }
+        if (change.beatGridChanged) {
+            add(StickUpdateItemKind::BeatGrid,
+                    text("Beat grid: the grid on the stick is different"));
+        }
+        if (change.colorChanged) {
+            add(StickUpdateItemKind::Color,
+                    text("Track colour: %1 on the stick, %2 in the library")
+                            .arg(colorName(onStick.colorId), colorName(inLibrary.colorId)));
+        }
+        if (change.ratingChanged) {
+            add(StickUpdateItemKind::Rating,
+                    onStickAndInLibrary(text("Rating"), onStick.rating, inLibrary.rating));
+        }
+        if (change.commentChanged) {
+            add(StickUpdateItemKind::Comment,
+                    text("Comment on the stick: \"%1\"").arg(onStick.comment));
+        }
+    }
+    for (int i = 0; i < histories.size(); ++i) {
+        const StickHistory& history = histories[i];
+        const int count = static_cast<int>(history.tracks.size());
+        const int missing = static_cast<int>(std::count_if(history.tracks.cbegin(),
+                history.tracks.cend(),
+                [](const StickHistoryTrack& track) { return !track.libraryTrackId; }));
+        QString itemText = text("%1: %n track(s)", count).arg(history.name);
+        if (missing > 0) {
+            itemText += text(", %n not in your library", missing);
+        }
+        items.append(StickUpdateItem{StickUpdateItemKind::History, i, itemText, true});
+        if (missing > 0) {
+            items.append(StickUpdateItem{StickUpdateItemKind::AddHistoryTracks,
+                    i,
+                    text("Add the %n track(s) that are not in your library", missing),
+                    false});
+        }
+    }
+    return items;
+}
+
+StickUpdateChoice stickUpdateChoice(
+        const QList<StickUpdateItem>& items, const QList<bool>& ticked) {
+    StickUpdateChoice choice;
+    QMap<int, StickTakePicks> picks;
+    QSet<int> histories;
+    QList<int> addTracks;
+    for (int i = 0; i < items.size(); ++i) {
+        if (!ticked.value(i, false)) {
+            continue;
+        }
+        const StickUpdateItem& item = items[i];
+        switch (item.kind) {
+        case StickUpdateItemKind::HotCues:
+            picks[item.index].hotCues = true;
+            break;
+        case StickUpdateItemKind::MemoryCues:
+            picks[item.index].memoryCues = true;
+            break;
+        case StickUpdateItemKind::Loops:
+            picks[item.index].loops = true;
+            break;
+        case StickUpdateItemKind::BeatGrid:
+            picks[item.index].beatGrid = true;
+            break;
+        case StickUpdateItemKind::Color:
+            picks[item.index].color = true;
+            break;
+        case StickUpdateItemKind::Rating:
+            picks[item.index].rating = true;
+            break;
+        case StickUpdateItemKind::Comment:
+            picks[item.index].comment = true;
+            break;
+        case StickUpdateItemKind::History:
+            if (!histories.contains(item.index)) {
+                histories.insert(item.index);
+                choice.histories.append(item.index);
+            }
+            break;
+        case StickUpdateItemKind::AddHistoryTracks:
+            addTracks.append(item.index);
+            break;
+        }
+    }
+    for (auto it = picks.cbegin(); it != picks.cend(); ++it) {
+        if (it.value().any()) {
+            choice.tracks.append({it.key(), it.value()});
+        }
+    }
+    for (int index : std::as_const(addTracks)) {
+        if (histories.contains(index) && !choice.addTracksOfHistories.contains(index)) {
+            choice.addTracksOfHistories.append(index);
+        }
+    }
+    return choice;
+}
+
+QString stickHistoryPlaylistName(const QString& stickLabel,
+        const QString& historyName,
+        const std::function<bool(const QString&)>& nameIsUsed) {
+    const QString base = stickLabel.isEmpty()
+            ? historyName
+            : stickLabel + QLatin1Char(' ') + historyName;
+    QString name = base;
+    for (int n = 2; nameIsUsed && nameIsUsed(name); ++n) {
+        name = QStringLiteral("%1 (%2)").arg(base, QString::number(n));
+    }
+    return name;
+}
+
+StickChangesNotTaken findStickChangesNotTaken(const QHash<QString, QByteArray>& exportedHashes,
+        const std::function<QByteArray(const QString& stickPath)>& currentHash,
+        const QSet<QString>& seenHistories,
+        const QStringList& historiesNow) {
+    StickChangesNotTaken changes;
+    QStringList paths = exportedHashes.keys();
+    paths.sort();
+    for (const QString& path : std::as_const(paths)) {
+        const QByteArray now = currentHash ? currentHash(path) : QByteArray();
+        // A file that is gone is not a change that the library can take.
+        if (!now.isEmpty() && now != exportedHashes.value(path)) {
+            changes.changedTracks.append(path);
+        }
+    }
+    for (const QString& name : historiesNow) {
+        if (!seenHistories.contains(name) && !changes.newHistories.contains(name)) {
+            changes.newHistories.append(name);
+        }
+    }
+    return changes;
+}
+
+QString stickChangesNotTakenText(const StickChangesNotTaken& changes) {
+    if (changes.isEmpty()) {
+        return {};
+    }
+    QStringList parts;
+    if (!changes.changedTracks.isEmpty()) {
+        parts.append(text("%n track(s) with changed cues or beat grids",
+                static_cast<int>(changes.changedTracks.size())));
+    }
+    if (!changes.newHistories.isEmpty()) {
+        parts.append(text("%n new history list(s)", static_cast<int>(changes.newHistories.size())));
+    }
+    return text("This stick has changes that are not in your library: %1. "
+                "The export writes over these changes. "
+                "To keep them, use Update from stick first.")
+            .arg(parts.join(text(" and ")));
+}
+
+} // namespace rekordbox
+} // namespace mixxx
+// End of AI-generated text.
