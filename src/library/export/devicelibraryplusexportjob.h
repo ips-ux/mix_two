@@ -38,7 +38,9 @@ QString deviceLibraryPlusCompletionText(const DeviceLibraryPlusExportSummary& su
 // AI-generated (Claude Code). Start of AI-generated text.
 /// The main thread loads the tracks in groups (kTrackLoadGroupSize per call):
 /// only the track and the list of its waveform files. The worker reads and
-/// decodes the waveform file and loads the cover image.
+/// decodes the waveform file and loads the cover image. A group ends early
+/// when its loads took kTrackLoadTimeLimitUs: the main thread then paints and
+/// handles input before the next group.
 ///
 /// The track export is a pipeline: the job thread plans each track (its
 /// stick path) in the order of the tracks, a private thread pool prepares up
@@ -78,8 +80,17 @@ class DeviceLibraryPlusExportJob : public QThread {
         return m_trackLoadCallCount;
     }
 
+    /// For tests: one call into the main thread loads no more tracks once its
+    /// loads took this many microseconds (default kTrackLoadTimeLimitUs); it
+    /// loads at least one track. 0: no time limit. Call before start().
+    void setTrackLoadTimeLimit(int microseconds);
+
     /// The default number of tracks that one call into the main thread loads.
     static constexpr int kTrackLoadGroupSize = 8;
+    /// The default time after which a call into the main thread loads no more
+    /// tracks. One track takes about 1 ms; the file system can make one track
+    /// much slower while the export copies files.
+    static constexpr int kTrackLoadTimeLimitUs = 4000;
     // End of AI-generated text.
 
     // AI-generated (Claude Code). Start of AI-generated text.
@@ -175,6 +186,7 @@ class DeviceLibraryPlusExportJob : public QThread {
     rekordbox::DlpExportPlaylist m_loadedList;
     // AI-generated (Claude Code). Start of AI-generated text.
     int m_trackLoadGroupSize = kTrackLoadGroupSize;
+    int m_trackLoadTimeLimitUs = kTrackLoadTimeLimitUs;
     int m_trackLoadCallCount = 0;
     /// -1: defaultPrepareThreadCount().
     int m_prepareThreadCount = -1;

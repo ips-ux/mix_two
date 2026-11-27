@@ -1068,6 +1068,10 @@ TEST_P(DeviceLibraryPlusExportJobGroupTest, ExportsEveryTrackInOrder) {
 
     DeviceLibraryPlusExportJob job(nullptr, trackCollectionManager(), request());
     job.setTrackLoadGroupSize(groupSize);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // No time limit: the group size alone gives the number of calls.
+    job.setTrackLoadTimeLimit(0);
+    // End of AI-generated text.
     const Outcome outcome = runJob(job);
     ASSERT_TRUE(outcome.finished);
     ASSERT_EQ(1, outcome.completedCount) << qPrintable(outcome.failure);
@@ -1091,6 +1095,33 @@ INSTANTIATE_TEST_SUITE_P(DeviceLibraryPlusExportJobGroups,
                 std::make_pair(8, 9),
                 std::make_pair(8, 17),
                 std::make_pair(1, 9)));
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// A call into the main thread loads no more tracks after the time limit, but
+// at least one: with a limit that every load passes, each call loads one
+// track. The export is the same: every track, in the order of the library.
+TEST_F(DeviceLibraryPlusExportJobTest, TrackLoadTimeLimitEndsTheGroup) {
+    constexpr int kTrackCount = 9;
+    QList<qint64> expectedIds;
+    for (int i = 0; i < kTrackCount; ++i) {
+        TrackPointer pTrack = addTrack(QStringLiteral("artist.mp3"), QString::number(i));
+        ASSERT_TRUE(pTrack);
+        pTrack->setTitle(QStringLiteral("Limit %1").arg(i));
+        storeWaveform(pTrack);
+        expectedIds.append(pTrack->getId().toVariant().toLongLong());
+    }
+
+    DeviceLibraryPlusExportJob job(nullptr, trackCollectionManager(), request());
+    job.setTrackLoadTimeLimit(1);
+    const Outcome outcome = runJob(job);
+    ASSERT_TRUE(outcome.finished);
+    ASSERT_EQ(1, outcome.completedCount) << qPrintable(outcome.failure);
+    EXPECT_EQ(kTrackCount, outcome.summary.tracksExported);
+    EXPECT_TRUE(outcome.summary.skipped.isEmpty());
+    EXPECT_EQ(kTrackCount, job.trackLoadCallCount());
+    EXPECT_EQ(expectedIds, contentIdsInRowOrder(m_stick.path()));
+}
+// End of AI-generated text.
 
 /// The analysis file read without a database: AnalysisDao::loadAnalysisData.
 class AnalysisDaoFileReadTest : public DeviceLibraryPlusExportJobTest {};

@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFileInfo>
 #include <QHash>
 #include <QMetaObject>
@@ -182,6 +183,10 @@ void DeviceLibraryPlusExportJob::setTrackLoadGroupSize(int groupSize) {
     m_trackLoadGroupSize = std::max(1, groupSize);
 }
 
+void DeviceLibraryPlusExportJob::setTrackLoadTimeLimit(int microseconds) {
+    m_trackLoadTimeLimitUs = std::max(0, microseconds);
+}
+
 void DeviceLibraryPlusExportJob::setPrepareThreads(int threadCount, int tracksAhead) {
     m_prepareThreadCount = std::max(0, threadCount);
     m_tracksAhead = std::max(1, tracksAhead);
@@ -334,7 +339,11 @@ void DeviceLibraryPlusExportJob::loadTracks(int first) {
     DEBUG_ASSERT_QOBJECT_THREAD_AFFINITY(m_pTrackCollectionManager);
 
     // Only the database work: the track and the list of its waveform files.
-    // The worker reads the files (loadTrackData()).
+    // The worker reads the files (loadTrackData()). The group ends after the
+    // time limit, so the main thread is not blocked for long: run() asks for
+    // the next tracks in a new call.
+    QElapsedTimer clock;
+    clock.start();
     m_loadedTracks.clear();
     ++m_trackLoadCallCount;
     DEBUG_ASSERT(first >= 0 && first < m_trackEntries.size());
@@ -350,6 +359,10 @@ void DeviceLibraryPlusExportJob::loadTracks(int first) {
                     trackId, AnalysisDao::TYPE_WAVEFORM);
         }
         m_loadedTracks.append(std::move(loaded));
+        if (m_trackLoadTimeLimitUs > 0 &&
+                clock.nsecsElapsed() >= m_trackLoadTimeLimitUs * 1000LL) {
+            break;
+        }
     }
 }
 // End of AI-generated text.
