@@ -22,6 +22,18 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Update from stick
+
+Right-click a stick in the rekordbox list, then select "Update from stick...".
+Mix Two compares the stick with your library. It finds the hot cues, memory
+cues, loops, beat grids, colours, ratings and comments that a player changed.
+It also finds the histories of the players in both device libraries. A dialog
+shows each change with a tick box. Push "Take the selected changes" to put the
+ticked changes into your library. Mix Two imports a ticked history as a
+playlist. A track of a history that is not in your library shows in grey.
+Tick "Add the tracks" to copy these tracks to the "From stick" folder and add
+them. Mix Two does not write to the stick.
+
 ### Faster USB export
 
 The USB export prepares the next tracks in other threads while it writes a

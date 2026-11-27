@@ -37,6 +37,7 @@
 #include "library/baseexternaltrackmodel.h"
 #include "library/treeitemmodel.h"
 #include "library/rekordbox/stickplaylistdelete.h"
+#include "library/rekordbox/stickupdate.h"
 #include "library/rekordbox/stickwatcher.h"
 #include "util/parented_ptr.h"
 
@@ -83,6 +84,8 @@ class RekordboxFeature : public BaseExternalLibraryFeature {
     // AI-generated (Claude Code). Start of AI-generated text.
     /// "Delete from stick" of the sidebar menu.
     void slotDeleteFromStick();
+    /// "Update from stick..." of the sidebar menu of a stick.
+    void slotUpdateFromStick();
     // End of AI-generated text.
 
   protected:
@@ -136,6 +139,21 @@ class RekordboxFeature : public BaseExternalLibraryFeature {
     void offerLegacyStickUpdate(const QString& root);
     /// Runs the update questions, then reads the stick again.
     void updateLegacyStick(const QString& root);
+    /// The root of the stick when the item is the item of a stick that has
+    /// a library; else an empty string.
+    QString updateFromStickRoot(const QModelIndex& index) const;
+    /// Shows the dialog with what the worker found, then takes the chosen
+    /// changes.
+    void continueStickUpdate(const QString& root,
+            const QString& label,
+            const mixxx::rekordbox::StickUpdateScan& scan);
+    /// Writes the chosen changes into the library tracks and imports the
+    /// chosen histories as playlists. `copies` maps a stick path to the copy
+    /// of a track that the DJ adds to the library.
+    void takeStickUpdate(const QString& label,
+            const mixxx::rekordbox::StickUpdateScan& scan,
+            const mixxx::rekordbox::StickUpdateChoice& choice,
+            const QHash<QString, QString>& copies);
     // End of AI-generated text.
 
     mixxx::rekordbox::StickWatcher m_stickWatcher;
@@ -160,6 +178,9 @@ class RekordboxFeature : public BaseExternalLibraryFeature {
     parented_ptr<QAction> m_pDeleteFromStickAction;
     /// True while a delete from a stick runs. Only one runs at a time.
     bool m_stickDeleteBusy = false;
+    parented_ptr<QAction> m_pUpdateFromStickAction;
+    /// True while an update from a stick runs. Only one runs at a time.
+    bool m_stickUpdateBusy = false;
     // End of AI-generated text.
 
     QSharedPointer<BaseTrackCache> m_trackSource;

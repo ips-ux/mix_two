@@ -1532,6 +1532,7 @@ add_library(
   src/library/rekordbox/rekordboxbeats.cpp
   src/library/rekordbox/rekordboxfeature.cpp
   src/library/rekordbox/stickplaylistdelete.cpp
+  src/library/rekordbox/dlgstickupdate.cpp
   src/library/rekordbox/stickupdate.cpp
   src/library/rekordbox/stickwatcher.cpp
   src/library/rekordbox/sqlciphercodec.cpp

@@ -3,6 +3,7 @@
 #include <rekordbox_anlz.h>
 #include <rekordbox_pdb.h>
 
+#include <QApplication>
 #include <QDir>
 #include <QFile>
 #include <QMenu>
@@ -38,7 +39,9 @@
 #include "library/rekordbox/rekordboxanlz.h"
 #include "library/rekordbox/rekordboxbeats.h"
 #include "library/rekordbox/rekordboxconstants.h"
+#include "library/rekordbox/dlgstickupdate.h"
 #include "library/rekordbox/stickplaylistdelete.h"
+#include "library/rekordbox/stickupdate.h"
 #include "library/trackcollection.h"
 #include "library/trackcollectionmanager.h"
 #include "library/treeitem.h"
@@ -1542,6 +1545,14 @@ RekordboxFeature::RekordboxFeature(
             &QAction::triggered,
             this,
             &RekordboxFeature::slotDeleteFromStick);
+    m_pUpdateFromStickAction = make_parented<QAction>(tr("Update from stick..."), this);
+    m_pUpdateFromStickAction->setToolTip(
+            tr("Put the cues, beat grids and histories that a player changed on "
+               "the stick into your library."));
+    connect(m_pUpdateFromStickAction,
+            &QAction::triggered,
+            this,
+            &RekordboxFeature::slotUpdateFromStick);
     // End of AI-generated text.
     m_stickWatcher.start();
 }
@@ -1937,7 +1948,7 @@ mixxx::rekordbox::LibraryFilesOfSize libraryFilesOfSize(const mixxx::DbConnectio
         QSqlDatabase database = mixxx::DbConnectionPooled(pool);
         QSqlQuery query(database);
         query.prepare(QStringLiteral(
-                "SELECT track_locations.location, track_locations.filename "
+                "SELECT track_locations.location, track_locations.filename, library.id "
                 "FROM track_locations INNER JOIN library "
                 "ON library.location = track_locations.id "
                 "WHERE track_locations.filesize = :size "
@@ -1948,7 +1959,9 @@ mixxx::rekordbox::LibraryFilesOfSize libraryFilesOfSize(const mixxx::DbConnectio
             return files;
         }
         while (query.next()) {
-            files.append({query.value(0).toString(), query.value(1).toString()});
+            files.append({query.value(0).toString(),
+                    query.value(1).toString(),
+                    query.value(2).toLongLong()});
         }
         return files;
     };
@@ -2020,6 +2033,13 @@ RekordboxFeature::DeleteFromStickMenuState RekordboxFeature::deleteFromStickMenu
 }
 
 void RekordboxFeature::addMenuActions(QMenu* pMenu, const QModelIndex& index) {
+    if (!updateFromStickRoot(index).isEmpty()) {
+        m_pUpdateFromStickAction->setEnabled(!m_stickUpdateBusy);
+        pMenu->setToolTipsVisible(true);
+        pMenu->addSeparator();
+        pMenu->addAction(m_pUpdateFromStickAction);
+        return;
+    }
     const auto state = deleteFromStickMenuState(index);
     if (!state.visible) {
         return;
@@ -2208,6 +2228,248 @@ void RekordboxFeature::slotStickLibraryChanged(const QString& root) {
     if (!volumeRoot.isEmpty() && QDir(volumeRoot) == changed) {
         m_stickWatcher.volumeArrived(volumeRoot);
     }
+}
+
+QString RekordboxFeature::updateFromStickRoot(const QModelIndex& index) const {
+    if (!index.isValid()) {
+        return {};
+    }
+    const auto* item = m_pSidebarModel->getItem(index);
+    if (!item || !item->getData().isValid() || !item->parent() || item->parent()->hasParent()) {
+        // Not the item of a stick.
+        return {};
+    }
+    const auto data = item->getData().toList();
+    const QString root = data.value(0).toString();
+    if (data.value(1).toString() != IS_RECORDBOX_DEVICE || root.isEmpty()) {
+        return {};
+    }
+    const auto formats = m_formats.value(root);
+    if (!formats.hasDeviceLibraryPlus() && !formats.hasLegacy()) {
+        return {};
+    }
+    return root;
+}
+
+void RekordboxFeature::slotUpdateFromStick() {
+    const QModelIndex index = lastRightClickedIndex();
+    const QString root = updateFromStickRoot(index);
+    if (root.isEmpty() || m_stickUpdateBusy) {
+        return;
+    }
+    const QString label = m_pSidebarModel->getItem(index)->getLabel();
+    // The same library ID as the export; 0 when Mix Two never exported.
+    const qint64 masterDbId = m_pConfig->getValue<int>(kMasterDbIdConfigKey, 0);
+    auto* pManager = m_pLibrary->trackCollectionManager();
+    const auto pool = m_pLibrary->dbConnectionPool();
+
+    // The stick and the library are read on a worker thread. The worker
+    // gets each library track from the GUI thread, as the export does.
+    m_stickUpdateBusy = true;
+    QApplication::setOverrideCursor(Qt::BusyCursor);
+    auto* pWatcher = new QFutureWatcher<mixxx::rekordbox::StickUpdateScan>(this);
+    connect(pWatcher, &QFutureWatcherBase::finished, this, [this, pWatcher, root, label] {
+        const auto scan = pWatcher->result();
+        pWatcher->deleteLater();
+        QApplication::restoreOverrideCursor();
+        continueStickUpdate(root, label, scan);
+    });
+    QPointer<RekordboxFeature> pThis(this);
+    pWatcher->setFuture(QtConcurrent::run([pThis, pManager, pool, root, masterDbId] {
+        using namespace mixxx::rekordbox;
+        const mixxx::DbConnectionPooler pooler(pool);
+        StickUpdateScan scan;
+        const auto tracks = readStickTracks(root, &scan.error);
+        if (!tracks) {
+            return scan;
+        }
+        const auto fileMatch = dlpFileNameAndSizeMatch(root, libraryFilesOfSize(pool));
+        const auto findLibraryTrack = [&](const StickTrackRef& ref) -> std::optional<qint64> {
+            if (masterDbId > 0 && ref.masterDbId == masterDbId && ref.masterContentId > 0) {
+                return ref.masterContentId;
+            }
+            const auto file = fileMatch(ref.stickPath);
+            if (file && file->trackId > 0) {
+                return file->trackId;
+            }
+            return std::nullopt;
+        };
+        StickUpdateReaders readers;
+        readers.findLibraryTrack = findLibraryTrack;
+        readers.readStickAnalysis = [&](const StickTrackRef& ref) {
+            return readStickAnalysisFiles(
+                    root, ref.analyzePath, rekordboxTimingOffsetMs(root + ref.stickPath));
+        };
+        readers.readLibraryAnalysis = [&](qint64 trackId) -> std::optional<StickTrackAnalysis> {
+            TrackPointer pTrack;
+            if (!pThis ||
+                    !QMetaObject::invokeMethod(
+                            pThis.data(),
+                            [&] { pTrack = pManager->getTrackById(TrackId(QVariant(trackId))); },
+                            Qt::BlockingQueuedConnection) ||
+                    !pTrack) {
+                return std::nullopt;
+            }
+            return libraryAnalysisOf(*pTrack);
+        };
+        scan.diff = compareStickWithLibrary(*tracks, masterDbId, readers);
+        QString historyError;
+        scan.histories = readStickHistories(root, findLibraryTrack, &historyError)
+                                 .value_or(QList<StickHistory>());
+        return scan;
+    }));
+}
+
+void RekordboxFeature::continueStickUpdate(const QString& root,
+        const QString& label,
+        const mixxx::rekordbox::StickUpdateScan& scan) {
+    using namespace mixxx::rekordbox;
+    if (!scan.error.isEmpty()) {
+        m_stickUpdateBusy = false;
+        QMessageBox::warning(m_pLibraryWidget, tr("Update from stick"), scan.error);
+        return;
+    }
+    QList<StickUpdateItem> items = stickUpdateItems(scan.diff, scan.histories);
+    if (items.isEmpty()) {
+        m_stickUpdateBusy = false;
+        QString message = tr("The stick has no changes that are not in your library.");
+        if (!scan.diff.unreadable.isEmpty()) {
+            message += QLatin1Char('\n') +
+                    tr("Mix Two cannot read the analysis of %n track(s) on the stick.",
+                            nullptr,
+                            static_cast<int>(scan.diff.unreadable.size()));
+        }
+        QMessageBox::information(m_pLibraryWidget, tr("Update from stick"), message);
+        return;
+    }
+    // A history that is a playlist already gets no tick at the start.
+    PlaylistDAO& playlists = m_pTrackCollection->getPlaylistDAO();
+    for (StickUpdateItem& item : items) {
+        if (item.kind == StickUpdateItemKind::History &&
+                playlists.getPlaylistIdFromName(
+                        stickHistoryPlaylistName(label, scan.histories[item.index].name, {})) >=
+                        0) {
+            item.tickedAtStart = false;
+        }
+    }
+    DlgStickUpdate dialog(m_pLibraryWidget, label, scan.diff, scan.histories, items);
+    if (dialog.exec() != QDialog::Accepted) {
+        m_stickUpdateBusy = false;
+        return;
+    }
+    const StickUpdateChoice choice = stickUpdateChoice(items, dialog.ticks());
+    if (choice.isEmpty()) {
+        m_stickUpdateBusy = false;
+        return;
+    }
+    // The tracks to add: the same copy and import as the delete from a stick.
+    QStringList toCopy;
+    for (int index : choice.addTracksOfHistories) {
+        for (const StickHistoryTrack& track : scan.histories[index].tracks) {
+            if (!track.libraryTrackId && !toCopy.contains(track.stickPath)) {
+                toCopy.append(track.stickPath);
+            }
+        }
+    }
+    if (toCopy.isEmpty()) {
+        takeStickUpdate(label, scan, choice, {});
+        return;
+    }
+    const QStringList musicFolders = m_pTrackCollection->getRootDirStrings();
+    const QString baseFolder = musicFolders.isEmpty()
+            ? QStandardPaths::writableLocation(QStandardPaths::MusicLocation)
+            : musicFolders.first();
+    const QString copyFolder = QDir(baseFolder).filePath(
+            QStringLiteral("From stick/") + fatSafeName(label));
+    QApplication::setOverrideCursor(Qt::BusyCursor);
+    auto* pWatcher = new QFutureWatcher<QHash<QString, QString>>(this);
+    connect(pWatcher, &QFutureWatcherBase::finished, this, [this, pWatcher, label, scan, choice] {
+        const auto copies = pWatcher->result();
+        pWatcher->deleteLater();
+        QApplication::restoreOverrideCursor();
+        takeStickUpdate(label, scan, choice, copies);
+    });
+    pWatcher->setFuture(QtConcurrent::run([root, toCopy, copyFolder] {
+        QHash<QString, QString> copies;
+        for (const QString& stickPath : toCopy) {
+            const QString copy = copyFromStick(root + stickPath, copyFolder);
+            if (!copy.isEmpty()) {
+                copies.insert(stickPath, copy);
+            }
+        }
+        return copies;
+    }));
+}
+
+void RekordboxFeature::takeStickUpdate(const QString& label,
+        const mixxx::rekordbox::StickUpdateScan& scan,
+        const mixxx::rekordbox::StickUpdateChoice& choice,
+        const QHash<QString, QString>& copies) {
+    using namespace mixxx::rekordbox;
+    m_stickUpdateBusy = false;
+    auto* pManager = m_pLibrary->trackCollectionManager();
+    int tracksChanged = 0;
+    int gridsRefused = 0;
+    for (const auto& pick : choice.tracks) {
+        const StickTrackChange& change = scan.diff.changes.at(pick.first);
+        const StickTakePicks& picks = pick.second;
+        const TrackPointer pTrack = pManager->getTrackById(TrackId(QVariant(change.libraryTrackId)));
+        if (!pTrack) {
+            continue;
+        }
+        if (applyStickAnalysis(pTrack.get(), change.onStick, picks).beatGridRefused) {
+            ++gridsRefused;
+        }
+        ++tracksChanged;
+    }
+    // The copies go into the library as "Import Track" adds them.
+    QHash<QString, TrackId> added;
+    for (auto it = copies.cbegin(); it != copies.cend(); ++it) {
+        const TrackPointer pTrack = pManager->getOrAddTrack(TrackRef::fromFilePath(it.value()));
+        if (pTrack && pTrack->getId().isValid()) {
+            added.insert(it.key(), pTrack->getId());
+        }
+    }
+    PlaylistDAO& playlists = m_pTrackCollection->getPlaylistDAO();
+    int historiesImported = 0;
+    for (int index : choice.histories) {
+        const StickHistory& history = scan.histories.at(index);
+        QList<TrackId> trackIds;
+        for (const StickHistoryTrack& track : history.tracks) {
+            if (track.libraryTrackId) {
+                trackIds.append(TrackId(QVariant(*track.libraryTrackId)));
+            } else if (added.contains(track.stickPath)) {
+                trackIds.append(added.value(track.stickPath));
+            }
+        }
+        const QString name = stickHistoryPlaylistName(label, history.name, [&](const QString& n) {
+            return playlists.getPlaylistIdFromName(n) >= 0;
+        });
+        const int playlistId = playlists.createPlaylist(name);
+        if (playlistId < 0) {
+            continue;
+        }
+        playlists.appendTracksToPlaylist(trackIds, playlistId);
+        ++historiesImported;
+    }
+    QString message = tr("Mix Two changed %n track(s)", nullptr, tracksChanged) +
+            QStringLiteral(" ") +
+            tr("and imported %n history list(s) as playlists.", nullptr, historiesImported);
+    if (gridsRefused > 0) {
+        message += QLatin1Char('\n') +
+                tr("%n beat grid(s) are locked. Unlock them to take the grid from the stick.",
+                        nullptr,
+                        gridsRefused);
+    }
+    // Not modal: the library stays usable.
+    auto* pBox = new QMessageBox(QMessageBox::Information,
+            tr("Update from stick"),
+            message,
+            QMessageBox::Ok,
+            m_pLibraryWidget);
+    pBox->setAttribute(Qt::WA_DeleteOnClose);
+    pBox->setModal(false);
+    pBox->show();
 }
 
 void RekordboxFeature::reloadStick(const QString& stickRoot) {
