@@ -397,6 +397,9 @@ void DlgDeviceExport::exportRequested() {
         const LegacyStickFlowOutcome outcome = runLegacyStickUpdate(this, m_pConfig, root);
         updatedNow = outcome.choices.update;
         info = rekordbox::dlpStickInfo(root);
+        if (outcome.applyCount > 0) {
+            emit stickLibraryChanged(root);
+        }
     }
     // End of AI-generated text.
     const QString fileSystemText = fileSystemWarning(info);

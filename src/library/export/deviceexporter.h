@@ -61,6 +61,13 @@ class DeviceExporter : public QWidget {
     void slotRequestExportWithInitialTracks(const QList<TrackId>& trackIds);
     // End of AI-generated text.
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+  signals:
+    /// The export or the update to Device Library Plus wrote the library of
+    /// the stick at `root`.
+    void stickLibraryChanged(const QString& root);
+    // End of AI-generated text.
+
   private slots:
     void beginExport(QSharedPointer<mixxx::DeviceLibraryPlusExportRequest> pRequest);
 

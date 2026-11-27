@@ -924,8 +924,15 @@ std::unique_ptr<mixxx::LibraryExporter> Library::makeLibraryExporter(
 
 std::unique_ptr<mixxx::DeviceExporter> Library::makeDeviceExporter(
         QWidget* parent) {
-    return std::make_unique<mixxx::DeviceExporter>(
+    auto pExporter = std::make_unique<mixxx::DeviceExporter>(
             parent, m_pConfig, m_pTrackCollectionManager);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    connect(pExporter.get(),
+            &mixxx::DeviceExporter::stickLibraryChanged,
+            this,
+            &Library::stickLibraryChanged);
+    // End of AI-generated text.
+    return pExporter;
 }
 
 bool Library::isTrackIdInCurrentLibraryView(const TrackId& trackId) {

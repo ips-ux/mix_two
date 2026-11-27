@@ -18,6 +18,7 @@
 #include <tuple>
 
 #include "coreservices.h"
+#include "library/export/deviceexporter.h"
 #include "library/library.h"
 #include "library/rekordbox/devicelibraryplusdb.h"
 #include "library/rekordbox/rekordboxfeature.h"
@@ -556,6 +557,62 @@ TEST_F(StickWatcherFeature, ListsAStickWithOnlyDeviceLibraryPlus) {
     watcher->volumeArrived(root.path());
     EXPECT_TRUE(waitUntil([&] { return deviceIndex(feature, root).isValid(); }));
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+TEST_F(StickWatcherFeature, ReadsTheStickAgainWhenTheExportDialogChangedIt) {
+    QTemporaryDir stick;
+    ASSERT_TRUE(stick.isValid());
+    const QDir root(stick.path());
+    ASSERT_TRUE(writePlusLibrary(root, {threePlusTracks().first()}, false));
+    auto* feature = this->feature();
+    ASSERT_NE(feature, nullptr);
+    auto* shown = openStick(feature, root);
+    ASSERT_NE(shown, nullptr);
+    ASSERT_EQ(shown->rowCount(), 1);
+    ASSERT_TRUE(waitUntil([&] { return !databaseJobPending(feature); }));
+
+    // The export dialog writes a new library with three tracks.
+    ASSERT_TRUE(QFile::remove(root.filePath(QStringLiteral("PIONEER/rekordbox/exportLibrary.db"))));
+    ASSERT_TRUE(writePlusLibrary(root, threePlusTracks(), false));
+    // The exporter of the export dialog tells the library, and the library
+    // tells the feature.
+    auto pExporter = m_services->getLibrary()->makeDeviceExporter(nullptr);
+    emit pExporter->stickLibraryChanged(root.path());
+    EXPECT_TRUE(probePending(feature, root.path()));
+    ASSERT_TRUE(waitUntil([&] {
+        return !probePending(feature, root.path()) && deviceIndex(feature, root).isValid();
+    }));
+
+    RekordboxPlaylistModel* reopened = nullptr;
+    QObject context;
+    QObject::connect(feature, &LibraryFeature::showTrackModel, &context,
+            [&](QAbstractItemModel* model) {
+                reopened = qobject_cast<RekordboxPlaylistModel*>(model);
+                if (reopened) {
+                    reopened->select();
+                }
+            });
+    feature->activateChild(deviceIndex(feature, root));
+    ASSERT_TRUE(waitUntil([&] { return reopened != nullptr && reopened->rowCount() == 3; }));
+    EXPECT_EQ(reopened->rowCount(), 3);
+    // No job of the feature may run when the services stop.
+    EXPECT_TRUE(waitUntil([&] { return !databaseJobPending(feature); }));
+}
+
+TEST_F(StickWatcherFeature, IgnoresAChangedFolderThatIsNotAStick) {
+    QTemporaryDir folder;
+    ASSERT_TRUE(folder.isValid());
+    const QDir root(folder.path());
+    ASSERT_TRUE(writePlusLibrary(root, threePlusTracks(), false));
+    auto* feature = this->feature();
+    ASSERT_NE(feature, nullptr);
+    // An export to a folder: the folder is not the root of a volume.
+    emit m_services->getLibrary()->stickLibraryChanged(root.path());
+    EXPECT_FALSE(probePending(feature, root.path()));
+    QCoreApplication::processEvents();
+    EXPECT_FALSE(deviceIndex(feature, root).isValid());
+}
+// End of AI-generated text.
 
 TEST_F(StickWatcherFeature, ReadsTracksAndPlaylistsFromDeviceLibraryPlus) {
     QTemporaryDir stick;

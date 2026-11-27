@@ -9,6 +9,7 @@
 #include <QPushButton>
 #include <QRandomGenerator>
 #include <QStandardPaths>
+#include <QStorageInfo>
 #include <QFileInfo>
 #include <QMap>
 #include <QMessageBox>
@@ -1532,6 +1533,10 @@ RekordboxFeature::RekordboxFeature(
         }
     });
     // AI-generated (Claude Code). Start of AI-generated text.
+    connect(pLibrary,
+            &Library::stickLibraryChanged,
+            this,
+            &RekordboxFeature::slotStickLibraryChanged);
     m_pDeleteFromStickAction = make_parented<QAction>(tr("Delete from stick"), this);
     connect(m_pDeleteFromStickAction,
             &QAction::triggered,
@@ -2186,7 +2191,29 @@ void RekordboxFeature::continueStickDelete(const StickDeleteRequest& request,
     }));
 }
 
-void RekordboxFeature::reloadStick(const QString& root) {
+void RekordboxFeature::slotStickLibraryChanged(const QString& root) {
+    if (root.trimmed().isEmpty()) {
+        return;
+    }
+    const QDir changed(root);
+    for (auto it = m_formats.cbegin(); it != m_formats.cend(); ++it) {
+        if (QDir(it.key()) == changed) {
+            reloadStick(it.key());
+            return;
+        }
+    }
+    // A stick that had no library is not in the list yet. Only the root of a
+    // volume is a stick: an export to a folder does not add a device.
+    const QString volumeRoot = QStorageInfo(root).rootPath();
+    if (!volumeRoot.isEmpty() && QDir(volumeRoot) == changed) {
+        m_stickWatcher.volumeArrived(volumeRoot);
+    }
+}
+
+void RekordboxFeature::reloadStick(const QString& stickRoot) {
+    // A copy: the caller can pass a key of m_formats, and the remove below
+    // deletes that key, so the reference would point to freed memory.
+    const QString root = stickRoot;
     // The stick shows again closed; a click reads the changed library.
     removeDevice(root);
     m_formats.remove(root);

@@ -202,6 +202,11 @@ class Library: public QObject {
     void exportPlaylistToDevice(int playlistId);
     void exportTracksToDevice(const QList<TrackId>& trackIds);
     // AI-generated (Claude Code). Start of AI-generated text.
+    /// Mix Two wrote the library of the stick at `root` (an export or the
+    /// update to Device Library Plus). The stick view reads it again.
+    void stickLibraryChanged(const QString& root);
+    // End of AI-generated text.
+    // AI-generated (Claude Code). Start of AI-generated text.
     /// An import is done. All files of the import are counted.
     void importFinished(int added, int alreadyInLibrary, int shownAgain, int skipped);
     // End of AI-generated text.

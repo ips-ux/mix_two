@@ -96,6 +96,12 @@ void DeviceExporter::requestExportWithOptionalInitialSelection(
                 &DlgDeviceExport::startExport,
                 this,
                 &DeviceExporter::beginExport);
+        // AI-generated (Claude Code). Start of AI-generated text.
+        connect(m_pDialog.get(),
+                &DlgDeviceExport::stickLibraryChanged,
+                this,
+                &DeviceExporter::stickLibraryChanged);
+        // End of AI-generated text.
     }
 
     m_pDialog->refresh();
@@ -272,6 +278,9 @@ void DeviceExporter::beginExport(QSharedPointer<DeviceLibraryPlusExportRequest> 
                     pProgressGuard->hide();
                 }
                 // AI-generated (Claude Code). Start of AI-generated text.
+                // The stick view shows the new library at once, also while
+                // the result box is open.
+                emit stickLibraryChanged(exportedStickRoot);
                 // The text has its own function, so that a test can check it.
                 const QString text = mixxx::deviceLibraryPlusCompletionText(summary);
                 // End of AI-generated text.
@@ -296,7 +305,7 @@ void DeviceExporter::beginExport(QSharedPointer<DeviceLibraryPlusExportRequest> 
     connect(pJob,
             &DeviceLibraryPlusExportJob::failed,
             this,
-            [this, pProgressGuard](const QString& message) {
+            [this, pProgressGuard, exportedStickRoot](const QString& message) {
                 if (m_isClosing) {
                     return;
                 }
@@ -304,6 +313,11 @@ void DeviceExporter::beginExport(QSharedPointer<DeviceLibraryPlusExportRequest> 
                     pProgressGuard->reset();
                     pProgressGuard->hide();
                 }
+                // AI-generated (Claude Code). Start of AI-generated text.
+                // A failed export can have changed the stick, or put the
+                // backup back: the stick view reads it again.
+                emit stickLibraryChanged(exportedStickRoot);
+                // End of AI-generated text.
                 QMessageBox::critical(window(), tr("Export failed"), message);
             });
 

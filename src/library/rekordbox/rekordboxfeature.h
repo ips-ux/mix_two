@@ -124,8 +124,12 @@ class RekordboxFeature : public BaseExternalLibraryFeature {
     void continueStickDelete(const mixxx::rekordbox::StickDeleteRequest& request,
             const mixxx::rekordbox::DlpDeletePlaylistResult& preview,
             const QString& label);
-    /// Reads the stick at `root` again, after it changed.
-    void reloadStick(const QString& root);
+    /// Reads the stick at `stickRoot` again, after it changed. A key of
+    /// `m_formats` can be passed: the function copies it before it removes it.
+    void reloadStick(const QString& stickRoot);
+    /// Mix Two wrote the stick at `root` from the export dialog. A listed
+    /// stick is read again; a stick root that is not listed is probed.
+    void slotStickLibraryChanged(const QString& root);
     /// Tells the user once for each connection that a stick has only the
     /// older device library, with a button that starts the update. With
     /// "Stop asking in the future" set, it updates the stick at once.

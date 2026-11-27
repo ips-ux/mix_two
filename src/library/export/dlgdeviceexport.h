@@ -59,6 +59,10 @@ class DlgDeviceExport : public QDialog {
     /// The user wants the export. The request has the stick, the crates and
     /// the playlists. The exporter that receives it adds the other fields.
     void startExport(QSharedPointer<mixxx::DeviceLibraryPlusExportRequest> pRequest);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// The update to Device Library Plus wrote the stick at `root`.
+    void stickLibraryChanged(const QString& root);
+    // End of AI-generated text.
 
   private slots:
     void stickComboActivated(int index);
