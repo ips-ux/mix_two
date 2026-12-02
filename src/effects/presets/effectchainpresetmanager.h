@@ -70,6 +70,14 @@ class EffectChainPresetManager : public QObject {
         return m_effectChainPresets.value(name);
     }
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// The file of the preset with this name in the profile's chain preset
+    /// folder. Two names that differ only in case get two files, also on a
+    /// file system that ignores case. For a name without a file: the path
+    /// that savePresetXml() uses for it.
+    QString presetFilePath(const QString& name) const;
+    // End of AI-generated text.
+
     void savePresetAndReload(EffectChainPointer pChainSlot);
     bool savePreset(EffectChainPresetPointer pPreset);
     void updatePreset(EffectChainPointer pChainSlot);

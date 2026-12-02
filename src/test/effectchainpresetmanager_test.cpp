@@ -5,6 +5,7 @@
 
 #include <QDir>
 #include <QDomDocument>
+#include <QFile>
 #include <QStringList>
 #include <QTemporaryDir>
 
@@ -102,6 +103,65 @@ TEST_F(EffectChainPresetManagerTest, PresetThatEffectsXmlLeftOutStaysOut) {
 
     const auto pSecond = start(doc);
     EXPECT_EQ(QStringList({firstNames.at(0), kept}), namesOf(pSecond->getPresetsSorted()));
+}
+
+/// The first start makes a QuickEffect preset for each effect. Two effects
+/// can have names that differ only in case ("Echo" and "ECHO"). On a file
+/// system that ignores case (Windows), their files must not be one file, or
+/// the second start does not find one of the two presets.
+TEST_F(EffectChainPresetManagerTest, SecondStartFindsEachQuickEffectPresetOfTheFirstStart) {
+    const auto pFirst = start(QDomDocument());
+    const QStringList firstQuickNames = namesOf(pFirst->getQuickEffectPresetsSorted());
+    ASSERT_GE(firstQuickNames.size(), 2);
+
+    // The effects.xml that the first start saves at its end.
+    QDomDocument doc;
+    QDomElement root = doc.createElement(EffectXml::kRoot);
+    doc.appendChild(root);
+    QDomElement quickList = doc.createElement(EffectXml::kQuickEffectList);
+    root.appendChild(quickList);
+    for (const QString& name : firstQuickNames.mid(1)) {
+        QDomElement nameElement = doc.createElement(EffectXml::kChainPresetName);
+        nameElement.appendChild(doc.createTextNode(name));
+        quickList.appendChild(nameElement);
+    }
+
+    const auto pSecond = start(doc);
+    for (const QString& name : firstQuickNames) {
+        const auto pPreset = pSecond->getPreset(name);
+        ASSERT_TRUE(pPreset) << name.toStdString();
+        EXPECT_EQ(name, pPreset->name());
+    }
+    EXPECT_EQ(firstQuickNames, namesOf(pSecond->getQuickEffectPresetsSorted()));
+}
+
+/// Rename and delete find the file of a preset with presetFilePath().
+TEST_F(EffectChainPresetManagerTest, EachPresetHasItsOwnFile) {
+    const auto pFirst = start(QDomDocument());
+    const QStringList names = namesOf(pFirst->getQuickEffectPresetsSorted());
+    // Names that differ only in case.
+    QString lower;
+    QString upper;
+    for (const QString& name : names) {
+        if (name != name.toUpper() && names.contains(name.toUpper())) {
+            lower = name;
+            upper = name.toUpper();
+            break;
+        }
+    }
+    if (lower.isEmpty()) {
+        GTEST_SKIP() << "No two effects with names that differ only in case";
+    }
+    const QString lowerPath = pFirst->presetFilePath(lower);
+    const QString upperPath = pFirst->presetFilePath(upper);
+    EXPECT_NE(0, lowerPath.compare(upperPath, Qt::CaseInsensitive));
+    for (const QString& name : {lower, upper}) {
+        QFile file(pFirst->presetFilePath(name));
+        ASSERT_TRUE(file.open(QIODevice::ReadOnly)) << name.toStdString();
+        QDomDocument presetXml;
+        ASSERT_TRUE(presetXml.setContent(&file));
+        EXPECT_EQ(name, EffectChainPreset(presetXml.documentElement()).name());
+    }
 }
 
 } // namespace

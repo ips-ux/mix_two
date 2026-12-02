@@ -2,6 +2,7 @@
 
 #include <QDir>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QInputDialog>
 #include <QMessageBox>
 
@@ -20,6 +21,10 @@ namespace {
 const QString kEffectChainPresetDirectory = QStringLiteral("/effects/chains");
 const QString kXmlFileExtension = QStringLiteral(".xml");
 const QString kFolderDelimiter = QStringLiteral("/");
+// AI-generated (Claude Code). Start of AI-generated text.
+// The most files that presetFilePath() gives to one sanitized file name.
+constexpr int kMaxFilesPerFileName = 16;
+// End of AI-generated text.
 
 EffectChainPresetPointer loadPresetFromFile(const QString& filePath) {
     QFile file(filePath);
@@ -294,6 +299,8 @@ bool EffectChainPresetManager::renamePreset(const QString& oldName) {
         }
     }
 
+    // Mix Two: find the old file before the preset is saved under the new name.
+    const QString oldFilePath = presetFilePath(oldName);
     EffectChainPresetPointer pPreset = m_effectChainPresets.take(oldName);
 
     pPreset->setName(newName);
@@ -307,9 +314,7 @@ bool EffectChainPresetManager::renamePreset(const QString& oldName) {
         return false;
     }
 
-    QString directoryPath = m_pConfig->getSettingsPath() + kEffectChainPresetDirectory;
-    QFile oldFile(directoryPath + kFolderDelimiter +
-            mixxx::filename::sanitize(oldName) + kXmlFileExtension);
+    QFile oldFile(oldFilePath);
     if (!oldFile.remove()) {
         QMessageBox msgBox;
         msgBox.setText(tr("Error removing old effect chain preset"));
@@ -359,8 +364,8 @@ bool EffectChainPresetManager::deletePreset(const QString& chainPresetName) {
         return false;
     }
 
-    QFile file(m_pConfig->getSettingsPath() + kEffectChainPresetDirectory +
-            kFolderDelimiter + mixxx::filename::sanitize(chainPresetName) + kXmlFileExtension);
+    // Mix Two: the file that holds this preset (see presetFilePath()).
+    QFile file(presetFilePath(chainPresetName));
     if (!file.remove()) {
         QMessageBox msgBox;
         msgBox.setText(tr("Error deleting effect chain preset"));
@@ -658,6 +663,39 @@ void EffectChainPresetManager::resetToDefaults() {
     emit quickEffectChainPresetListUpdated();
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+QString EffectChainPresetManager::presetFilePath(const QString& name) const {
+    // Two effects can have names that differ only in case, for example
+    // "Echo" and "ECHO". On a file system that ignores case, "Echo.xml" and
+    // "ECHO.xml" are one file: the second preset would replace the first,
+    // and the next start would not find the first. So a name gets the first
+    // file of "<name>.xml", "<name> (2).xml", ... that holds a preset of this
+    // name, else the first free one. A free number before a used one
+    // (a deleted preset) does not stop the search.
+    const QString base = m_pConfig->getSettingsPath() + kEffectChainPresetDirectory +
+            kFolderDelimiter + mixxx::filename::sanitize(name);
+    QString freePath;
+    for (int number = 1; number <= kMaxFilesPerFileName; ++number) {
+        QString path = base;
+        if (number > 1) {
+            path += QStringLiteral(" (%1)").arg(number);
+        }
+        path += kXmlFileExtension;
+        if (!QFileInfo::exists(path)) {
+            if (freePath.isEmpty()) {
+                freePath = path;
+            }
+            continue;
+        }
+        const EffectChainPresetPointer pPreset = loadPresetFromFile(path);
+        if (pPreset && pPreset->name() == name) {
+            return path;
+        }
+    }
+    return freePath.isEmpty() ? base + kXmlFileExtension : freePath;
+}
+// End of AI-generated text.
+
 bool EffectChainPresetManager::savePresetXml(EffectChainPresetPointer pPreset) {
     // Don't store the empty '---' preset in effects/chains.
     // Shouldn't be possible via GUI anyway because the 'Update Preset' button
@@ -672,8 +710,8 @@ bool EffectChainPresetManager::savePresetXml(EffectChainPresetPointer pPreset) {
     // The file name does not matter as long as it is unique. The actual name string
     // is safely stored in the UTF8 document, regardless of what the filesystem
     // supports for file names.
-    QFile file(path + kFolderDelimiter +
-            mixxx::filename::sanitize(pPreset->name()) + kXmlFileExtension);
+    // Mix Two: not "<sanitized name>.xml" alone (see presetFilePath()).
+    QFile file(presetFilePath(pPreset->name()));
     if (!file.open(QIODevice::Truncate | QIODevice::WriteOnly)) {
         QMessageBox msgBox;
         msgBox.setText(tr("Error saving effect chain preset"));
