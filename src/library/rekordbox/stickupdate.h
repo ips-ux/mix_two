@@ -14,7 +14,9 @@
 #include <functional>
 #include <optional>
 
+#include "library/dao/stickstatedao.h"
 #include "library/rekordbox/anlztrackdata.h"
+#include "library/rekordbox/anlzwriter.h"
 
 class Track;
 
@@ -42,6 +44,10 @@ struct StickTrackAnalysis {
     /// hotCue 0; a memory cue with an end is a memory loop.
     QList<AnlzCue> memoryCues;
     QVector<StickBeat> beats;
+    /// The MP3 timing offset of the audio file in ms (0 for other formats).
+    /// The library side sets it from the file of the library; the compare
+    /// gives it to the reader of the stick.
+    int timingOffsetMs = 0;
     /// The fields of the track row. The compare reads them only when both
     /// sides have them.
     bool hasTrackFields = false;
@@ -75,9 +81,13 @@ struct StickTrackRef {
 /// The readers that the compare uses.
 struct StickUpdateReaders {
     /// The analysis on the stick of a track (its ANLZ files). No value when
-    /// the files are missing or cannot be read.
-    std::function<std::optional<StickTrackAnalysis>(const StickTrackRef&)> readStickAnalysis;
-    /// The analysis in the library of the track with this track ID.
+    /// the files are missing or cannot be read. The second argument is the
+    /// MP3 timing offset of the library file (the stick file has the same
+    /// bytes; the library file is on a faster drive).
+    std::function<std::optional<StickTrackAnalysis>(const StickTrackRef&, int timingOffsetMs)>
+            readStickAnalysis;
+    /// The analysis in the library of the track with this track ID. The
+    /// compare reads it first.
     std::function<std::optional<StickTrackAnalysis>(qint64 trackId)> readLibraryAnalysis;
     /// The track ID in the library of a stick track that another library
     /// wrote (the check by file size and name); no value when it is not in
@@ -213,6 +223,10 @@ std::optional<QList<StickHistory>> readStickHistories(const QString& stickRoot,
 /// What the worker of "Update from stick" found.
 struct StickUpdateScan {
     StickTrackDiff diff;
+    /// The stick and the hashes of its tracks now, for the record of what
+    /// the DJ took or did not take.
+    StickStateKey key;
+    QHash<QString, StickTrackState> hashesNow;
     QList<StickHistory> histories;
     /// Not empty when the stick cannot be read (ASD-STE100).
     QString error;
@@ -298,6 +312,58 @@ StickChangesNotTaken findStickChangesNotTaken(const QHash<QString, QByteArray>& 
 
 /// The warning of the export (ASD-STE100). Empty when `changes` is empty.
 QString stickChangesNotTakenText(const StickChangesNotTaken& changes);
+
+/// The hash of the bytes of an ANLZ set: DAT, EXT and 2EX, in this order,
+/// each with its size. A missing file counts as no bytes.
+QByteArray stickAnlzSetHash(const AnlzFileSet& set);
+
+/// The hash of the ANLZ files of a track on the stick (stickAnlzSetHash() of
+/// the files next to `analyzePath`). Empty when the DAT file is missing.
+QByteArray stickAnlzHash(const QString& stickRoot, const QString& analyzePath);
+
+/// The hash of the rows of a track in the `cue` table, from the hashes of
+/// DeviceLibraryPlusDb::cueRowHashes(). A track with no row has the hash of
+/// no rows.
+QByteArray stickCueHash(const QHash<qint64, QByteArray>& cueRowHashes, qint64 contentId);
+
+/// What the stick holds now, for the compare with the record.
+struct StickStateNow {
+    /// The device name of the Device Library Plus; empty for a stick with
+    /// only the legacy library.
+    QString deviceName;
+    /// The hashes of the tracks by stick path (anlzHash, cueHash; the mark is
+    /// not used).
+    QHash<QString, StickTrackState> tracks;
+    /// The names of the histories on the stick.
+    QStringList historyNames;
+};
+
+/// Reads the stick. `pathsToHash` gets the device name and gives the stick
+/// paths whose hashes the caller needs (the record of the stick): only these
+/// ANLZ files are read. It never writes to the stick. No value and *pError
+/// when the stick has no library that Mix Two can read.
+std::optional<StickStateNow> readStickStateNow(const QString& stickRoot,
+        const std::function<QSet<QString>(const QString& deviceName)>& pathsToHash,
+        QString* pError);
+
+/// Compares the stick now with the record of the stick.
+StickChangesNotTaken stickChangesBeforeExport(const QList<StickTrackState>& recorded,
+        const QSet<QString>& seenHistories,
+        const StickStateNow& now);
+
+/// What Update from stick records after the DJ's choice: each compared
+/// track gets its hashes now and the mark Taken (no change, or a change
+/// with at least one ticked part) or Declined (a change with no ticked
+/// part). Every history of the scan is seen. `hashesNow` holds the hashes
+/// of the compared tracks; a track without hashes is not recorded.
+struct StickStateRecord {
+    QList<StickTrackState> tracks;
+    QStringList historyNames;
+};
+StickStateRecord stickStateAfterUpdate(const StickTrackDiff& diff,
+        const QList<StickHistory>& histories,
+        const StickUpdateChoice& choice,
+        const QHash<QString, StickTrackState>& hashesNow);
 
 } // namespace rekordbox
 } // namespace mixxx

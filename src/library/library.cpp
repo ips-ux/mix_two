@@ -931,6 +931,10 @@ std::unique_ptr<mixxx::DeviceExporter> Library::makeDeviceExporter(
             &mixxx::DeviceExporter::stickLibraryChanged,
             this,
             &Library::stickLibraryChanged);
+    connect(pExporter.get(),
+            &mixxx::DeviceExporter::updateFromStickRequested,
+            this,
+            &Library::updateFromStickRequested);
     // End of AI-generated text.
     return pExporter;
 }

@@ -86,6 +86,9 @@ class RekordboxFeature : public BaseExternalLibraryFeature {
     void slotDeleteFromStick();
     /// "Update from stick..." of the sidebar menu of a stick.
     void slotUpdateFromStick();
+    /// "Update from stick..." of the export warning, for the stick at this
+    /// root (or a folder of it).
+    void slotUpdateFromStickRequested(const QString& stickRoot);
     // End of AI-generated text.
 
   protected:
@@ -142,6 +145,14 @@ class RekordboxFeature : public BaseExternalLibraryFeature {
     /// The root of the stick when the item is the item of a stick that has
     /// a library; else an empty string.
     QString updateFromStickRoot(const QModelIndex& index) const;
+    /// Reads the stick and the library on a worker, then continues with
+    /// continueStickUpdate().
+    void startStickUpdate(const QString& root, const QString& label);
+    /// Records the hashes of the stick tracks and the histories after the
+    /// choice of the DJ (taken or not taken), so that the next export does
+    /// not warn about them again.
+    void recordStickUpdate(const mixxx::rekordbox::StickUpdateScan& scan,
+            const mixxx::rekordbox::StickUpdateChoice& choice);
     /// Shows the dialog with what the worker found, then takes the chosen
     /// changes.
     void continueStickUpdate(const QString& root,

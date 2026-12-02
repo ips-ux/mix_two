@@ -27,6 +27,7 @@
 #include "library/rekordbox/devicelibraryplusdb.h"
 #include "library/rekordbox/devicelibraryplusexporter.h"
 #include "library/rekordbox/legacyfromdlp.h"
+#include "library/rekordbox/stickupdate.h"
 #include "library/trackset/crate/crate.h"
 #include "sources/soundsourceproxy.h"
 #include "test/librarytest.h"
@@ -269,6 +270,39 @@ TEST_F(DeviceLibraryPlusExportJobTest, ExportsLibraryToStick) {
                                         .entryList(QDir::Dirs | QDir::NoDotAndDotDot);
     EXPECT_EQ(1, backups.size());
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+TEST_F(DeviceLibraryPlusExportJobTest, GivesTheHashesOfEachExportedTrack) {
+    TrackPointer pTrack = addTrack(QStringLiteral("artist.mp3"), QStringLiteral("a"));
+    ASSERT_TRUE(pTrack);
+    storeWaveform(pTrack);
+
+    const Outcome outcome = runJob(request());
+    ASSERT_EQ(1, outcome.completedCount) << qPrintable(outcome.failure);
+    ASSERT_EQ(1, outcome.summary.stickTracks.size());
+    const StickTrackState& state = outcome.summary.stickTracks.first();
+
+    // The hashes are those of the stick after the export.
+    QString error;
+    auto pDb = DeviceLibraryPlusDb::open(m_stick.path(), &error);
+    ASSERT_TRUE(pDb) << qPrintable(error);
+    const QList<DlpContentRef> rows = pDb->listContents();
+    ASSERT_EQ(1, rows.size());
+    EXPECT_EQ(rows[0].path, state.stickPath);
+    EXPECT_EQ(state.mark, StickStateMark::Exported);
+    EXPECT_FALSE(state.anlzHash.isEmpty());
+    EXPECT_EQ(rekordbox::stickAnlzHash(m_stick.path(), rows[0].analysisDataFilePath),
+            state.anlzHash);
+    EXPECT_EQ(rekordbox::stickCueHash(pDb->cueRowHashes(), rows[0].id), state.cueHash);
+
+    // A second export keeps the ANLZ folder and gives the same hashes.
+    const Outcome second = runJob(request());
+    ASSERT_EQ(1, second.completedCount) << qPrintable(second.failure);
+    ASSERT_EQ(1, second.summary.stickTracks.size());
+    EXPECT_EQ(state.anlzHash, second.summary.stickTracks.first().anlzHash);
+    EXPECT_EQ(state.cueHash, second.summary.stickTracks.first().cueHash);
+}
+// End of AI-generated text.
 
 TEST_F(DeviceLibraryPlusExportJobTest, NoTrackExportedFails) {
     // Ruling R20: no track has a waveform, and the stick has no library.

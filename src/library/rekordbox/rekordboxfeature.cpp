@@ -31,7 +31,9 @@
 #include "library/dao/trackschema.h"
 #include "library/library.h"
 #include "library/queryutil.h"
+#include "library/dao/stickstatedao.h"
 #include "library/export/legacystickdialogs.h"
+#include "library/export/stickeject.h"
 #include "library/rekordbox/devicelibraryplusdb.h"
 #include "library/rekordbox/devicelibraryplusmapping.h"
 #include "library/rekordbox/devicelibraryplusstick.h"
@@ -1540,6 +1542,10 @@ RekordboxFeature::RekordboxFeature(
             &Library::stickLibraryChanged,
             this,
             &RekordboxFeature::slotStickLibraryChanged);
+    connect(pLibrary,
+            &Library::updateFromStickRequested,
+            this,
+            &RekordboxFeature::slotUpdateFromStickRequested);
     m_pDeleteFromStickAction = make_parented<QAction>(tr("Delete from stick"), this);
     connect(m_pDeleteFromStickAction,
             &QAction::triggered,
@@ -2257,7 +2263,37 @@ void RekordboxFeature::slotUpdateFromStick() {
     if (root.isEmpty() || m_stickUpdateBusy) {
         return;
     }
-    const QString label = m_pSidebarModel->getItem(index)->getLabel();
+    startStickUpdate(root, m_pSidebarModel->getItem(index)->getLabel());
+}
+
+void RekordboxFeature::slotUpdateFromStickRequested(const QString& stickRoot) {
+    if (m_stickUpdateBusy) {
+        return;
+    }
+    // The label of the stick in the sidebar, else the volume label.
+    const QString wanted = QDir::cleanPath(QStorageInfo(stickRoot).rootPath());
+    QString root;
+    QString label;
+    const TreeItem* pRoot = m_pSidebarModel->getRootItem();
+    for (const TreeItem* pItem : pRoot->children()) {
+        const QString itemRoot = pItem->getData().toList().value(0).toString();
+        if (!itemRoot.isEmpty() && QDir::cleanPath(itemRoot) == wanted) {
+            root = itemRoot;
+            label = pItem->getLabel();
+            break;
+        }
+    }
+    if (root.isEmpty()) {
+        root = QStorageInfo(stickRoot).rootPath();
+        label = mixxx::rekordbox::dlpStickInfo(root).volumeLabel;
+    }
+    if (label.isEmpty()) {
+        label = tr("Stick");
+    }
+    startStickUpdate(root, label);
+}
+
+void RekordboxFeature::startStickUpdate(const QString& root, const QString& label) {
     // The same library ID as the export; 0 when Mix Two never exported.
     const qint64 masterDbId = m_pConfig->getValue<int>(kMasterDbIdConfigKey, 0);
     auto* pManager = m_pLibrary->trackCollectionManager();
@@ -2296,9 +2332,10 @@ void RekordboxFeature::slotUpdateFromStick() {
         };
         StickUpdateReaders readers;
         readers.findLibraryTrack = findLibraryTrack;
-        readers.readStickAnalysis = [&](const StickTrackRef& ref) {
-            return readStickAnalysisFiles(
-                    root, ref.analyzePath, rekordboxTimingOffsetMs(root + ref.stickPath));
+        // The MP3 timing offset comes from the library file: the stick file
+        // has the same bytes, and the stick can be slow.
+        readers.readStickAnalysis = [&](const StickTrackRef& ref, int timingOffsetMs) {
+            return readStickAnalysisFiles(root, ref.analyzePath, timingOffsetMs);
         };
         readers.readLibraryAnalysis = [&](qint64 trackId) -> std::optional<StickTrackAnalysis> {
             TrackPointer pTrack;
@@ -2310,12 +2347,43 @@ void RekordboxFeature::slotUpdateFromStick() {
                     !pTrack) {
                 return std::nullopt;
             }
-            return libraryAnalysisOf(*pTrack);
+            auto analysis = libraryAnalysisOf(*pTrack);
+            if (analysis) {
+                analysis->timingOffsetMs = rekordboxTimingOffsetMs(pTrack->getLocation());
+            }
+            return analysis;
         };
         scan.diff = compareStickWithLibrary(*tracks, masterDbId, readers);
         QString historyError;
         scan.histories = readStickHistories(root, findLibraryTrack, &historyError)
                                  .value_or(QList<StickHistory>());
+        // The hashes now of the tracks that the record of the stick has:
+        // the record gets them after the choice of the DJ.
+        scan.key.volume = mixxx::makeSystemStickEjector()->volumeIdentity(
+                QStorageInfo(root).rootPath());
+        if (!scan.key.volume.isEmpty()) {
+            StickStateDao stickState;
+            stickState.initialize(mixxx::DbConnectionPooled(pool));
+            QString stateError;
+            const auto now = readStickStateNow(
+                    root,
+                    [&](const QString& deviceName) {
+                        scan.key.deviceName = deviceName;
+                        QSet<QString> paths;
+                        for (const StickTrackState& state : stickState.tracks(scan.key)) {
+                            paths.insert(state.stickPath);
+                        }
+                        return paths;
+                    },
+                    &stateError);
+            if (now) {
+                scan.hashesNow = now->tracks;
+                // The DJ cannot take what Mix Two cannot read.
+                for (const QString& path : std::as_const(scan.diff.unreadable)) {
+                    scan.hashesNow.remove(path);
+                }
+            }
+        }
         return scan;
     }));
 }
@@ -2339,6 +2407,8 @@ void RekordboxFeature::continueStickUpdate(const QString& root,
                             nullptr,
                             static_cast<int>(scan.diff.unreadable.size()));
         }
+        // The library has what the stick has: no warning at the next export.
+        recordStickUpdate(scan, StickUpdateChoice());
         QMessageBox::information(m_pLibraryWidget, tr("Update from stick"), message);
         return;
     }
@@ -2358,6 +2428,8 @@ void RekordboxFeature::continueStickUpdate(const QString& root,
         return;
     }
     const StickUpdateChoice choice = stickUpdateChoice(items, dialog.ticks());
+    // What the DJ did not take gives no warning at the next export.
+    recordStickUpdate(scan, choice);
     if (choice.isEmpty()) {
         m_stickUpdateBusy = false;
         return;
@@ -2399,6 +2471,22 @@ void RekordboxFeature::continueStickUpdate(const QString& root,
         }
         return copies;
     }));
+}
+
+void RekordboxFeature::recordStickUpdate(const mixxx::rekordbox::StickUpdateScan& scan,
+        const mixxx::rekordbox::StickUpdateChoice& choice) {
+    using namespace mixxx::rekordbox;
+    if (scan.key.volume.isEmpty()) {
+        return;
+    }
+    const StickStateRecord record =
+            stickStateAfterUpdate(scan.diff, scan.histories, choice, scan.hashesNow);
+    StickStateDao stickState;
+    stickState.initialize(m_pTrackCollection->database());
+    if (!stickState.recordTracks(scan.key, record.tracks) ||
+            !stickState.recordHistories(scan.key, record.historyNames)) {
+        qWarning() << "Update from stick: cannot record the state of the stick";
+    }
 }
 
 void RekordboxFeature::takeStickUpdate(const QString& label,

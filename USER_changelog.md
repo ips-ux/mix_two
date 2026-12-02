@@ -22,6 +22,18 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Warning before an export
+
+A player can change the cues of a track on the stick, or write a history.
+Mix Two keeps a record of each export to a stick. Before the next export to
+that stick, it compares the stick with this record. When the stick has changes
+that are not in your library, a warning shows. Push "Update from stick..." to
+see the changes and take them into your library. Push "Export" to write over
+the changes. Push "Cancel" to stop. When you do not take a change in "Update
+from stick", Mix Two does not warn about it again.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Update from stick
 
 Right-click a stick in the rekordbox list, then select "Update from stick...".

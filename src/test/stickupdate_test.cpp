@@ -72,7 +72,7 @@ StickUpdateReaders readers(const StickTrackAnalysis& onStick,
         std::optional<qint64> fallback = std::nullopt,
         int* pFallbackCalls = nullptr) {
     StickUpdateReaders result;
-    result.readStickAnalysis = [onStick](const StickTrackRef&) { return onStick; };
+    result.readStickAnalysis = [onStick](const StickTrackRef&, int) { return onStick; };
     result.readLibraryAnalysis = [inLibrary](qint64) { return inLibrary; };
     result.findLibraryTrack = [fallback, pFallbackCalls](const StickTrackRef&) {
         if (pFallbackCalls) {
@@ -220,12 +220,77 @@ TEST(StickUpdateDiffTest, ShiftedGridIsAGridChange) {
 
 TEST(StickUpdateDiffTest, UnreadableStickAnalysisIsListed) {
     StickUpdateReaders r = readers(sampleAnalysis(), sampleAnalysis());
-    r.readStickAnalysis = [](const StickTrackRef&) -> std::optional<StickTrackAnalysis> {
+    r.readStickAnalysis = [](const StickTrackRef&, int) -> std::optional<StickTrackAnalysis> {
         return std::nullopt;
     };
     const auto diff = compareStickWithLibrary({stickTrack(1, kMixTwoDbId, 42)}, kMixTwoDbId, r);
     EXPECT_TRUE(diff.changes.isEmpty());
     EXPECT_EQ(diff.unreadable, QStringList{QStringLiteral("/Contents/A/t1.mp3")});
+}
+
+TEST(StickUpdateDiffTest, TheStickReaderGetsTheOffsetOfTheLibraryFile) {
+    StickTrackAnalysis inLibrary = sampleAnalysis();
+    inLibrary.timingOffsetMs = 26;
+    StickUpdateReaders r = readers(sampleAnalysis(), inLibrary);
+    int offsetGiven = -1;
+    r.readStickAnalysis = [&offsetGiven](const StickTrackRef&, int timingOffsetMs) {
+        offsetGiven = timingOffsetMs;
+        return std::optional<StickTrackAnalysis>(sampleAnalysis());
+    };
+    const auto diff = compareStickWithLibrary({stickTrack(1, kMixTwoDbId, 42)}, kMixTwoDbId, r);
+    EXPECT_EQ(diff.tracksCompared, 1);
+    EXPECT_EQ(offsetGiven, 26);
+}
+
+StickTrackState hashes(const QString& path, const char* anlz) {
+    StickTrackState state;
+    state.stickPath = path;
+    state.anlzHash = QByteArray(anlz);
+    state.cueHash = QByteArray("c");
+    return state;
+}
+
+TEST(StickUpdateStateTest, TakenAndDeclinedChangesGetTheirMark) {
+    const QString a = QStringLiteral("/Contents/A/a.mp3");
+    const QString b = QStringLiteral("/Contents/A/b.mp3");
+    const QString c = QStringLiteral("/Contents/A/c.mp3");
+    StickTrackDiff diff;
+    for (const QString& path : {a, b}) {
+        StickTrackChange change;
+        change.stickTrack.stickPath = path;
+        change.hotCuesChanged = true;
+        diff.changes.append(change);
+    }
+    diff.tracksCompared = 3;
+    StickUpdateChoice choice;
+    StickTakePicks picks;
+    picks.hotCues = true;
+    choice.tracks.append({0, picks});
+    QList<StickHistory> histories(2);
+    histories[0].name = QStringLiteral("HISTORY 001");
+    histories[1].name = QStringLiteral("HISTORY 002");
+    choice.histories = {1};
+    QHash<QString, StickTrackState> now;
+    now.insert(a, hashes(a, "1"));
+    now.insert(b, hashes(b, "2"));
+    now.insert(c, hashes(c, "3"));
+
+    const StickStateRecord record = stickStateAfterUpdate(diff, histories, choice, now);
+    ASSERT_EQ(record.tracks.size(), 3);
+    QHash<QString, StickTrackState> byPath;
+    for (const StickTrackState& state : record.tracks) {
+        byPath.insert(state.stickPath, state);
+    }
+    EXPECT_EQ(byPath.value(a).mark, StickStateMark::Taken);
+    EXPECT_EQ(byPath.value(a).anlzHash, QByteArray("1"));
+    EXPECT_EQ(byPath.value(a).cueHash, QByteArray("c"));
+    // The DJ did not tick a part of b.
+    EXPECT_EQ(byPath.value(b).mark, StickStateMark::Declined);
+    // c had no change: the library has what the stick has.
+    EXPECT_EQ(byPath.value(c).mark, StickStateMark::Taken);
+    // The DJ saw both histories, also the one not imported.
+    EXPECT_EQ(record.historyNames,
+            (QStringList{QStringLiteral("HISTORY 001"), QStringLiteral("HISTORY 002")}));
 }
 
 // Histories on scratch sticks.

@@ -15,8 +15,12 @@
 #include "library/export/devicelibraryplusexportjob.h"
 #include "library/export/devicelibraryplusexportrequest.h"
 #include "library/export/dlgdeviceexport.h"
+#include "library/dao/stickstatedao.h"
 #include "library/export/stickeject.h"
 #include "library/rekordbox/devicelibraryplusstick.h"
+#include "library/rekordbox/stickupdate.h"
+#include "library/trackcollection.h"
+#include "library/trackcollectionmanager.h"
 #include "mixer/playerinfo.h"
 #include "moc_deviceexporter.cpp"
 #include "track/track.h"
@@ -205,6 +209,71 @@ void DeviceExporter::offerEject(const QString& stickRoot,
 }
 // End of AI-generated text.
 
+// AI-generated (Claude Code). Start of AI-generated text.
+bool DeviceExporter::confirmStickChanges(const QString& stickRoot,
+        const QString& volumeIdentity,
+        QStringList* pHistoriesNow) {
+    if (volumeIdentity.isEmpty()) {
+        return true;
+    }
+    StickStateDao stickState;
+    stickState.initialize(m_pTrackCollectionManager->internalCollection()->database());
+    StickStateKey key{volumeIdentity, QString()};
+    QList<StickTrackState> recorded;
+    std::optional<rekordbox::StickStateNow> now;
+    {
+        // Only the ANLZ files of the tracks in the record are read.
+        BusyCursor busy;
+        QString error;
+        now = rekordbox::readStickStateNow(
+                stickRoot,
+                [&](const QString& deviceName) {
+                    key.deviceName = deviceName;
+                    recorded = stickState.tracks(key);
+                    QSet<QString> paths;
+                    for (const StickTrackState& state : std::as_const(recorded)) {
+                        paths.insert(state.stickPath);
+                    }
+                    return paths;
+                },
+                &error);
+    }
+    if (!now) {
+        // No library on the stick: nothing to lose.
+        return true;
+    }
+    *pHistoriesNow = now->historyNames;
+    const QSet<QString> seenHistories = stickState.seenHistories(key);
+    if (recorded.isEmpty() && seenHistories.isEmpty()) {
+        // Mix Two never exported to this stick: it knows of no change.
+        return true;
+    }
+    const rekordbox::StickChangesNotTaken changes =
+            rekordbox::stickChangesBeforeExport(recorded, seenHistories, *now);
+    if (changes.isEmpty()) {
+        return true;
+    }
+    QMessageBox box(QMessageBox::Warning,
+            tr("Changes on the stick"),
+            rekordbox::stickChangesNotTakenText(changes),
+            QMessageBox::NoButton,
+            window());
+    box.setDetailedText((changes.changedTracks + changes.newHistories).join(QLatin1Char('\n')));
+    QPushButton* pUpdateButton =
+            box.addButton(tr("Update from stick..."), QMessageBox::ActionRole);
+    QPushButton* pExportButton = box.addButton(tr("Export"), QMessageBox::AcceptRole);
+    QPushButton* pCancelButton = box.addButton(tr("Cancel"), QMessageBox::RejectRole);
+    box.setDefaultButton(pUpdateButton);
+    box.setEscapeButton(pCancelButton);
+    box.exec();
+    if (box.clickedButton() == pUpdateButton) {
+        emit updateFromStickRequested(stickRoot);
+        return false;
+    }
+    return box.clickedButton() == pExportButton;
+}
+// End of AI-generated text.
+
 void DeviceExporter::beginExport(QSharedPointer<DeviceLibraryPlusExportRequest> pRequest) {
     if (m_pJob && m_pJob->isRunning()) {
         return;
@@ -215,6 +284,20 @@ void DeviceExporter::beginExport(QSharedPointer<DeviceLibraryPlusExportRequest> 
     pRequest->deviceName = volumeLabel.isEmpty() ? kDefaultDeviceName : volumeLabel;
     pRequest->backupBaseDir = m_pConfig->getSettingsPath() + kBackupFolderName;
     pRequest->masterDbId = masterDbId();
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // A player can have changed cues on the stick, or written histories,
+    // since the last export. The DJ can take them into the library first.
+    // The volume and its identity are read now, before the export writes.
+    const QString exportedStickRoot = pRequest->stickRoot;
+    const QString exportedVolumeRoot = volumeRootOf(exportedStickRoot);
+    const QString exportedIdentity =
+            makeSystemStickEjector()->volumeIdentity(exportedVolumeRoot);
+    QStringList historiesNow;
+    if (!confirmStickChanges(exportedStickRoot, exportedIdentity, &historiesNow)) {
+        return;
+    }
+    // End of AI-generated text.
 
     // The job runs in a background thread. It has no parent: the destruction
     // of this object must not delete a thread that runs. The job deletes
@@ -261,18 +344,28 @@ void DeviceExporter::beginExport(QSharedPointer<DeviceLibraryPlusExportRequest> 
 
     // The result. The progress dialog closes first, because it is modal.
     // The eject button gets the stick of this request: no other stick.
-    // The volume and its identity are read now, before the export writes.
-    const QString exportedStickRoot = pRequest->stickRoot;
-    const QString exportedVolumeRoot = volumeRootOf(exportedStickRoot);
-    const QString exportedIdentity =
-            makeSystemStickEjector()->volumeIdentity(exportedVolumeRoot);
     connect(pJob,
             &DeviceLibraryPlusExportJob::completed,
             this,
-            [this, pProgressGuard, exportedStickRoot, exportedVolumeRoot, exportedIdentity](const mixxx::DeviceLibraryPlusExportSummary& summary) {
+            [this, pProgressGuard, exportedStickRoot, exportedVolumeRoot, exportedIdentity, historiesNow](const mixxx::DeviceLibraryPlusExportSummary& summary) {
                 if (m_isClosing) {
                     return;
                 }
+                // AI-generated (Claude Code). Start of AI-generated text.
+                // The record of the stick: what the export wrote, and the
+                // histories that the DJ knew of before the export.
+                if (!exportedIdentity.isEmpty()) {
+                    StickStateDao stickState;
+                    stickState.initialize(
+                            m_pTrackCollectionManager->internalCollection()->database());
+                    const StickStateKey key{exportedIdentity, summary.deviceName};
+                    if (!stickState.recordTracks(key, summary.stickTracks) ||
+                            !stickState.recordHistories(key, historiesNow)) {
+                        qWarning() << "Device Library Plus export: cannot record the "
+                                      "state of the stick";
+                    }
+                }
+                // End of AI-generated text.
                 if (pProgressGuard) {
                     pProgressGuard->reset();
                     pProgressGuard->hide();

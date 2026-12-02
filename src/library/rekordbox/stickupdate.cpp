@@ -4,6 +4,7 @@
 #include <rekordbox_anlz.h>
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -452,13 +453,15 @@ StickTrackDiff compareStickWithLibrary(const QList<StickTrackRef>& stickTracks,
             ++diff.tracksNotInLibrary;
             continue;
         }
-        std::optional<StickTrackAnalysis> onStick;
-        if (readers.readStickAnalysis) {
-            onStick = readers.readStickAnalysis(track);
-        }
+        // The library first: its file gives the MP3 timing offset that the
+        // reader of the stick removes.
         std::optional<StickTrackAnalysis> inLibrary;
-        if (onStick && readers.readLibraryAnalysis) {
+        if (readers.readLibraryAnalysis) {
             inLibrary = readers.readLibraryAnalysis(*libraryTrackId);
+        }
+        std::optional<StickTrackAnalysis> onStick;
+        if (inLibrary && readers.readStickAnalysis) {
+            onStick = readers.readStickAnalysis(track, inLibrary->timingOffsetMs);
         }
         if (!onStick || !inLibrary) {
             diff.unreadable.append(track.stickPath);
@@ -849,6 +852,158 @@ StickChangesNotTaken findStickChangesNotTaken(const QHash<QString, QByteArray>& 
         }
     }
     return changes;
+}
+
+QByteArray stickAnlzSetHash(const AnlzFileSet& set) {
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    for (const QByteArray* pBytes : {&set.dat, &set.ext, &set.twoEx}) {
+        // The size first: bytes cannot move from one file to the next.
+        const QByteArray size = QByteArray::number(static_cast<qint64>(pBytes->size()));
+        hash.addData(size);
+        hash.addData(QByteArray(1, ':'));
+        hash.addData(*pBytes);
+    }
+    return hash.result();
+}
+
+QByteArray stickAnlzHash(const QString& stickRoot, const QString& analyzePath) {
+    if (analyzePath.isEmpty() || !dlpIsSafeStickPath(analyzePath)) {
+        return {};
+    }
+    const QString datPath = cleanRoot(stickRoot) + analyzePath;
+    if (!QFileInfo(datPath).isFile()) {
+        return {};
+    }
+    const QString base = datPath.left(datPath.size() - 3);
+    const auto readIfThere = [](const QString& path) {
+        return QFileInfo(path).isFile() ? readFile(path) : QByteArray();
+    };
+    AnlzFileSet set;
+    set.dat = readFile(datPath);
+    set.ext = readIfThere(base + QStringLiteral("EXT"));
+    set.twoEx = readIfThere(base + QStringLiteral("2EX"));
+    return stickAnlzSetHash(set);
+}
+
+QByteArray stickCueHash(const QHash<qint64, QByteArray>& cueRowHashes, qint64 contentId) {
+    const auto it = cueRowHashes.constFind(contentId);
+    if (it != cueRowHashes.constEnd()) {
+        return it.value();
+    }
+    // The hash of no rows.
+    return QCryptographicHash::hash(QByteArray(), QCryptographicHash::Sha256);
+}
+
+std::optional<StickStateNow> readStickStateNow(const QString& stickRoot,
+        const std::function<QSet<QString>(const QString& deviceName)>& pathsToHash,
+        QString* pError) {
+    const QString root = cleanRoot(stickRoot);
+    StickStateNow now;
+    if (QFileInfo(root + kPlusFile).isFile()) {
+        QString error;
+        auto pDb = DeviceLibraryPlusDb::open(root, &error);
+        if (!pDb) {
+            if (pError) {
+                *pError = error;
+            }
+            return std::nullopt;
+        }
+        now.deviceName = pDb->deviceName();
+        const QSet<QString> paths = pathsToHash ? pathsToHash(now.deviceName) : QSet<QString>();
+        const QList<DlpContentRef> rows = pDb->listContents();
+        const QHash<qint64, QByteArray> cues =
+                paths.isEmpty() ? QHash<qint64, QByteArray>() : pDb->cueRowHashes();
+        for (const DlpContentRef& row : rows) {
+            if (!paths.contains(row.path)) {
+                continue;
+            }
+            StickTrackState state;
+            state.stickPath = row.path;
+            state.anlzHash = stickAnlzHash(root, row.analysisDataFilePath);
+            state.cueHash = stickCueHash(cues, row.id);
+            now.tracks.insert(row.path, state);
+        }
+    } else {
+        // Only the legacy library: it has no device name and no cue table.
+        const auto tracks = readStickTracks(root, pError);
+        if (!tracks) {
+            return std::nullopt;
+        }
+        const QSet<QString> paths = pathsToHash ? pathsToHash(now.deviceName) : QSet<QString>();
+        for (const StickTrackRef& track : *tracks) {
+            if (!paths.contains(track.stickPath)) {
+                continue;
+            }
+            StickTrackState state;
+            state.stickPath = track.stickPath;
+            state.anlzHash = stickAnlzHash(root, track.analyzePath);
+            state.cueHash = stickCueHash({}, track.contentId);
+            now.tracks.insert(track.stickPath, state);
+        }
+    }
+    QString historyError;
+    const auto histories = readStickHistories(
+            root, [](const StickTrackRef&) { return std::optional<qint64>(); }, &historyError);
+    if (histories) {
+        for (const StickHistory& history : *histories) {
+            if (!now.historyNames.contains(history.name)) {
+                now.historyNames.append(history.name);
+            }
+        }
+    }
+    return now;
+}
+
+StickChangesNotTaken stickChangesBeforeExport(const QList<StickTrackState>& recorded,
+        const QSet<QString>& seenHistories,
+        const StickStateNow& now) {
+    QHash<QString, QByteArray> exportedHashes;
+    for (const StickTrackState& state : recorded) {
+        exportedHashes.insert(state.stickPath, state.combinedHash());
+    }
+    return findStickChangesNotTaken(
+            exportedHashes,
+            [&now](const QString& stickPath) {
+                const auto it = now.tracks.constFind(stickPath);
+                return it == now.tracks.constEnd() || it.value().anlzHash.isEmpty()
+                        ? QByteArray()
+                        : it.value().combinedHash();
+            },
+            seenHistories,
+            now.historyNames);
+}
+
+StickStateRecord stickStateAfterUpdate(const StickTrackDiff& diff,
+        const QList<StickHistory>& histories,
+        const StickUpdateChoice& choice,
+        const QHash<QString, StickTrackState>& hashesNow) {
+    QSet<int> takenChanges;
+    for (const auto& pick : choice.tracks) {
+        if (pick.second.any()) {
+            takenChanges.insert(pick.first);
+        }
+    }
+    QSet<QString> declined;
+    for (int i = 0; i < diff.changes.size(); ++i) {
+        if (!takenChanges.contains(i)) {
+            declined.insert(diff.changes.at(i).stickTrack.stickPath);
+        }
+    }
+    StickStateRecord record;
+    QStringList paths = hashesNow.keys();
+    paths.sort();
+    for (const QString& path : std::as_const(paths)) {
+        StickTrackState state = hashesNow.value(path);
+        state.stickPath = path;
+        state.mark = declined.contains(path) ? StickStateMark::Declined : StickStateMark::Taken;
+        record.tracks.append(state);
+    }
+    for (const StickHistory& history : histories) {
+        if (!record.historyNames.contains(history.name)) {
+            record.historyNames.append(history.name);
+        }
+    }
+    return record;
 }
 
 QString stickChangesNotTakenText(const StickChangesNotTaken& changes) {

@@ -66,6 +66,8 @@ class DeviceExporter : public QWidget {
     /// The export or the update to Device Library Plus wrote the library of
     /// the stick at `root`.
     void stickLibraryChanged(const QString& root);
+    /// The DJ pushed "Update from stick..." in the warning before an export.
+    void updateFromStickRequested(const QString& stickRoot);
     // End of AI-generated text.
 
   private slots:
@@ -90,6 +92,13 @@ class DeviceExporter : public QWidget {
     void offerEject(const QString& stickRoot,
             const QString& exportedVolumeRoot,
             const QString& exportedIdentity);
+
+    /// Before an export: when the stick has changes that the DJ did not take
+    /// into the library since the last export, asks what to do. True: export.
+    /// `pHistoriesNow` gets the history names on the stick now.
+    bool confirmStickChanges(const QString& stickRoot,
+            const QString& volumeIdentity,
+            QStringList* pHistoriesNow);
     // End of AI-generated text.
 
     UserSettingsPointer m_pConfig;

@@ -287,6 +287,13 @@ class DeviceLibraryPlusDb {
     /// All tracks of the library, in the order of their IDs.
     QList<DlpContentRef> listContents();
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// For each track that has rows in the `cue` table: a hash of its rows.
+    /// The hash uses the values of the rows, not their IDs or their order,
+    /// so a player that writes the same cues again gives the same hash.
+    QHash<qint64, QByteArray> cueRowHashes();
+    // End of AI-generated text.
+
     /// The ID and the path of all cover images, in the order of their IDs.
     QList<QPair<qint64, QString>> listImages();
 
@@ -335,6 +342,9 @@ class DeviceLibraryPlusDb {
   private:
     friend class DeviceLibraryPlusDbTest;
     friend class LegacyFromDlpTest;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    friend class StickStateStickTest;
+    // End of AI-generated text.
     friend std::optional<LegacyLibrary> legacyFromDlp(const DeviceLibraryPlusDb&, QString*, int*);
 
     explicit DeviceLibraryPlusDb(const QString& stickRoot);

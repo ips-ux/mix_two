@@ -205,6 +205,8 @@ class Library: public QObject {
     /// Mix Two wrote the library of the stick at `root` (an export or the
     /// update to Device Library Plus). The stick view reads it again.
     void stickLibraryChanged(const QString& root);
+    /// The DJ pushed "Update from stick..." in the warning before an export.
+    void updateFromStickRequested(const QString& stickRoot);
     // End of AI-generated text.
     // AI-generated (Claude Code). Start of AI-generated text.
     /// An import is done. All files of the import are counted.

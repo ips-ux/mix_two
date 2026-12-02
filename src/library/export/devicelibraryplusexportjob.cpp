@@ -24,6 +24,7 @@
 #include "library/rekordbox/devicelibraryplusmapping.h"
 #include "library/rekordbox/devicelibraryplusstick.h"
 #include "library/rekordbox/legacyfromdlp.h"
+#include "library/rekordbox/stickupdate.h"
 #include "library/trackcollection.h"
 #include "library/trackcollectionmanager.h"
 #include "library/trackset/crate/crate.h"
@@ -553,6 +554,10 @@ void DeviceLibraryPlusExportJob::run() {
         }
     } waitForPrepareTasks{&pending};
     QSet<QString> pendingPathKeys;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// The hash of the ANLZ files of each committed track, by its row ID.
+    QHash<qint64, QByteArray> anlzHashes;
+    // End of AI-generated text.
     QList<LoadedTrack> group;
     int groupNext = 0;
     int nextToPlan = 0;
@@ -635,9 +640,17 @@ void DeviceLibraryPlusExportJob::run() {
                                             "library.")));
         } else {
             // AI-generated (Claude Code). Start of AI-generated text.
+            // The hash of the ANLZ files of the track, for the record of the
+            // stick: the files on the stick have these bytes after the commit.
+            const QByteArray anlzHash = prepared.prepared.anlzFiles
+                    ? rekordbox::stickAnlzSetHash(*prepared.prepared.anlzFiles)
+                    : QByteArray();
             const DlpTrackResult result =
                     exporter.commitTrack(prepared.item, std::move(prepared.prepared));
             const QString label = trackLabel(*prepared.item.pTrack);
+            if (result.contentId && !anlzHash.isEmpty()) {
+                anlzHashes.insert(*result.contentId, anlzHash);
+            }
             // End of AI-generated text.
             if (result.contentId) {
                 ++summary.tracksExported;
@@ -718,6 +731,24 @@ void DeviceLibraryPlusExportJob::run() {
         return;
     }
     // AI-generated (Claude Code). Start of AI-generated text.
+    // The hashes of the exported tracks, with their path and their cue rows
+    // in the library that finish() writes.
+    QList<StickTrackState> stickTracks;
+    if (!anlzHashes.isEmpty()) {
+        const QHash<qint64, QByteArray> cueHashes = pDb->cueRowHashes();
+        const QList<rekordbox::DlpContentRef> rows = pDb->listContents();
+        for (const rekordbox::DlpContentRef& row : rows) {
+            const auto it = anlzHashes.constFind(row.id);
+            if (it == anlzHashes.constEnd()) {
+                continue;
+            }
+            StickTrackState state;
+            state.stickPath = row.path;
+            state.anlzHash = it.value();
+            state.cueHash = rekordbox::stickCueHash(cueHashes, row.id);
+            stickTracks.append(state);
+        }
+    }
     // The legacy library goes next to the Plus library. The track export can
     // have made a folder with other letter case since the library was opened.
     const QString legacyPath = existingPathOrDefault(
@@ -751,6 +782,8 @@ void DeviceLibraryPlusExportJob::run() {
     summary.audioFilesCopied = exporter.audioFilesCopied();
     summary.anlzWritten = exporter.anlzWrittenCount();
     summary.anlzKept = exporter.anlzKeptCount();
+    summary.stickTracks = stickTracks;
+    summary.deviceName = pDb->deviceName();
     // End of AI-generated text.
     qInfo() << "Device Library Plus export completed:" << summary.tracksExported
             << "tracks," << summary.playlistsExported << "playlists," << summary.skipped.size()

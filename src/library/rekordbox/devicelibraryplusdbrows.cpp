@@ -1,6 +1,7 @@
 #include <sqlite3.h>
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QList>
 #include <QString>
 #include <optional>
@@ -411,6 +412,51 @@ std::optional<qint64> DeviceLibraryPlusDb::findPlaylistOnly(
         const QString& name, qint64 parentId) {
     return findPlaylistRow(name, parentId, kPlaylistAttribute);
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+QHash<qint64, QByteArray> DeviceLibraryPlusDb::cueRowHashes() {
+    // Every column but cue_id: the ID of a row says nothing about the cue.
+    constexpr int kValueColumns = 20;
+    NamedStatement select(m_pDb,
+            "SELECT content_id, kind, colorTableIndex, cueComment, isActiveLoop, "
+            "beatLoopNumerator, beatLoopDenominator, inUsec, outUsec, in150FramePerSec, "
+            "out150FramePerSec, inMpegFrameNumber, outMpegFrameNumber, inMpegAbs, outMpegAbs, "
+            "inDecodingStartFramePosition, outDecodingStartFramePosition, "
+            "inFileOffsetInBlock, OutFileOffsetInBlock, inNumberOfSampleInBlock, "
+            "outNumberOfSampleInBlock FROM cue");
+    QHash<qint64, QStringList> rowsByContent;
+    bool done = false;
+    while (!done) {
+        switch (select.step()) {
+        case NamedStatement::Result::Row: {
+            QStringList values;
+            for (int column = 1; column <= kValueColumns; ++column) {
+                values.append(select.columnIsNull(column)
+                                ? QStringLiteral("\u001e")
+                                : select.columnText(column));
+            }
+            rowsByContent[select.columnInt(0)].append(values.join(QChar(0x1f)));
+            break;
+        }
+        case NamedStatement::Result::Done:
+            done = true;
+            break;
+        case NamedStatement::Result::Error:
+            failChange(select.error());
+            return {};
+        }
+    }
+    QHash<qint64, QByteArray> hashes;
+    for (auto it = rowsByContent.begin(); it != rowsByContent.end(); ++it) {
+        // The order of the rows says nothing about the cues.
+        it.value().sort();
+        hashes.insert(it.key(),
+                QCryptographicHash::hash(
+                        it.value().join(QChar(0x1d)).toUtf8(), QCryptographicHash::Sha256));
+    }
+    return hashes;
+}
+// End of AI-generated text.
 
 QList<DlpContentRef> DeviceLibraryPlusDb::listContents() {
     NamedStatement select(m_pDb,

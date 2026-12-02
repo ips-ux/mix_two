@@ -6,6 +6,7 @@
 #include <QStringList>
 #include <QtGlobal>
 
+#include "library/dao/stickstatedao.h"
 #include "library/trackset/crate/crateid.h"
 
 namespace mixxx {
@@ -79,6 +80,14 @@ struct DeviceLibraryPlusExportSummary {
     /// The number of tracks that kept their ANLZ folder, because the files
     /// had the same bytes.
     int anlzKept = 0;
+    // End of AI-generated text.
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// The hashes of the ANLZ files and of the cue rows of each track that
+    /// the export put on the stick, for the record of the stick.
+    QList<StickTrackState> stickTracks;
+    /// The device name of the library on the stick.
+    QString deviceName;
     // End of AI-generated text.
 };
 

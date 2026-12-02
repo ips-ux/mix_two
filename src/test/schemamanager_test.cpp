@@ -208,3 +208,39 @@ TEST_F(SchemaManagerTest, PlaylistArtworkIsEmptyForExistingPlaylists) {
     EXPECT_TRUE(query.exec("SELECT bit_depth FROM library"));
 }
 // End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
+TEST_F(SchemaManagerTest, StickStateIsEmptyAfterTheUpgrade) {
+    // A library of the version before the record of the sticks.
+    {
+        SchemaManager schemaManager(dbConnection());
+        ASSERT_EQ(SchemaManager::Result::UpgradeSucceeded,
+                schemaManager.upgradeToSchemaVersion(
+                        44, MixxxDb::kDefaultSchemaFile));
+        QSqlQuery query(dbConnection());
+        ASSERT_TRUE(query.exec("INSERT INTO Playlists (name, hidden) VALUES ('Friday', 0)"));
+        EXPECT_FALSE(query.exec("SELECT volume FROM stick_state"));
+    }
+
+    SchemaManager schemaManager(dbConnection());
+    ASSERT_EQ(SchemaManager::Result::UpgradeSucceeded,
+            schemaManager.upgradeToSchemaVersion(
+                    45, MixxxDb::kDefaultSchemaFile));
+
+    // The table is there and empty; the old rows stay.
+    QSqlQuery query(dbConnection());
+    ASSERT_TRUE(query.exec("SELECT COUNT(*) FROM stick_state"));
+    ASSERT_TRUE(query.next());
+    EXPECT_EQ(0, query.value(0).toInt());
+    ASSERT_TRUE(query.exec("SELECT name, artwork FROM Playlists"));
+    ASSERT_TRUE(query.next());
+    EXPECT_EQ(QStringLiteral("Friday"), query.value(0).toString());
+
+    // One row for each stick, kind and item.
+    const char* insert =
+            "INSERT INTO stick_state (volume, device_name, kind, item, anlz_hash, "
+            "cue_hash, mark) VALUES ('v', 'STICK', 0, '/Contents/a.mp3', x'01', x'02', 0)";
+    EXPECT_TRUE(query.exec(insert));
+    EXPECT_FALSE(query.exec(insert));
+}
+// End of AI-generated text.
