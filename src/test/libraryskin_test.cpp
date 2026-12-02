@@ -19,9 +19,11 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QToolButton>
 
 #include "library/export/dlgdeviceexport.h"
 #include "library/librarydialogs.h"
+#include "library/tags/tageditormodel.h"
 #include "library/tags/wtageditor.h"
 #include "test/librarytest.h"
 
@@ -246,6 +248,37 @@ TEST_P(LibrarySkinTest, TheTagLevelsEditorHasDarkPanelsAndALightTitle) {
         EXPECT_GT(pButton->palette().color(QPalette::ButtonText).lightness(), 128)
                 << pButton->text().toStdString();
     }
+    delete pEditor;
+}
+
+// The buttons of a level column show their whole text.
+TEST_P(LibrarySkinTest, NoButtonOfTheTagLevelsEditorCutsItsText) {
+    {
+        TagEditorModel model(&internalCollection()->tagDao());
+        model.addLevel(QStringLiteral("Genre"), true);
+        ASSERT_FALSE(model.levels().isEmpty());
+    }
+    auto* pEditor = new WTagEditor(m_pLibrary, internalCollection());
+    pEditor->resize(800, 500);
+    pEditor->show();
+    // The skin's padding comes with the polish on show; the layouts follow
+    // on the next passes of the event loop.
+    for (int i = 0; i < 5; ++i) {
+        QApplication::processEvents();
+    }
+
+    int count = 0;
+    for (QToolButton* pButton : pEditor->findChildren<QToolButton*>()) {
+        if (!pButton->isVisible() || pButton->text().isEmpty()) {
+            continue;
+        }
+        ++count;
+        EXPECT_GE(pButton->width(), pButton->sizeHint().width())
+                << pButton->text().toStdString();
+    }
+    // The level row (<, >, Rename, Delete) and the tag rows (Add tag,
+    // Rename, Delete, Up, Down).
+    EXPECT_GE(count, 9);
     delete pEditor;
 }
 

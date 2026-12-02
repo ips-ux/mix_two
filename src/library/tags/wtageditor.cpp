@@ -28,8 +28,6 @@
 
 namespace {
 
-constexpr int kColumnWidth = 230;
-
 /// The tag list of one level. A drag moves a tag inside the list or to
 /// the list of another level; the editor writes the move.
 class TagListWidget : public QListWidget {
@@ -252,7 +250,12 @@ QWidget* WTagEditor::makeColumn(const TagEditorLevel& level, int levelCount) {
     auto* pColumn = new QFrame(m_pColumnsHost);
     pColumn->setObjectName(QStringLiteral("TagEditorLevel"));
     pColumn->setFrameShape(QFrame::StyledPanel);
-    pColumn->setFixedWidth(kColumnWidth);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // As wide as its rows of buttons need with the skin's padding: a fixed
+    // width cut the button texts. (A minimum width would also let the
+    // columns layout squeeze the column to it.)
+    pColumn->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+    // End of AI-generated text.
     auto* pLayout = new QVBoxLayout(pColumn);
 
     auto* pName = new QLabel(level.level.name, pColumn);
@@ -341,12 +344,20 @@ QWidget* WTagEditor::makeColumn(const TagEditorLevel& level, int levelCount) {
         const int tagId = selectedTagId(pList);
         change([this, tagId] { return m_pModel->moveTagDown(tagId); }, true);
     });
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Two rows: five buttons in one row of the fixed column width cut their
+    // texts with the skin's padding.
     pTagButtons->addWidget(pAddTag);
     pTagButtons->addWidget(pRenameTag);
     pTagButtons->addWidget(pDeleteTag);
-    pTagButtons->addWidget(pUp);
-    pTagButtons->addWidget(pDown);
+    pTagButtons->addStretch();
     pLayout->addLayout(pTagButtons);
+    auto* pMoveButtons = new QHBoxLayout();
+    pMoveButtons->addWidget(pUp);
+    pMoveButtons->addWidget(pDown);
+    pMoveButtons->addStretch();
+    pLayout->addLayout(pMoveButtons);
+    // End of AI-generated text.
     return pColumn;
 }
 
