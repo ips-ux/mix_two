@@ -34,7 +34,6 @@ class ControlProxy;
 class PinnedPlaylistModel;
 class PinnedPlaylists;
 class QButtonGroup;
-class QLabel;
 class QLineEdit;
 class QListView;
 class QStackedWidget;
@@ -231,7 +230,6 @@ class WDrillSidebar : public QWidget, public WBaseWidget {
     SidebarJumpModel* m_pJumpModel = nullptr;
     QListView* m_pPinList = nullptr;
     PinnedPlaylistModel* m_pPinModel = nullptr;
-    QLabel* m_pCategoriesPlaceholder = nullptr;
     // AI-generated (Claude Code). Start of AI-generated text.
     QWidget* m_pCategoriesPage = nullptr;
     QVBoxLayout* m_pCategoriesPageLayout = nullptr;

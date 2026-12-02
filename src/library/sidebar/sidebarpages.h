@@ -2,7 +2,7 @@
 // AI-generated (Claude Code). Start of AI-generated text.
 // The two selections at the top of the drill-in sidebar: Library and
 // Categories. Library shows the jump box, the pinned playlists and the
-// sections; Categories shows a placeholder line until the categories exist.
+// sections; Categories shows the categories.
 // With a configuration, the selection is saved and the next start opens it
 // again; without one, the sidebar starts on Library.
 
@@ -34,9 +34,6 @@ class SidebarPages : public QObject {
     void setPage(Page page);
     // Selects the page of a row of labels(). False for a row out of range.
     bool activate(int row);
-
-    // The text that the Categories page shows until the categories exist.
-    static QString categoriesPlaceholder();
 
   signals:
     // `page` is int(Page). Emitted only when the page changes.

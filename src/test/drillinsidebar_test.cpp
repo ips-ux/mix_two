@@ -1706,11 +1706,6 @@ TEST(DrillInSidebarPagesTest, TheSelectedPageIsSavedAndOpensAgain) {
     EXPECT_EQ(SidebarPages::Page::Library, SidebarPages(pConfig).page());
 }
 
-TEST(DrillInSidebarPagesTest, TheCategoriesPageShowsAPlaceholderLine) {
-    EXPECT_EQ(QStringLiteral("Categories come in a later update"),
-            SidebarPages::categoriesPlaceholder());
-}
-
 // End of AI-generated text.
 
 // ---------------------------------------------------------------------------

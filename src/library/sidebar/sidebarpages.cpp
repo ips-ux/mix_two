@@ -56,8 +56,4 @@ bool SidebarPages::activate(int row) {
     return true;
 }
 
-QString SidebarPages::categoriesPlaceholder() {
-    return tr("Categories come in a later update");
-}
-
 // End of AI-generated text.

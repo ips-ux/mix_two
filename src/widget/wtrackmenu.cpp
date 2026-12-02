@@ -31,6 +31,7 @@
 #include "library/baseexternaltrackmodel.h"
 #include "library/browse/browsetablemodel.h"
 #include "library/dlgtrackmetadataexport.h"
+#include "library/librarydialogs.h"
 #include "library/exportloop.h"
 #include "library/externaltrackcollection.h"
 #include "library/library.h"
@@ -2000,13 +2001,13 @@ void WTrackMenu::addSelectionToPlaylist(int iPlaylistId) {
                     text,
                     QMessageBox::Ok,
                     pParent);
-            box.setObjectName(QStringLiteral("CreatePlaylist"));
+            box.setObjectName(librarydialogs::kObjectName);
             box.exec();
         };
         // End of AI-generated text.
         do {
             QInputDialog dialog(pParent);
-            dialog.setObjectName(QStringLiteral("CreatePlaylist"));
+            dialog.setObjectName(librarydialogs::kObjectName);
             dialog.setWindowTitle(tr("Create New Playlist"));
             dialog.setLabelText(tr("Enter name for new playlist:"));
             dialog.setTextValue(tr("Untitled Playlist"));

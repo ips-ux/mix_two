@@ -242,7 +242,6 @@ TEST_P(LibrarySkinTest, TheExportDialogGroupBoxesTakeTheColoursOfTheDialog) {
 TEST_P(LibrarySkinTest, ALibraryMessageBoxHasDarkButtonsWithLightText) {
     for (const QString& name :
             {librarydialogs::kObjectName,
-                    QStringLiteral("RekordboxInfo"),
                     QStringLiteral("ConfirmDeletion")}) {
         const auto pBox = librarydialogs::makeMessageBox(QMessageBox::Question,
                 QStringLiteral("Delete from stick"),

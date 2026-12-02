@@ -731,20 +731,13 @@ void WDrillSidebar::buildTop() {
     // The Categories page.
     // AI-generated (Claude Code). Start of AI-generated text.
     // It shows the sections of the Categories model (see setCategoriesModel);
-    // the placeholder line shows only without that model.
+    // without that model it is empty.
     m_pCategoriesPage = new QWidget(m_pPageStack);
     m_pCategoriesPage->setObjectName(QStringLiteral("SidebarCategoriesPage"));
     m_pCategoriesPageLayout = new QVBoxLayout(m_pCategoriesPage);
     m_pCategoriesPageLayout->setContentsMargins(0, 0, 0, 0);
     m_pCategoriesPageLayout->setSpacing(0);
     // End of AI-generated text.
-    m_pCategoriesPlaceholder =
-            new QLabel(SidebarPages::categoriesPlaceholder(), m_pCategoriesPage);
-    m_pCategoriesPlaceholder->setObjectName(QStringLiteral("SidebarCategoriesPlaceholder"));
-    m_pCategoriesPlaceholder->setAlignment(Qt::AlignLeft | Qt::AlignTop);
-    m_pCategoriesPlaceholder->setWordWrap(true);
-    m_pCategoriesPlaceholder->setEnabled(false);
-    m_pCategoriesPageLayout->addWidget(m_pCategoriesPlaceholder, 1);
     m_pPageStack->addWidget(m_pCategoriesPage);
 }
 
@@ -1188,7 +1181,6 @@ void WDrillSidebar::setCategoriesModel(SidebarModel* pModel) {
     m_pCategoriesSections->setLibraryHeaderShown(false);
     m_pCategoriesKnob = makeKnob(m_pCategoriesSections);
     m_pCategoriesKnob->setTopSelections(m_pPages ? m_pPages->labels() : QStringList());
-    m_pCategoriesPlaceholder->hide();
     if (m_pPages && m_pPages->page() == SidebarPages::Page::Categories) {
         showPageSections(true);
     }
