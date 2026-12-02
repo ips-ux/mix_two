@@ -34,6 +34,7 @@
 #include "library/serato/seratofeature.h"
 #include "library/sidebar/sidebarstyle.h"
 #include "library/sidebarmodel.h"
+#include "library/tags/tagsfeature.h"
 #include "library/trackcollection.h"
 #include "library/trackcollectionmanager.h"
 #include "library/trackmodel.h"
@@ -166,6 +167,10 @@ Library::Library(
 
     m_pCrateFeature = make_parented<CrateFeature>(this, m_pConfig);
     addFeature(m_pCrateFeature);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: the tags editor. Temporary until the Categories page hosts it.
+    addFeature(new TagsFeature(this, m_pConfig));
+    // End of AI-generated text.
 #ifdef __ENGINEPRIME__
     connect(m_pCrateFeature,
             &CrateFeature::exportAllCrates,

@@ -1,10 +1,15 @@
 #include <gtest/gtest.h>
 
 #include <QDir>
+#include <QSqlQuery>
+#include <algorithm>
+#include <utility>
+#include <vector>
 #include <QtDebug>
 
 #include "library/searchquery.h"
 #include "library/searchqueryparser.h"
+#include "library/dao/tagdao.h"
 #include "library/trackset/crate/crate.h"
 #include "test/librarytest.h"
 #include "track/track.h"
@@ -1532,6 +1537,7 @@ TEST_F(SearchQueryParserTest, SearchPrefixRoundTripWithParser) {
             {"location", "location"},
             {"directory", "directory"},
             {"crate", "crate"},
+            {"tag", "track_tags"},
     };
     for (const QString& column : SearchQueryParser::searchableColumns()) {
         ASSERT_TRUE(expectedSql.contains(column)) << qPrintable(column);
@@ -1557,5 +1563,148 @@ TEST_F(SearchQueryParserTest, SearchPrefixRoundTripWithParser) {
     pQuery = m_parser.parseQuery(
             SearchQueryParser::applySearchPrefix("foo bar", "comment:"), QString());
     EXPECT_STREQ("comment IS NOT NULL AND comment LIKE '%foo bar%'", qPrintable(pQuery->toSql()));
+}
+// End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// Mix Two: the tag filters "tag:" (any level) and "tag1:" .. "tag4:", and
+// plain search text that matches tag names.
+namespace {
+
+/// Text for gtest messages: QString prints as bytes otherwise.
+std::string tagTestText(const QString& text) {
+    return text.toStdString();
+}
+
+std::string tagTestText(const QStringList& texts) {
+    const QString joined = QStringLiteral("[") + texts.join(QStringLiteral(", ")) +
+            QStringLiteral("]");
+    return joined.toStdString();
+}
+
+} // namespace
+
+class SearchQueryParserTagTest : public SearchQueryParserTest {
+  protected:
+    void SetUp() override {
+        m_tagDao.initialize(internalCollection()->database());
+        const QList<TagLevel> levels = m_tagDao.levels();
+        ASSERT_EQ(4, levels.size());
+        m_locations[0] = getTestFile(QStringLiteral("-jpg.mp3"));
+        m_locations[1] = getTestFile(QStringLiteral("-png.mp3"));
+        m_locations[2] = getTestFile(QStringLiteral("-vbr.mp3"));
+        m_trackA = addTrackToCollection(m_locations[0]);
+        m_trackB = addTrackToCollection(m_locations[1]);
+        m_trackC = addTrackToCollection(m_locations[2]);
+        ASSERT_TRUE(m_trackA.isValid() && m_trackB.isValid() && m_trackC.isValid());
+        // A: Genre "Vocal House", Situation "Peak". B: Genre "House",
+        // Components "Vocal". C: no tag.
+        tag(levels[0].id, "Vocal House", m_trackA);
+        tag(levels[2].id, "Peak", m_trackA);
+        tag(levels[0].id, "House", m_trackB);
+        tag(levels[1].id, "Vocal", m_trackB);
+    }
+
+    void tag(int levelId, const QString& name, TrackId trackId) {
+        const int tagId = m_tagDao.createTag(levelId, name);
+        ASSERT_GE(tagId, 0);
+        ASSERT_TRUE(m_tagDao.setTrackTag({trackId}, tagId, true));
+    }
+
+    TrackPointer dummy(TrackId trackId) const {
+        const int index = trackId == m_trackA ? 0 : (trackId == m_trackB ? 1 : 2);
+        return Track::newDummy(m_locations[index], trackId);
+    }
+
+    /// Which of A, B, C the query matches, by match() and by its SQL on the
+    /// library table ("ABC", "A", ...). Both must agree.
+    QString matches(const QString& text) const {
+        auto pQuery = m_parser.parseQuery(text, QString());
+        QString byMatch;
+        const std::vector<std::pair<QChar, TrackId>> tracks = {
+                {'A', m_trackA}, {'B', m_trackB}, {'C', m_trackC}};
+        for (const auto& [letter, trackId] : tracks) {
+            if (pQuery->match(dummy(trackId))) {
+                byMatch.append(letter);
+            }
+        }
+        QString bySql;
+        QSqlQuery query(internalCollection()->database());
+        const QString sql = QStringLiteral("SELECT id FROM library WHERE ") + pQuery->toSql();
+        if (pQuery->toSql().isEmpty() || !query.exec(sql)) {
+            return byMatch + QStringLiteral(" / sql failed: ") + sql;
+        }
+        while (query.next()) {
+            const TrackId id(query.value(0));
+            for (const auto& [letter, trackId] : tracks) {
+                if (id == trackId) {
+                    bySql.append(letter);
+                }
+            }
+        }
+        std::sort(bySql.begin(), bySql.end());
+        if (byMatch != bySql) {
+            return byMatch + QStringLiteral(" / sql: ") + bySql;
+        }
+        return byMatch;
+    }
+
+    TagDao m_tagDao;
+    TrackId m_trackA;
+    TrackId m_trackB;
+    TrackId m_trackC;
+    QString m_locations[3];
+};
+
+TEST_F(SearchQueryParserTagTest, TagFilterSearchesEveryLevel) {
+    EXPECT_EQ(tagTestText(QStringLiteral("AB")), tagTestText(matches("tag:hous")));
+    EXPECT_EQ(tagTestText(QStringLiteral("AB")), tagTestText(matches("tag:vocal")));
+    EXPECT_EQ(tagTestText(QStringLiteral("A")), tagTestText(matches("tag:peak")));
+    EXPECT_EQ(tagTestText(QStringLiteral("A")), tagTestText(matches("tag:\"vocal house\"")));
+}
+
+TEST_F(SearchQueryParserTagTest, LevelFiltersSearchOneLevel) {
+    EXPECT_EQ(tagTestText(QStringLiteral("A")), tagTestText(matches("tag1:vocal")));
+    EXPECT_EQ(tagTestText(QStringLiteral("B")), tagTestText(matches("tag2:vocal")));
+    EXPECT_EQ(tagTestText(QStringLiteral("A")), tagTestText(matches("tag3:peak")));
+    EXPECT_EQ(tagTestText(QStringLiteral("")), tagTestText(matches("tag4:peak")));
+}
+
+TEST_F(SearchQueryParserTagTest, EqualsSignMatchesTheWholeName) {
+    EXPECT_EQ(tagTestText(QStringLiteral("B")), tagTestText(matches("tag:=house")));
+    EXPECT_EQ(tagTestText(QStringLiteral("A")), tagTestText(matches("tag1:=\"Vocal House\"")));
+}
+
+TEST_F(SearchQueryParserTagTest, EmptyArgumentFindsTracksWithoutTags) {
+    EXPECT_EQ(tagTestText(QStringLiteral("C")), tagTestText(matches("tag:\"\"")));
+    EXPECT_EQ(tagTestText(QStringLiteral("AC")), tagTestText(matches("tag2:\"\"")));
+    EXPECT_EQ(tagTestText(QStringLiteral("BC")), tagTestText(matches("tag3:\"\"")));
+}
+
+TEST_F(SearchQueryParserTagTest, NegatedTagFilter) {
+    EXPECT_EQ(tagTestText(QStringLiteral("BC")), tagTestText(matches("-tag:peak")));
+    EXPECT_EQ(tagTestText(QStringLiteral("C")), tagTestText(matches("-tag:house")));
+}
+
+TEST_F(SearchQueryParserTagTest, PlainTextMatchesTagNamesWhenTheColumnsHaveTag) {
+    // Without "tag" in the search columns, a tag name is not searched.
+    m_parser.setSearchColumns({"artist"});
+    EXPECT_EQ(tagTestText(QStringLiteral("")), tagTestText(matches("peak")));
+    // With it, plain text matches tag names of every level.
+    m_parser.setSearchColumns({"tag", "artist"});
+    EXPECT_EQ(tagTestText(QStringLiteral("A")), tagTestText(matches("peak")));
+    EXPECT_EQ(tagTestText(QStringLiteral("AB")), tagTestText(matches("vocal")));
+    EXPECT_EQ(tagTestText(QStringLiteral("BC")), tagTestText(matches("-peak")));
+}
+
+TEST_F(SearchQueryParserTest, TagPrefixesAreKnown) {
+    const QStringList known = SearchQueryParser::knownSearchPrefixNames();
+    for (const QString& name : {"tag", "tag1", "tag2", "tag3", "tag4"}) {
+        EXPECT_TRUE(known.contains(name)) << qPrintable(name);
+    }
+    EXPECT_TRUE(SearchQueryParser::searchableColumns().contains("tag"));
+    EXPECT_EQ(tagTestText(QStringLiteral("tag:")), tagTestText(SearchQueryParser::searchPrefixForColumn("tag")));
+    // "tag5" is no filter: it is plain search text.
+    EXPECT_FALSE(known.contains("tag5"));
 }
 // End of AI-generated text.

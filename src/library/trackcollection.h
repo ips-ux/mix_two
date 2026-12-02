@@ -138,6 +138,14 @@ class TrackCollection : public QObject,
     /// Mix Two: gives a tag to the tracks or takes it away, and updates the
     /// tag columns of the track tables.
     bool setTrackTag(const QList<TrackId>& trackIds, int tagId, bool on);
+    /// Mix Two: the tags editor changes levels and tags through this.
+    TagDao& tagDao() {
+        DEBUG_ASSERT_QOBJECT_THREAD_AFFINITY(this);
+        return m_tagDao;
+    }
+    /// Mix Two: the tag columns of these tracks changed (a tag or level was
+    /// renamed, moved or deleted): the track tables show the new text.
+    void tagsOfTracksChanged(const QList<TrackId>& trackIds);
     // End of AI-generated text.
 
     void connectTrackSource(QSharedPointer<BaseTrackCache> pTrackSource);

@@ -445,6 +445,53 @@ TEST_F(TagDaoTest, SortsATagColumnOf20000TracksInUnderASecond) {
     EXPECT_LT(readMs, 1000);
 }
 
+// The queries of the search filters "tag:" and "tag1:" .. "tag4:".
+TEST_F(TagDaoTest, FindsTracksByTagName) {
+    const int house = m_dao.createTag(levelAt(0), "House");
+    const int deepHouse = m_dao.createTag(levelAt(0), "Deep House");
+    const int vocal = m_dao.createTag(levelAt(1), "Vocal");
+    const int peak = m_dao.createTag(levelAt(2), "Peak");
+    ASSERT_TRUE(m_dao.setTrackTag({track(2), track(1)}, house, true));
+    ASSERT_TRUE(m_dao.setTrackTag({track(3)}, deepHouse, true));
+    ASSERT_TRUE(m_dao.setTrackTag({track(4)}, vocal, true));
+    ASSERT_TRUE(m_dao.setTrackTag({track(1)}, peak, true));
+
+    using Ids = std::vector<TrackId>;
+    // Any level, part of the name, any case; sorted, once each.
+    EXPECT_EQ(Ids({track(1), track(2), track(3)}), m_dao.trackIdsByTagName(-1, "hOuSe", false));
+    // The whole name only.
+    EXPECT_EQ(Ids({track(1), track(2)}), m_dao.trackIdsByTagName(-1, "house", true));
+    // One level only.
+    EXPECT_EQ(Ids(), m_dao.trackIdsByTagName(0, "vocal", false));
+    EXPECT_EQ(Ids({track(4)}), m_dao.trackIdsByTagName(1, "VOCAL", false));
+    EXPECT_EQ(Ids({track(1)}), m_dao.trackIdsByTagName(2, "pea", false));
+    // A quote in the name is no SQL problem.
+    EXPECT_EQ(Ids(), m_dao.trackIdsByTagName(-1, "it's", false));
+
+    EXPECT_EQ(Ids({track(1), track(2), track(3), track(4)}), m_dao.trackIdsWithTag(-1));
+    EXPECT_EQ(Ids({track(1)}), m_dao.trackIdsWithTag(2));
+    EXPECT_EQ(Ids(), m_dao.trackIdsWithTag(3));
+
+    // The SQL forms select the same IDs.
+    auto idsOf = [this](const QString& sql) {
+        Ids ids;
+        QSqlQuery query(dbConnection());
+        if (!query.exec(sql)) {
+            ADD_FAILURE() << sql.toStdString() << ": "
+                          << query.lastError().text().toStdString();
+            return ids;
+        }
+        while (query.next()) {
+            ids.push_back(TrackId(query.value(0)));
+        }
+        return ids;
+    };
+    EXPECT_EQ(Ids({track(1), track(2), track(3)}),
+            idsOf(m_dao.trackIdsByTagNameSql(-1, "house", false)));
+    EXPECT_EQ(Ids({track(4)}), idsOf(m_dao.trackIdsByTagNameSql(1, "vocal", true)));
+    EXPECT_EQ(Ids({track(1)}), idsOf(TagDao::trackIdsWithTagSql(2)));
+}
+
 // The schema upgrade of an existing library.
 class TagDaoSchemaTest : public MixxxDbTest {};
 

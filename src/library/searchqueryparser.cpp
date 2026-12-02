@@ -94,7 +94,13 @@ QStringList textFilterNames() {
             QStringLiteral("directory"),
             QStringLiteral("c"),
             QStringLiteral("crate"),
-            QStringLiteral("type")};
+            QStringLiteral("type"),
+            // Mix Two: tag names in any level, and in level 1 .. 4.
+            QStringLiteral("tag"),
+            QStringLiteral("tag1"),
+            QStringLiteral("tag2"),
+            QStringLiteral("tag3"),
+            QStringLiteral("tag4")};
 }
 
 QStringList numericFilterNames() {
@@ -107,6 +113,20 @@ QStringList numericFilterNames() {
             QStringLiteral("br"),
             QStringLiteral("bitrate"),
             QStringLiteral("id")};
+}
+
+// Mix Two: the level place (0..3) of a "tagN" field, -1 for "tag" (any
+// level), kNotATagField for every other field.
+constexpr int kNotATagField = -2;
+int tagLevelOfField(const QString& field) {
+    if (field == QLatin1String("tag")) {
+        return -1;
+    }
+    if (field.size() == 4 && field.startsWith(QLatin1String("tag")) &&
+            field[3] >= QLatin1Char('1') && field[3] <= QLatin1Char('4')) {
+        return field[3].digitValue() - 1;
+    }
+    return kNotATagField;
 }
 
 QStringList specialFilterNames() {
@@ -153,7 +173,8 @@ QStringList SearchQueryParser::searchableColumns() {
             QStringLiteral("duration"),
             QStringLiteral("location"),
             QStringLiteral("directory"),
-            QStringLiteral("crate")};
+            QStringLiteral("crate"),
+            QStringLiteral("tag")};
 }
 
 // static
@@ -221,7 +242,8 @@ QString SearchQueryParser::applySearchPrefix(const QString& text, const QString&
 
 SearchQueryParser::SearchQueryParser(TrackCollection* pTrackCollection, QStringList searchColumns)
         : m_pTrackCollection(pTrackCollection),
-          m_searchCrates(false) {
+          m_searchCrates(false),
+          m_searchTags(false) {
     setSearchColumns(std::move(searchColumns));
 
     m_textFilters = textFilterNames();
@@ -275,6 +297,15 @@ SearchQueryParser::SearchQueryParser(TrackCollection* pTrackCollection, QStringL
     m_fieldToSqlColumns["dateadded"] << "datetime_added";
     m_fieldToSqlColumns["datetime_added"] << "datetime_added";
     m_fieldToSqlColumns["id"] << "id";
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: the tag filters are not columns; parseTokens() builds tag
+    // filter nodes for them.
+    m_fieldToSqlColumns["tag"] << "tag";
+    m_fieldToSqlColumns["tag1"] << "tag1";
+    m_fieldToSqlColumns["tag2"] << "tag2";
+    m_fieldToSqlColumns["tag3"] << "tag3";
+    m_fieldToSqlColumns["tag4"] << "tag4";
+    // End of AI-generated text.
 
     m_textFilterMatcher = QRegularExpression(QString("^-?(%1):(.*)$").arg(m_textFilters.join("|")));
     m_numericFilterMatcher = QRegularExpression(
@@ -294,6 +325,11 @@ void SearchQueryParser::setSearchColumns(QStringList searchColumns) {
             break;
         }
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: "tag" in the search columns = plain search text also matches
+    // tag names, as "crate" does for crate names.
+    m_searchTags = m_queryColumns.removeAll(QStringLiteral("tag")) > 0;
+    // End of AI-generated text.
 }
 
 SearchQueryParser::TextArgumentResult SearchQueryParser::getTextArgument(QString argument,
@@ -357,6 +393,9 @@ void SearchQueryParser::parseTokens(QStringList tokens,
                     pNode = std::make_unique<NoCrateFilterNode>(
                           &m_pTrackCollection->crates());
                     qDebug() << pNode->toSql();
+                } else if (tagLevelOfField(field) != kNotATagField) {
+                    pNode = std::make_unique<NoTagFilterNode>(
+                            &m_pTrackCollection->getTagDao(), tagLevelOfField(field));
                 } else {
                     pNode = std::make_unique<NullOrEmptyTextFilterNode>(
                           m_pTrackCollection->database(), m_fieldToSqlColumns[field]);
@@ -366,6 +405,12 @@ void SearchQueryParser::parseTokens(QStringList tokens,
                 if (field == "crate") {
                     pNode = std::make_unique<CrateFilterNode>(
                             &m_pTrackCollection->crates(), argument);
+                } else if (tagLevelOfField(field) != kNotATagField) {
+                    pNode = std::make_unique<TagFilterNode>(
+                            &m_pTrackCollection->getTagDao(),
+                            tagLevelOfField(field),
+                            argument,
+                            matchMode);
                 } else {
                     pNode = std::make_unique<TextFilterNode>(
                             m_pTrackCollection->database(),
@@ -440,13 +485,22 @@ void SearchQueryParser::parseTokens(QStringList tokens,
                 // For untagged strings we search the track fields as well
                 // as the crate names the track is in. This allows the user
                 // to use crates like tags
-                if (m_searchCrates) {
+                // AI-generated (Claude Code). Start of AI-generated text.
+                // Mix Two: tag names too, when the columns have "tag".
+                if (m_searchCrates || m_searchTags) {
                     auto gNode = std::make_unique<OrNode>();
-                    gNode->addNode(std::make_unique<CrateFilterNode>(
-                                    &m_pTrackCollection->crates(), argument));
+                    if (m_searchCrates) {
+                        gNode->addNode(std::make_unique<CrateFilterNode>(
+                                &m_pTrackCollection->crates(), argument));
+                    }
+                    if (m_searchTags) {
+                        gNode->addNode(std::make_unique<TagFilterNode>(
+                                &m_pTrackCollection->getTagDao(), -1, argument));
+                    }
                     gNode->addNode(std::make_unique<TextFilterNode>(
                             m_pTrackCollection->database(), m_queryColumns, argument));
                     pNode = std::move(gNode);
+                    // End of AI-generated text.
                 } else {
                     pNode = std::make_unique<TextFilterNode>(
                             m_pTrackCollection->database(), m_queryColumns, argument);

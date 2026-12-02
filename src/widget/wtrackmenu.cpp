@@ -35,6 +35,7 @@
 #include "library/externaltrackcollection.h"
 #include "library/library.h"
 #include "library/libraryprotection.h"
+#include "library/tags/tageditormodel.h"
 #include "library/trackcollection.h"
 #include "library/trackcollectionmanager.h"
 #include "library/trackmodel.h"
@@ -2169,7 +2170,6 @@ void WTrackMenu::slotPopulateTagMenu() {
             auto pNoTags = make_parented<QAction>(tr("No tags"), m_pTagMenu);
             pNoTags->setEnabled(false);
             m_pTagMenu->addAction(pNoTags.get());
-            continue;
         }
         for (const auto& tag : tags) {
             auto pAction = make_parented<QWidgetAction>(m_pTagMenu);
@@ -2212,8 +2212,57 @@ void WTrackMenu::slotPopulateTagMenu() {
                     });
 #endif
         }
+        // The last item of each level makes a new tag for the selection.
+        auto pNewTag = make_parented<QAction>(tr("New tag..."), m_pTagMenu);
+        pNewTag->setEnabled(!locked);
+        connect(pNewTag.get(),
+                &QAction::triggered,
+                this,
+                [this, levelId = level.id] {
+                    addSelectionToNewTag(levelId);
+                });
+        m_pTagMenu->addAction(pNewTag.get());
     }
     m_bTagMenuLoaded = true;
+}
+
+void WTrackMenu::addSelectionToNewTag(int levelId) {
+    const TrackIdList trackIds = getTrackIds();
+    if (trackIds.isEmpty()) {
+        return;
+    }
+    TrackCollection* pCollection =
+            m_pLibrary->trackCollectionManager()->internalCollection();
+    TagEditorModel model(&pCollection->tagDao());
+    const auto level = pCollection->getTagDao().level(levelId);
+    if (!level) {
+        return;
+    }
+    QString name;
+    while (true) {
+        bool ok = false;
+        name = QInputDialog::getText(nullptr,
+                tr("New tag"),
+                tr("Name of the new tag in level '%1':").arg(level->name),
+                QLineEdit::Normal,
+                name,
+                &ok);
+        if (!ok) {
+            return;
+        }
+        const QString error = model.tagNameError(levelId, name);
+        if (error.isEmpty()) {
+            break;
+        }
+        QMessageBox::warning(nullptr, tr("New tag"), error);
+    }
+    const int tagId = model.addTag(levelId, name);
+    if (tagId < 0) {
+        return;
+    }
+    pCollection->setTrackTag(trackIds, tagId, true);
+    // The next open of the submenu shows the new tag.
+    m_bTagMenuLoaded = false;
 }
 
 void WTrackMenu::updateSelectionTag(QWidget* pWidget) {

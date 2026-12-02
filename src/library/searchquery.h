@@ -15,6 +15,7 @@
 #include "util/assert.h"
 
 class CrateStorage;
+class TagDao;
 class TrackId;
 
 const QString kMissingFieldSearchTerm = "\"\""; // "" searches for an empty string
@@ -137,6 +138,46 @@ class NoCrateFilterNode : public QueryNode {
     mutable bool m_matchInitialized;
     mutable std::vector<TrackId> m_matchingTrackIds;
 };
+
+// AI-generated (Claude Code). Start of AI-generated text.
+/// Mix Two: the tracks that have a tag whose name matches, in one level
+/// (`tag1:` .. `tag4:`, levelPosition 0..3) or in any level (`tag:`,
+/// levelPosition -1). Plain search text uses it too.
+class TagFilterNode : public QueryNode {
+  public:
+    TagFilterNode(const TagDao* pTagDao,
+            int levelPosition,
+            const QString& name,
+            StringMatch matchMode = StringMatch::Contains);
+
+    bool match(const TrackPointer& pTrack) const override;
+    QString toSql() const override;
+
+  private:
+    const TagDao* m_pTagDao;
+    int m_levelPosition;
+    QString m_name;
+    StringMatch m_matchMode;
+    mutable bool m_matchInitialized;
+    mutable std::vector<TrackId> m_matchingTrackIds;
+};
+
+/// Mix Two: the tracks with no tag in one level (`tag1:""`), or with no
+/// tag at all (`tag:""`, levelPosition -1).
+class NoTagFilterNode : public QueryNode {
+  public:
+    NoTagFilterNode(const TagDao* pTagDao, int levelPosition);
+
+    bool match(const TrackPointer& pTrack) const override;
+    QString toSql() const override;
+
+  private:
+    const TagDao* m_pTagDao;
+    int m_levelPosition;
+    mutable bool m_matchInitialized;
+    mutable std::vector<TrackId> m_matchingTrackIds;
+};
+// End of AI-generated text.
 
 class NumericFilterNode : public QueryNode {
   public:

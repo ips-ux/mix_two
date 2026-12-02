@@ -90,7 +90,11 @@ MixxxLibraryFeature::MixxxLibraryFeature(Library* pLibrary,
             LIBRARYTABLE_COMMENT,
             LIBRARYTABLE_TITLE,
             LIBRARYTABLE_GENRE,
-            LIBRARYTABLE_CRATE};
+            LIBRARYTABLE_CRATE,
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // Mix Two: plain search text matches tag names too.
+            // End of AI-generated text.
+            LIBRARYTABLE_TAG};
 
     QStringList qualifiedTableColumns;
     // AI-generated (Claude Code). Start of AI-generated text.

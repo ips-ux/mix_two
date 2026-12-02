@@ -22,6 +22,25 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Tags editor and tag search
+
+The library sidebar has a "Tags" item. Click it to open the tags editor. The
+editor shows one column for each tag level, with the tags and their track
+counts. You can add, rename, move and delete levels and tags. Drag a tag to
+change its place, also to another level. The tracks keep the tag. Before a
+delete, the editor tells you how many tracks have the tag or the level.
+rekordbox sticks hold four categories. A fifth level is possible, but the
+editor asks first and marks it "Not exported". In the "More" menu, "Convert
+crates to tags..." makes a tag from each crate that you select. The crates
+stay. The "Tags" menu of a track has "New tag..." under each level. The track
+menu of a deck now has the "Tags" menu too. In the search box, "tag:house"
+finds tracks with a tag that contains "house" in any level. Use "tag1:" to
+"tag4:" for one level, and "tag:=House" for the full name. Plain search text
+also finds tag names.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
+
 ### Drill-in sidebar: one section for each USB stick
 
 The drill-in sidebar now has sections. The "Library" header comes first,

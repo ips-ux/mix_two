@@ -60,6 +60,8 @@ class SearchQueryParser {
     TrackCollection* m_pTrackCollection;
     QStringList m_queryColumns;
     bool m_searchCrates;
+    // Mix Two: plain search text also matches tag names.
+    bool m_searchTags;
     QStringList m_textFilters;
     QStringList m_numericFilters;
     QStringList m_specialFilters;

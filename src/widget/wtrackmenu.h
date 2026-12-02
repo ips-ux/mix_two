@@ -97,7 +97,11 @@ class WTrackMenu : public QMenu {
             WTrackMenu::Feature::UpdateReplayGainFromPregain |
             WTrackMenu::Feature::FindOnWeb |
             WTrackMenu::Feature::SelectInLibrary |
-            WTrackMenu::Feature::ExportLoop};
+            WTrackMenu::Feature::ExportLoop |
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // Mix Two: tag the track of a deck.
+            // End of AI-generated text.
+            WTrackMenu::Feature::Tags};
 
     WTrackMenu(QWidget* parent,
             UserSettingsPointer pConfig,
@@ -290,6 +294,9 @@ class WTrackMenu : public QMenu {
     void updateSelectionCrates(QWidget* pWidget);
     // AI-generated (Claude Code). Start of AI-generated text.
     void updateSelectionTag(QWidget* pWidget);
+    /// Asks for a name, adds the tag to the level and gives it to the
+    /// selected tracks.
+    void addSelectionToNewTag(int levelId);
     // End of AI-generated text.
 
     void addToAutoDJ(PlaylistDAO::AutoDJSendLoc loc);

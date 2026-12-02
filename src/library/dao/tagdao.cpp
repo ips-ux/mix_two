@@ -434,4 +434,67 @@ QString TagDao::columnSql(int levelPosition, const QString& trackIdSql) {
             .arg(trackIdSql, QString::number(levelPosition));
 }
 
+namespace {
+
+/// The tracks of tags of the level at a place (-1: of every level).
+QString trackIdsOfTagsSql(int levelPosition, const QString& whereSql) {
+    QString sql = QStringLiteral(
+            "SELECT DISTINCT tt.track_id FROM track_tags tt "
+            "JOIN tags t ON t.id = tt.tag_id ");
+    if (levelPosition >= 0) {
+        sql += QStringLiteral(
+                "JOIN tag_levels l ON l.id = t.level_id AND l.position = %1 ")
+                       .arg(levelPosition);
+    }
+    if (!whereSql.isEmpty()) {
+        sql += QStringLiteral("WHERE ") + whereSql + QLatin1Char(' ');
+    }
+    return sql + QStringLiteral("ORDER BY tt.track_id");
+}
+
+std::vector<TrackId> trackIdsOfQuery(const QSqlDatabase& database, const QString& sql) {
+    std::vector<TrackId> result;
+    QSqlQuery query(database);
+    if (!query.exec(sql)) {
+        LOG_FAILED_QUERY(query);
+        return result;
+    }
+    while (query.next()) {
+        result.push_back(TrackId(query.value(0)));
+    }
+    return result;
+}
+
+} // namespace
+
+QString TagDao::trackIdsByTagNameSql(
+        int levelPosition, const QString& name, bool exact) const {
+    // LIKE ignores the case of ASCII letters. The name's own % and _ are
+    // plain characters.
+    QString pattern = name;
+    pattern.replace(QLatin1Char('\\'), QStringLiteral("\\\\"));
+    pattern.replace(QLatin1Char('%'), QStringLiteral("\\%"));
+    pattern.replace(QLatin1Char('_'), QStringLiteral("\\_"));
+    if (!exact) {
+        pattern = QLatin1Char('%') + pattern + QLatin1Char('%');
+    }
+    FieldEscaper escaper(m_database);
+    return trackIdsOfTagsSql(levelPosition,
+            QStringLiteral("t.name LIKE %1 ESCAPE '\\'").arg(escaper.escapeString(pattern)));
+}
+
+std::vector<TrackId> TagDao::trackIdsByTagName(
+        int levelPosition, const QString& name, bool exact) const {
+    return trackIdsOfQuery(m_database, trackIdsByTagNameSql(levelPosition, name, exact));
+}
+
+// static
+QString TagDao::trackIdsWithTagSql(int levelPosition) {
+    return trackIdsOfTagsSql(levelPosition, QString());
+}
+
+std::vector<TrackId> TagDao::trackIdsWithTag(int levelPosition) const {
+    return trackIdsOfQuery(m_database, trackIdsWithTagSql(levelPosition));
+}
+
 // End of AI-generated text.

@@ -4,6 +4,7 @@
 #include <QRegularExpression>
 
 #include "library/basetracktablemodel.h"
+#include "library/dao/tagdao.h"
 #include "library/dao/trackschema.h"
 #include "library/queryutil.h"
 #include "library/trackset/crate/crateschema.h"
@@ -305,6 +306,55 @@ QString NoCrateFilterNode::toSql() const {
             .arg(CRATETABLE_ID,
                     CrateStorage::formatQueryForTrackIdsWithCrate());
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+TagFilterNode::TagFilterNode(const TagDao* pTagDao,
+        int levelPosition,
+        const QString& name,
+        StringMatch matchMode)
+        : m_pTagDao(pTagDao),
+          m_levelPosition(levelPosition),
+          m_name(name),
+          m_matchMode(matchMode),
+          m_matchInitialized(false) {
+}
+
+bool TagFilterNode::match(const TrackPointer& pTrack) const {
+    if (!m_matchInitialized) {
+        m_matchingTrackIds = m_pTagDao->trackIdsByTagName(
+                m_levelPosition, m_name, m_matchMode == StringMatch::Equals);
+        m_matchInitialized = true;
+    }
+    return std::binary_search(
+            m_matchingTrackIds.begin(), m_matchingTrackIds.end(), pTrack->getId());
+}
+
+QString TagFilterNode::toSql() const {
+    return QStringLiteral("id IN (%1)")
+            .arg(m_pTagDao->trackIdsByTagNameSql(
+                    m_levelPosition, m_name, m_matchMode == StringMatch::Equals));
+}
+
+NoTagFilterNode::NoTagFilterNode(const TagDao* pTagDao, int levelPosition)
+        : m_pTagDao(pTagDao),
+          m_levelPosition(levelPosition),
+          m_matchInitialized(false) {
+}
+
+bool NoTagFilterNode::match(const TrackPointer& pTrack) const {
+    if (!m_matchInitialized) {
+        m_matchingTrackIds = m_pTagDao->trackIdsWithTag(m_levelPosition);
+        m_matchInitialized = true;
+    }
+    return !std::binary_search(
+            m_matchingTrackIds.begin(), m_matchingTrackIds.end(), pTrack->getId());
+}
+
+QString NoTagFilterNode::toSql() const {
+    return QStringLiteral("id NOT IN (%1)")
+            .arg(TagDao::trackIdsWithTagSql(m_levelPosition));
+}
+// End of AI-generated text.
 
 NumericFilterNode::NumericFilterNode(const QStringList& sqlColumns)
         : m_sqlColumns(sqlColumns),

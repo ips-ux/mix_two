@@ -703,6 +703,15 @@ bool TrackCollection::setTrackTag(const QList<TrackId>& trackIds, int tagId, boo
     emit m_trackDao.tracksChanged(changed);
     return true;
 }
+
+void TrackCollection::tagsOfTracksChanged(const QList<TrackId>& trackIds) {
+    DEBUG_ASSERT_QOBJECT_THREAD_AFFINITY(this);
+    if (trackIds.isEmpty()) {
+        return;
+    }
+    const QSet<TrackId> changed(trackIds.cbegin(), trackIds.cend());
+    emit m_trackDao.tracksChanged(changed);
+}
 // End of AI-generated text.
 
 bool TrackCollection::purgeTracks(

@@ -6,6 +6,7 @@
 #include <QString>
 #include <QStringList>
 #include <optional>
+#include <vector>
 
 #include "library/dao/dao.h"
 #include "track/trackid.h"
@@ -95,6 +96,20 @@ class TagDao : public DAO {
     /// place (0 is level 1) for the track ID that `trackIdSql` gives: the
     /// tag names of that level in their order, joined with ", ", or NULL.
     static QString columnSql(int levelPosition, const QString& trackIdSql);
+
+    /// An SQL SELECT of the IDs of the tracks that have a tag whose name
+    /// contains `name` (or is `name`, when `exact`), case-insensitive, in
+    /// the level at a place (0 is level 1) or in any level (-1). The IDs
+    /// come sorted and once each. For the search filters `tag:`, `tagN:`.
+    QString trackIdsByTagNameSql(int levelPosition, const QString& name, bool exact) const;
+    /// The IDs that trackIdsByTagNameSql() selects, sorted.
+    std::vector<TrackId> trackIdsByTagName(
+            int levelPosition, const QString& name, bool exact) const;
+    /// An SQL SELECT of the IDs of the tracks that have any tag of the
+    /// level at a place, or any tag at all (-1). Sorted.
+    static QString trackIdsWithTagSql(int levelPosition);
+    /// The IDs that trackIdsWithTagSql() selects, sorted.
+    std::vector<TrackId> trackIdsWithTag(int levelPosition) const;
 
   private:
     bool levelNameIsFree(const QString& name, int exceptId) const;

@@ -63,6 +63,9 @@ const QString LIBRARYTABLE_TAG1 = QStringLiteral("tag1");
 const QString LIBRARYTABLE_TAG2 = QStringLiteral("tag2");
 const QString LIBRARYTABLE_TAG3 = QStringLiteral("tag3");
 const QString LIBRARYTABLE_TAG4 = QStringLiteral("tag4");
+// Mix Two: in the search columns, plain search text also matches the tag
+// names of every level.
+const QString LIBRARYTABLE_TAG = QStringLiteral("tag");
 // End of AI-generated text.
 
 const QString TRACKLOCATIONSTABLE_ID = QStringLiteral("id");
