@@ -12,6 +12,7 @@
 #include <cstring>
 #include <limits>
 #include <utility>
+#include <vector>
 
 namespace mixxx {
 namespace rekordbox {
@@ -65,6 +66,22 @@ class Row {
 
     void setOffset(int field) {
         put16(m_bytes, field, static_cast<quint16>(m_bytes.size()));
+    }
+
+    void setNearOffset(int field) {
+        m_bytes[field] = static_cast<char>(m_bytes.size());
+    }
+
+    void raw(const QByteArray& bytes) {
+        m_bytes.append(bytes);
+    }
+
+    void zeros(qsizetype count) {
+        m_bytes.append(QByteArray(count, '\0'));
+    }
+
+    qsizetype size() const {
+        return m_bytes.size();
     }
 
     void string(QStringView text) {
@@ -134,18 +151,50 @@ class Row {
     bool m_valid = true;
 };
 
+/// The tables of a DeviceSQL file: `export.pdb` has 20, `exportExt.pdb` has 9.
+/// Each table has its index page at 1 + 2 * type, and its first data page
+/// after it.
+struct Layout {
+    quint32 tableCount = 0;
+    /// The pages of the file before any table needs a second data page.
+    quint32 filePages = 0;
+    /// The order in which populated tables get their empty candidate page:
+    /// ascending type for `export.pdb`, descending type for `exportExt.pdb`
+    /// (as rekordbox does).
+    bool descendingCandidates = false;
+};
+
+constexpr Layout kExportLayout{TableCount, 1 + 2 * TableCount, false};
+constexpr quint32 kExtTableCount = 9;
+// The last table of `exportExt.pdb` is empty; its candidate page is past the end.
+constexpr Layout kExtLayout{kExtTableCount, 2 * kExtTableCount, true};
+
+/// What a table does other than the default.
+struct TableOptions {
+    /// The sequence of each data page; 0 counts up from the last page.
+    quint32 fixedSequence = 0;
+    /// The history tables of `export.pdb` set the word at 0x26 of each data page.
+    bool historyMark = false;
+};
+
 class PdbWriter {
   public:
-    PdbWriter()
-            : m_bytes(kPageSize * (1 + 2 * TableCount), '\0') {
+    explicit PdbWriter(const Layout& layout = kExportLayout)
+            : m_layout(layout),
+              m_bytes(kPageSize * layout.filePages, '\0'),
+              m_lastPages(layout.tableCount) {
         put32(m_bytes, 4, kPageSize);
-        put32(m_bytes, 8, TableCount);
+        put32(m_bytes, 8, layout.tableCount);
         put32(m_bytes, 16, 5);
+        for (quint32 type = 0; type < layout.tableCount; ++type) {
+            m_lastPages[type] = firstPage(type);
+        }
     }
 
-    void begin(Table type) {
+    void begin(quint32 type, TableOptions options = {}) {
         m_type = type;
-        m_first = 1 + 2 * type;
+        m_options = options;
+        m_first = firstPage(type);
         m_last = m_first;
         m_used = m_count = 0;
     }
@@ -158,7 +207,10 @@ class PdbWriter {
         const int padded = (static_cast<int>(bytes.size()) + 3) & ~3;
         if (m_last == m_first) {
             ++m_last;
-            pageHeader(m_last, 0x24, ++m_sequence);
+            if (pageOffset(m_last) >= m_bytes.size()) {
+                m_bytes.resize(pageOffset(m_last) + kPageSize, '\0');
+            }
+            pageHeader(m_last, 0x24, nextSequence());
         } else if (m_used + padded + indexSize(m_count + 1) > kPageSize - kPageHeader) {
             const auto next = allocatePage();
             if (!next) {
@@ -167,7 +219,7 @@ class PdbWriter {
             finishPage(next);
             m_last = next;
             m_used = m_count = 0;
-            pageHeader(m_last, 0x24, ++m_sequence);
+            pageHeader(m_last, 0x24, nextSequence());
         }
         const auto page = pageOffset(m_last);
         const auto start = page + kPageHeader + m_used;
@@ -190,13 +242,20 @@ class PdbWriter {
     }
 
     QByteArray finish() && {
-        auto candidate = static_cast<quint32>(m_bytes.size() / kPageSize);
-        for (quint32 type = 0; type < TableCount; ++type) {
-            m_type = static_cast<Table>(type);
-            const quint32 first = 1 + 2 * type;
+        const quint32 count = m_layout.tableCount;
+        auto candidate = std::max(static_cast<quint32>(m_bytes.size() / kPageSize), reservedPages());
+        std::vector<quint32> empties(count);
+        for (quint32 i = 0; i < count; ++i) {
+            const quint32 type = m_layout.descendingCandidates ? count - 1 - i : i;
+            const bool hasRows = firstPage(type) != m_lastPages[type];
+            empties[type] = hasRows ? candidate++ : firstPage(type) + 1;
+        }
+        for (quint32 type = 0; type < count; ++type) {
+            m_type = type;
+            const quint32 first = firstPage(type);
             const quint32 last = m_lastPages[type];
             const bool hasRows = first != last;
-            const quint32 empty = hasRows ? candidate++ : first + 1;
+            const quint32 empty = empties[type];
             const auto directory = 28 + 16 * type;
             put32(m_bytes, directory, type);
             put32(m_bytes, directory + 4, empty);
@@ -217,14 +276,33 @@ class PdbWriter {
         return static_cast<qsizetype>(index) * kPageSize;
     }
 
+    static quint32 firstPage(quint32 type) {
+        return 1 + 2 * type;
+    }
+
+    /// The index page and the first data page of every table.
+    quint32 reservedPages() const {
+        return 1 + 2 * m_layout.tableCount;
+    }
+
+    /// The bytes that the row index takes at the end of a page. Pages are
+    /// filled as if each group of 16 rows takes all its 36 bytes.
     static int indexSize(int count) {
         return (count + kRowsPerGroup - 1) / kRowsPerGroup * kGroupSize;
+    }
+
+    quint32 nextSequence() {
+        return m_options.fixedSequence ? m_options.fixedSequence : ++m_sequence;
     }
 
     quint32 allocatePage() {
         // Some readers calculate page offsets with 32-bit arithmetic.
         constexpr auto limit = std::min<qint64>(
                 std::numeric_limits<qsizetype>::max(), std::numeric_limits<quint32>::max());
+        // The pages of the tables come first, also a page that no table uses.
+        if (m_bytes.size() < pageOffset(reservedPages())) {
+            m_bytes.resize(pageOffset(reservedPages()), '\0');
+        }
         if (m_bytes.size() > limit - kPageSize) {
             return 0;
         }
@@ -264,17 +342,20 @@ class PdbWriter {
 
     void finishPage(quint32 next) {
         const auto page = pageOffset(m_last);
+        const int groups = (m_count + kRowsPerGroup - 1) / kRowsPerGroup;
         put32(m_bytes, page + 12, next);
         // One insertion transaction, no deleted rows. The two counts share 24 bits.
         put32(m_bytes, page + 24, static_cast<quint32>(m_count | (m_count << 13)) | 0x24000000);
-        put16(m_bytes, page + 28, kPageSize - kPageHeader - m_used - indexSize(m_count));
+        // As rekordbox does: the free space leaves 2 bytes for each row offset
+        // and 4 bytes for the flags of each group.
+        put16(m_bytes, page + 28, kPageSize - kPageHeader - m_used - (2 * m_count + 4 * groups));
         put16(m_bytes, page + 30, m_used);
         put16(m_bytes, page + 32, m_count);
         if (m_count > 255) {
             // Older readers use the low byte of the count unless this field is larger.
             put16(m_bytes, page + 34, m_count);
         }
-        if (m_type == HistoryPlaylists || m_type == HistoryEntries) {
+        if (m_options.historyMark) {
             put16(m_bytes, page + 38, 1);
         }
         for (int start = 0; start < m_count; start += kRowsPerGroup) {
@@ -285,9 +366,11 @@ class PdbWriter {
         }
     }
 
+    Layout m_layout;
     QByteArray m_bytes;
-    std::array<quint32, TableCount> m_lastPages{};
-    Table m_type = Tracks;
+    std::vector<quint32> m_lastPages;
+    TableOptions m_options;
+    quint32 m_type = 0;
     quint32 m_sequence = 1;
     quint32 m_first = 0;
     quint32 m_last = 0;
@@ -543,9 +626,13 @@ class LibraryWriter {
                 error(QObject::tr("The Device Library has too much data."));
     }
 
+    void begin(Table type) {
+        m_writer.begin(type, {0, type == HistoryPlaylists || type == HistoryEntries});
+    }
+
     template<typename T, typename Encode>
     bool table(Table type, const QList<T>& rows, const Encode& encode) {
-        m_writer.begin(type);
+        begin(type);
         QSet<quint32> ids;
         ids.reserve(rows.size());
         for (const T& row : rows) {
@@ -575,7 +662,7 @@ class LibraryWriter {
 
     template<typename T>
     bool entries(Table type, const QList<T>& rows) {
-        m_writer.begin(type);
+        begin(type);
         QSet<quint64> positions;
         positions.reserve(rows.size());
         for (const T& row : rows) {
@@ -613,6 +700,159 @@ class LibraryWriter {
 QByteArray legacyPdbBytes(const LegacyLibrary& library, QString* pError) {
     return LibraryWriter(pError).write(library);
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+namespace {
+// The tables of `exportExt.pdb` that Mix Two writes.
+constexpr quint32 kExtTags = 3;
+constexpr quint32 kExtTagLinks = 4;
+constexpr quint32 kExtUnknown7 = 7;
+constexpr qsizetype kMaxTags = 2000;
+
+/// The one row of table 7 in every rekordbox-made `exportExt.pdb`.
+const char kExtTable7Row[] =
+        "00070000000000000000000000000000000000000000000081fae7050322"
+        "232425260303030303000000000000000000000000000000000000000000";
+
+void writeTag(Row& row, const LegacyTag& tag, quint16 index) {
+    const bool farOffset = tag.name.size() > 200 || (tag.name.size() > 100 && !isAscii(tag.name));
+    row.u16(farOffset ? 0x0684 : 0x0680);
+    row.u16(index);
+    row.u32(0);
+    row.u32(0);
+    row.u32(tag.categoryId);
+    row.u32(tag.position);
+    row.u32(tag.id);
+    row.u32(tag.isCategory() ? 0x01000000 : 0);
+    if (farOffset) {
+        row.u16(3);
+        row.u16(0);
+        row.u16(0);
+        row.setOffset(0x1e);
+        row.string(tag.name);
+        row.setOffset(0x20);
+        row.string({});
+    } else {
+        row.u8(3);
+        row.u8(0);
+        row.u8(0);
+        row.setNearOffset(0x1d);
+        row.string(tag.name);
+        row.setNearOffset(0x1e);
+        row.string({});
+    }
+    // As rekordbox does: each tag row has 8 more bytes after its padding.
+    row.zeros(((row.size() + 3) & ~3) - row.size() + 8);
+}
+
+QByteArray extError(QString* pError, const QString& reason) {
+    if (pError) {
+        *pError = reason;
+    }
+    return {};
+}
+} // namespace
+
+QByteArray legacyExtPdbBytes(const LegacyLibrary& library, QString* pError) {
+    if (pError) {
+        pError->clear();
+    }
+    if (library.tags.size() > kMaxTags) {
+        return extError(pError, QObject::tr("The library has too many My Tag rows."));
+    }
+    QList<LegacyTag> categories;
+    QSet<quint32> ids;
+    QSet<quint32> tagIds;
+    for (const LegacyTag& tag : library.tags) {
+        if (tag.id == 0) {
+            return extError(pError, QObject::tr("A My Tag row has the ID 0."));
+        }
+        if (ids.contains(tag.id)) {
+            return extError(pError, QObject::tr("Two My Tag rows have the same ID."));
+        }
+        ids.insert(tag.id);
+        if (tag.isCategory()) {
+            if (tag.id > 4) {
+                return extError(pError, QObject::tr("A My Tag category has an ID that is not 1 to 4."));
+            }
+            categories.append(tag);
+        } else {
+            tagIds.insert(tag.id);
+        }
+    }
+    for (const LegacyTag& tag : library.tags) {
+        if (!tag.isCategory() &&
+                std::none_of(categories.cbegin(), categories.cend(), [&](const LegacyTag& c) {
+                    return c.id == tag.categoryId;
+                })) {
+            return extError(pError, QObject::tr("A My Tag has no category."));
+        }
+    }
+    const auto byPosition = [](const LegacyTag& a, const LegacyTag& b) {
+        return a.position < b.position;
+    };
+    std::stable_sort(categories.begin(), categories.end(), byPosition);
+
+    PdbWriter writer(kExtLayout);
+    Row row;
+    // Each category, then its tags; the tag index counts over the whole table.
+    writer.begin(kExtTags);
+    quint16 index = 0;
+    const auto addTag = [&](const LegacyTag& tag) {
+        row.clear();
+        writeTag(row, tag, index);
+        index += 0x20;
+        return writer.add(row);
+    };
+    for (const LegacyTag& category : std::as_const(categories)) {
+        QList<LegacyTag> tags;
+        for (const LegacyTag& tag : library.tags) {
+            if (!tag.isCategory() && tag.categoryId == category.id) {
+                tags.append(tag);
+            }
+        }
+        std::stable_sort(tags.begin(), tags.end(), byPosition);
+        if (!addTag(category)) {
+            return extError(pError, QObject::tr("A My Tag name is too long."));
+        }
+        for (const LegacyTag& tag : std::as_const(tags)) {
+            if (!addTag(tag)) {
+                return extError(pError, QObject::tr("A My Tag name is too long."));
+            }
+        }
+    }
+    writer.end();
+
+    writer.begin(kExtTagLinks);
+    QSet<quint64> links;
+    for (const LegacyTagLink& link : library.tagLinks) {
+        if (link.trackId == 0 || !tagIds.contains(link.tagId)) {
+            return extError(pError, QObject::tr("A track has a My Tag that is not in the library."));
+        }
+        const quint64 key = (static_cast<quint64>(link.trackId) << 32) | link.tagId;
+        if (links.contains(key)) {
+            continue;
+        }
+        links.insert(key);
+        row.clear();
+        row.u32(0);
+        row.u32(link.trackId);
+        row.u32(link.tagId);
+        row.u32(3);
+        if (!writer.add(row)) {
+            return extError(pError, QObject::tr("The Device Library has too much data."));
+        }
+    }
+    writer.end();
+
+    writer.begin(kExtUnknown7, {1, false});
+    row.clear();
+    row.raw(QByteArray::fromHex(kExtTable7Row));
+    writer.add(row);
+    writer.end();
+    return std::move(writer).finish();
+}
+// End of AI-generated text.
 
 } // namespace rekordbox
 } // namespace mixxx

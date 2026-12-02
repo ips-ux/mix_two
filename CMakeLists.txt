@@ -1542,6 +1542,7 @@ add_library(
   src/library/rekordbox/devicelibrarypluskey.cpp
   src/library/rekordbox/devicelibraryplusschema.cpp
   src/library/rekordbox/devicelibraryplusstick.cpp
+  src/library/rekordbox/legacyextpdb.cpp
   src/library/rekordbox/legacyfromdlp.cpp
   src/library/rekordbox/legacypdbwriter.cpp
   src/library/rekordbox/legacytodlp.cpp
@@ -3112,6 +3113,7 @@ if(BUILD_TESTING)
     src/test/platter_test.cpp
     src/test/platterrender_test.cpp
     src/test/queuedlist_test.cpp
+    src/test/legacyextpdb_test.cpp
     src/test/legacypdbwriter_test.cpp
     src/test/rekordboxanlz_test.cpp
     src/test/rekordboxbeats_test.cpp

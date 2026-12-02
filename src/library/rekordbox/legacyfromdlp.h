@@ -28,11 +28,18 @@ using LegacyPdbWriter = std::function<QByteArray(const LegacyLibrary&, QString*)
 /// it when they are missing, and refuses links. The old file stays until the
 /// new file is complete (QSaveFile). Returns an empty string on success, else
 /// the reason (ASD-STE100).
+// AI-generated (Claude Code). Start of AI-generated text.
+/// It also writes My Tag to `exportExt.pdb` in the same folder with
+/// `extWriter` (legacyExtPdbBytes() by default). When that file cannot be
+/// written, `export.pdb` stays new, the old `exportExt.pdb` is removed, and
+/// the function returns the reason.
+// End of AI-generated text.
 QString writeLegacyLibraryFromDlp(const DeviceLibraryPlusDb& db,
         const QString& stickRoot,
         const QString& pdbPath,
         const LegacyPdbWriter& writer = legacyPdbBytes,
-        int* pClampedTracks = nullptr);
+        int* pClampedTracks = nullptr,
+        const LegacyPdbWriter& extWriter = legacyExtPdbBytes);
 
 } // namespace mixxx::rekordbox
 

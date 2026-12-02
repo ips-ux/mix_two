@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 
 #include <QDir>
+#include <QFile>
 #include <QTemporaryDir>
 #include <string>
 
@@ -271,6 +272,56 @@ TEST(StickUpdateTagsStickTest, ReadStickTracksGivesTheMyTagsOfAPlusStick) {
     EXPECT_TRUE((*tracks)[1].hasMyTags);
     EXPECT_TRUE((*tracks)[1].myTags.isEmpty());
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// readStickTracks() gives the My Tags of each track of a legacy-only stick
+// from exportExt.pdb, by the track IDs of export.pdb.
+TEST(StickUpdateTagsStickTest, ReadStickTracksGivesTheMyTagsOfALegacyStick) {
+    QTemporaryDir stick;
+    ASSERT_TRUE(stick.isValid());
+    LegacyLibrary library;
+    LegacyTrack tagged;
+    tagged.id = 7;
+    tagged.title = QStringLiteral("Tagged");
+    tagged.filePath = QStringLiteral("/Contents/a.mp3");
+    tagged.fileName = QStringLiteral("a.mp3");
+    LegacyTrack plain = tagged;
+    plain.id = 8;
+    plain.title = QStringLiteral("Plain");
+    plain.filePath = QStringLiteral("/Contents/b.mp3");
+    plain.fileName = QStringLiteral("b.mp3");
+    library.tracks = {tagged, plain};
+    library.tags = {
+            LegacyTag{1, 0, 0, QStringLiteral("Genre")},
+            LegacyTag{2, 0, 1, QStringLiteral("Situation")},
+            LegacyTag{3029741607u, 1, 0, QStringLiteral("Techno")},
+            LegacyTag{2700525531u, 2, 0, QStringLiteral("Peak Time")},
+    };
+    library.tagLinks = {{7, 2700525531u}, {7, 3029741607u}};
+    QString error;
+    const QDir folder(stick.filePath(QStringLiteral("PIONEER/rekordbox")));
+    ASSERT_TRUE(QDir().mkpath(folder.path()));
+    const auto write = [&](const QString& name, const QByteArray& bytes) {
+        ASSERT_FALSE(bytes.isEmpty()) << error.toStdString();
+        QFile file(folder.filePath(name));
+        ASSERT_TRUE(file.open(QIODevice::WriteOnly));
+        ASSERT_EQ(file.write(bytes), bytes.size());
+    };
+    write(QStringLiteral("export.pdb"), legacyPdbBytes(library, &error));
+    write(QStringLiteral("exportExt.pdb"), legacyExtPdbBytes(library, &error));
+
+    const auto tracks = readStickTracks(stick.path(), &error);
+    ASSERT_TRUE(tracks) << error.toStdString();
+    ASSERT_EQ(tracks->size(), 2);
+    for (const StickTrackRef& track : *tracks) {
+        EXPECT_TRUE(track.hasMyTags);
+        EXPECT_EQ(tagsText(track.myTags),
+                track.title == QStringLiteral("Tagged")
+                        ? "0 Genre/Techno|1 Situation/Peak Time"
+                        : "");
+    }
+}
+// End of AI-generated text.
 
 namespace {
 

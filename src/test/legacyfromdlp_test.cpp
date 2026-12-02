@@ -3,6 +3,11 @@
 #include <gtest/gtest.h>
 #include <sqlite3.h>
 
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QHash>
+#include <QSet>
 #include <QTemporaryDir>
 
 #include "library/rekordbox/devicelibraryplusdb.h"
@@ -278,6 +283,80 @@ TEST_F(LegacyFromDlpTest, ReadErrorDoesNotReturnAPartialLibrary) {
     EXPECT_FALSE(error.isEmpty());
     EXPECT_TRUE(m_pDb->lastErrorMessage().isEmpty());
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+TEST_F(LegacyFromDlpTest, CarriesMyTagsWithTheLegacyTrackIds) {
+    ASSERT_NO_FATAL_FAILURE(addRows(R"sql(
+        INSERT INTO content(content_id, title, masterDbId, masterContentId, path, fileName)
+        VALUES (100, 'a', 42, 1, '/Contents/a.mp3', 'a.mp3'),
+            (200, 'b', 42, 2, '/Contents/b.mp3', 'b.mp3');
+        INSERT INTO myTag(myTag_id, sequenceNo, name, attribute, myTag_id_parent)
+        VALUES (1, 0, 'Genre', 1, 0), (2, 1, 'Situation', 1, 0),
+            (4020618460, 0, 'Techno', 0, 1), (5000000000, 0, 'Peak Time', 0, 2),
+            (77, 1, 'House', 0, 1);
+        INSERT INTO myTag_content(myTag_id, content_id)
+        VALUES (4020618460, 200), (5000000000, 100), (77, 200);
+    )sql"));
+    QString error;
+    const auto model = legacyFromDlp(*m_pDb, &error);
+    ASSERT_TRUE(model) << qPrintable(error);
+    QHash<QString, quint32> trackIds;
+    for (const auto& track : model->tracks) {
+        trackIds.insert(track.filePath, track.id);
+    }
+    ASSERT_EQ(5, model->tags.size());
+    QHash<QString, LegacyTag> tags;
+    for (const auto& tag : model->tags) {
+        tags.insert(tag.name, tag);
+    }
+    EXPECT_EQ(1u, tags.value(QStringLiteral("Genre")).id);
+    EXPECT_TRUE(tags.value(QStringLiteral("Genre")).isCategory());
+    EXPECT_EQ(1u, tags.value(QStringLiteral("Situation")).position);
+    // A 32-bit ID stays (rekordbox uses the same IDs in both files).
+    EXPECT_EQ(4020618460u, tags.value(QStringLiteral("Techno")).id);
+    EXPECT_EQ(1u, tags.value(QStringLiteral("Techno")).categoryId);
+    EXPECT_EQ(1u, tags.value(QStringLiteral("House")).position);
+    // An ID above 32 bits gets a new ID that no other row has, above 4.
+    const quint32 peak = tags.value(QStringLiteral("Peak Time")).id;
+    EXPECT_GT(peak, 4u);
+    EXPECT_NE(peak, 77u);
+    EXPECT_NE(peak, 4020618460u);
+    EXPECT_EQ(2u, tags.value(QStringLiteral("Peak Time")).categoryId);
+    QSet<QPair<quint32, quint32>> links;
+    for (const auto& link : model->tagLinks) {
+        links.insert({link.trackId, link.tagId});
+    }
+    const QSet<QPair<quint32, quint32>> expected{
+            {trackIds.value(QStringLiteral("/Contents/b.mp3")), 4020618460u},
+            {trackIds.value(QStringLiteral("/Contents/a.mp3")), peak},
+            {trackIds.value(QStringLiteral("/Contents/b.mp3")), 77u},
+    };
+    EXPECT_EQ(expected, links);
+}
+
+// When My Tag cannot be written, export.pdb is new and the old
+// exportExt.pdb goes: its tags point to the old track IDs.
+TEST_F(LegacyFromDlpTest, AFailedMyTagWriteRemovesTheOldExportExt) {
+    const QString folder = m_stick.filePath(QStringLiteral("PIONEER/rekordbox"));
+    ASSERT_TRUE(QDir().mkpath(folder));
+    QFile old(folder + QStringLiteral("/exportExt.pdb"));
+    ASSERT_TRUE(old.open(QIODevice::WriteOnly));
+    ASSERT_EQ(3, old.write("old"));
+    old.close();
+    const QString error = writeLegacyLibraryFromDlp(*m_pDb,
+            m_stick.path(),
+            folder + QStringLiteral("/export.pdb"),
+            legacyPdbBytes,
+            nullptr,
+            [](const LegacyLibrary&, QString* pError) {
+                *pError = QStringLiteral("refused");
+                return QByteArray();
+            });
+    EXPECT_FALSE(error.isEmpty());
+    EXPECT_TRUE(QFileInfo(folder + QStringLiteral("/export.pdb")).isFile());
+    EXPECT_FALSE(QFileInfo::exists(folder + QStringLiteral("/exportExt.pdb")));
+}
+// End of AI-generated text.
 
 } // namespace mixxx::rekordbox
 

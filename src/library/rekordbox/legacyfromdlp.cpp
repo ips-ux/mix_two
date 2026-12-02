@@ -4,6 +4,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QHash>
 #include <QSaveFile>
@@ -284,6 +285,75 @@ std::optional<LegacyLibrary> legacyFromDlp(
                     library.historyEntries)) {
         return std::nullopt;
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // My Tag for `exportExt.pdb`: the categories 1-4 (parent 0) and their
+    // tags. Positions count from 0 in `sequenceNo` order. A tag ID that does
+    // not fit in 32 bits gets a new ID; other IDs stay, as rekordbox uses the
+    // same IDs in both files.
+    QHash<qint64, quint32> tagIds;
+    QList<qint64> tagParents;
+    QList<qint64> tagSourceIds;
+    if (!reader.read(
+                "SELECT myTag_id, COALESCE(myTag_id_parent, 0), name, "
+                "ROW_NUMBER() OVER (PARTITION BY COALESCE(myTag_id_parent, 0) "
+                "ORDER BY sequenceNo, myTag_id) - 1 FROM myTag ORDER BY myTag_id",
+                [&](const NamedStatement& query) {
+                    const qint64 parent = query.columnInt(1);
+                    const qint64 id = query.columnInt(0);
+                    if (parent == 0 && (id < 1 || id > 4)) {
+                        return true; // Only the four categories of rekordbox.
+                    }
+                    LegacyTag tag;
+                    tag.position = number(query, 3);
+                    tag.name = query.columnText(2);
+                    library.tags.append(tag);
+                    tagParents.append(parent);
+                    tagSourceIds.append(id);
+                    return true;
+                })) {
+        return std::nullopt;
+    }
+    quint32 nextTagId = 4;
+    for (const qint64 id : std::as_const(tagSourceIds)) {
+        if (id > 0 && id <= std::numeric_limits<quint32>::max()) {
+            nextTagId = std::max(nextTagId, static_cast<quint32>(id));
+        }
+    }
+    QList<LegacyTag> tags;
+    for (qsizetype i = 0; i < library.tags.size(); ++i) {
+        const qint64 id = tagSourceIds[i];
+        const qint64 parent = tagParents[i];
+        LegacyTag tag = library.tags[i];
+        if (parent != 0 && (parent < 1 || parent > 4 || !tagSourceIds.contains(parent))) {
+            continue; // A tag that is not in one of the four categories.
+        }
+        if (id > 0 && id <= std::numeric_limits<quint32>::max()) {
+            tag.id = static_cast<quint32>(id);
+        } else if (nextTagId < std::numeric_limits<quint32>::max()) {
+            tag.id = ++nextTagId;
+        } else {
+            continue;
+        }
+        tag.categoryId = static_cast<quint32>(parent);
+        if (parent != 0) {
+            tagIds.insert(id, tag.id);
+        }
+        tags.append(tag);
+    }
+    library.tags = tags;
+    if (!reader.read("SELECT myTag_id, content_id FROM myTag_content ORDER BY content_id, myTag_id",
+                [&](const NamedStatement& query) {
+                    const quint32 tagId = tagIds.value(query.columnInt(0));
+                    const quint32 trackId = tracks.value(query.columnInt(1));
+                    // Links to a category, or to a row that is not written, are dropped.
+                    if (tagId != 0 && trackId != 0) {
+                        library.tagLinks.append(LegacyTagLink{trackId, tagId});
+                    }
+                    return true;
+                })) {
+        return std::nullopt;
+    }
+    // End of AI-generated text.
     if (pClampedTracks) {
         *pClampedTracks = clampedTracks;
     }
@@ -297,13 +367,41 @@ bool makeLegacyFolder(const QDir& parent, const QString& name) {
     return !folder.isSymLink() && (folder.isDir() || parent.mkdir(name));
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+/// Writes the bytes through a temporary file and renames it at the end, so
+/// that the old file stays until the new file is complete.
+bool saveFile(const QString& path, const QByteArray& bytes, QString* pError) {
+    QSaveFile file(path);
+    file.setDirectWriteFallback(false);
+    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() ||
+            !file.flush() || !file.commit()) {
+        *pError = file.errorString();
+        return false;
+    }
+    return true;
+}
+
+/// The path of the file `name` in `folder` with the letter case that the
+/// stick already has, else `name`.
+QString existingFileOrDefault(const QDir& folder, const QString& name) {
+    const QStringList files = folder.entryList(QDir::Files | QDir::Hidden | QDir::System);
+    for (const QString& file : files) {
+        if (file.compare(name, Qt::CaseInsensitive) == 0) {
+            return folder.filePath(file);
+        }
+    }
+    return folder.filePath(name);
+}
+// End of AI-generated text.
+
 } // namespace
 
 QString writeLegacyLibraryFromDlp(const DeviceLibraryPlusDb& db,
         const QString& stickRoot,
         const QString& pdbPath,
         const LegacyPdbWriter& writer,
-        int* pClampedTracks) {
+        int* pClampedTracks,
+        const LegacyPdbWriter& extWriter) {
     QString error;
     const auto library = legacyFromDlp(db, &error, pClampedTracks);
     if (!library) {
@@ -329,12 +427,27 @@ QString writeLegacyLibraryFromDlp(const DeviceLibraryPlusDb& db,
                 "The Device Library file is a link.");
     }
     // Keep the old file until the new file is complete and ready to rename.
-    QSaveFile file(pdbPath);
-    file.setDirectWriteFallback(false);
-    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() ||
-            !file.flush() || !file.commit()) {
-        return file.errorString();
+    QString saveError;
+    if (!saveFile(pdbPath, bytes, &saveError)) {
+        return saveError;
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // My Tag goes into `exportExt.pdb` beside `export.pdb`. The track IDs of
+    // `export.pdb` change on each write, so an old `exportExt.pdb` cannot
+    // stay: if the new one cannot be written, the old one is removed.
+    const QString extPath = existingFileOrDefault(folder, QStringLiteral("exportExt.pdb"));
+    const QByteArray extBytes = extWriter(*library, &error);
+    if (extBytes.isEmpty() || QFileInfo(extPath).isSymLink() ||
+            !saveFile(extPath, extBytes, &saveError)) {
+        const QString reason = extBytes.isEmpty() ? error : saveError;
+        if (QFileInfo(extPath).isFile() && !QFileInfo(extPath).isSymLink()) {
+            QFile::remove(extPath);
+        }
+        return QCoreApplication::translate("DeviceLibraryPlus",
+                "Mix Two cannot write My Tag to the older device library: %1")
+                .arg(reason);
+    }
+    // End of AI-generated text.
     return {};
 }
 

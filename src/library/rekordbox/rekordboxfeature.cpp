@@ -37,6 +37,7 @@
 #include "library/rekordbox/devicelibraryplusdb.h"
 #include "library/rekordbox/devicelibraryplusmapping.h"
 #include "library/rekordbox/devicelibraryplusstick.h"
+#include "library/rekordbox/legacyextpdb.h"
 #include "library/rekordbox/legacyfromdlp.h"
 #include "library/rekordbox/rekordboxanlz.h"
 #include "library/rekordbox/rekordboxbeats.h"
@@ -439,7 +440,8 @@ void insertTrack(
         QMap<uint32_t, QString>& keysMap,
         const QString& devicePath,
         const QString& device,
-        int audioFilesCount) {
+        int audioFilesCount,
+        const QHash<qint64, QList<mixxx::rekordbox::StickTag>>& myTags) {
     DeviceTrackRow row;
     row.rbId = static_cast<int>(track->id());
     row.title = getText(track->title());
@@ -457,6 +459,9 @@ void insertTrack(
     row.trackNumber = QString::number(track->track_number());
     row.analyzePath = getText(track->analyze_path());
     row.colorId = static_cast<int>(track->color_id());
+    // AI-generated (Claude Code). Start of AI-generated text.
+    row.tags = mixxx::rekordbox::stickTagCells(myTags.value(track->id()));
+    // End of AI-generated text.
     insertDeviceTrack(database,
             row,
             query,
@@ -477,10 +482,31 @@ void buildPlaylistTree(
         const QString& playlistPath,
         const QString& device);
 
+// AI-generated (Claude Code). Start of AI-generated text.
+/// The names of the My Tag categories 1-4 of `exportExt.pdb`, in their order.
+QStringList legacyTagLevelNames(const QList<mixxx::rekordbox::LegacyTag>& tags) {
+    QList<mixxx::rekordbox::LegacyTag> categories;
+    for (const auto& tag : tags) {
+        if (tag.isCategory()) {
+            categories.append(tag);
+        }
+    }
+    std::stable_sort(categories.begin(), categories.end(), [](const auto& a, const auto& b) {
+        return a.position < b.position;
+    });
+    QStringList names;
+    for (int i = 0; i < categories.size() && i < mixxx::rekordbox::kStickTagLevelCount; ++i) {
+        names.append(categories[i].name);
+    }
+    return names;
+}
+// End of AI-generated text.
+
 bool parseDeviceDB(mixxx::DbConnectionPoolPtr dbConnectionPool,
         TreeItem* deviceItem,
         const QString& dbPath,
-        const std::atomic_bool& canceled) {
+        const std::atomic_bool& canceled,
+        QStringList* pTagLevelNames = nullptr) {
     const QString devicePath = deviceItem->getData().toList().at(0).toString();
     const QString& device = devicePath;
     if (canceled.load()) {
@@ -497,6 +523,27 @@ bool parseDeviceDB(mixxx::DbConnectionPoolPtr dbConnectionPool,
     }
     kaitai::kstream ks(&ifs);
     rekordbox_pdb_t rekordboxDB(&ks);
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // My Tag of a legacy stick, from `exportExt.pdb` beside `export.pdb`. The
+    // file is only read. Without it the tracks have no tags.
+    QHash<qint64, QList<mixxx::rekordbox::StickTag>> myTags;
+    if (pTagLevelNames) {
+        pTagLevelNames->clear();
+    }
+    {
+        QString extError;
+        const auto ext = mixxx::rekordbox::legacyExtTagsBesidePdb(dbPath, &extError);
+        if (ext) {
+            myTags = mixxx::rekordbox::stickMyTagsOfLegacy(ext->tags, ext->tagLinks);
+            if (pTagLevelNames) {
+                *pTagLevelNames = legacyTagLevelNames(ext->tags);
+            }
+        } else if (!extError.isEmpty()) {
+            qWarning() << "Cannot read exportExt.pdb, the tracks show no My Tag:" << extError;
+        }
+    }
+    // End of AI-generated text.
 
     // The pooler limits the lifetime all thread-local connections,
     // that should be closed immediately before exiting this function.
@@ -634,7 +681,8 @@ bool parseDeviceDB(mixxx::DbConnectionPoolPtr dbConnectionPool,
                                                 keysMap,
                                                 devicePath,
                                                 device,
-                                                audioFilesCount);
+                                                audioFilesCount,
+                                                myTags);
 
                                         audioFilesCount++;
                                     } break;
@@ -2008,7 +2056,11 @@ void RekordboxFeature::startNextDatabaseJob() {
                         // The failed read can have added rows to its tree.
                         tree = std::make_shared<TreeItem>(tree->getLabel(), tree->getData());
                     }
-                    return parseDeviceDB(pool, tree.get(), formats.legacyPath, *canceled)
+                    return parseDeviceDB(pool,
+                                   tree.get(),
+                                   formats.legacyPath,
+                                   *canceled,
+                                   tagLevelNames.get())
                             ? tree
                             : nullptr;
                 } catch (const std::exception& e) {

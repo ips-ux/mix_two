@@ -24,6 +24,7 @@
 #include "library/export/deviceexporter.h"
 #include "library/library.h"
 #include "library/rekordbox/devicelibraryplusdb.h"
+#include "library/rekordbox/legacylibrary.h"
 #include "library/rekordbox/rekordboxfeature.h"
 #include "library/rekordbox/stickwatcher.h"
 #include "library/sidebarmodel.h"
@@ -770,6 +771,50 @@ TEST_F(StickWatcherFeature, ShowsTheMyTagsOfDeviceLibraryPlusTracksInTheTagColum
             "Plus One | Deep House, Techno | Vocal | Peak Time | \n"
             "Plus Two |  |  |  | My Comment\n"
             "Plus Three |  |  |  | ");
+}
+// End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// A legacy-only stick shows the My Tags of exportExt.pdb in the Tag 1-4
+// columns, found by the track ID of export.pdb.
+TEST_F(StickWatcherFeature, ShowsTheMyTagsOfALegacyStickInTheTagColumns) {
+    QTemporaryDir stick;
+    ASSERT_TRUE(stick.isValid());
+    const QDir root(stick.path());
+    ASSERT_TRUE(writeOneTrackPdb(root, "Legacy tagged"));
+    mixxx::rekordbox::LegacyLibrary library;
+    library.tags = {
+            {1, 0, 0, QStringLiteral("Genre")},
+            {2, 0, 1, QStringLiteral("Situation")},
+            {3029741607u, 1, 1, QStringLiteral("Techno")},
+            {276215682, 1, 0, QStringLiteral("Deep House")},
+            {2700525531u, 2, 0, QStringLiteral("Peak Time")},
+    };
+    library.tagLinks = {{1, 3029741607u}, {1, 276215682}, {1, 2700525531u}};
+    QString error;
+    const QByteArray ext = mixxx::rekordbox::legacyExtPdbBytes(library, &error);
+    ASSERT_FALSE(ext.isEmpty()) << qPrintable(error);
+    QFile file(root.filePath(QStringLiteral("PIONEER/rekordbox/exportExt.pdb")));
+    ASSERT_TRUE(file.open(QIODevice::WriteOnly));
+    ASSERT_EQ(file.write(ext), ext.size());
+    file.close();
+    auto* feature = this->feature();
+    ASSERT_NE(feature, nullptr);
+    ASSERT_NE(openStick(feature, root), nullptr);
+
+    QSqlQuery query(appDatabase());
+    query.prepare(QStringLiteral(
+            "SELECT title, tag1, tag2, tag3, tag4 FROM rekordbox_library "
+            "WHERE device = :device ORDER BY rb_id"));
+    query.bindValue(":device", root.path());
+    ASSERT_TRUE(query.exec());
+    ASSERT_TRUE(query.next());
+    QStringList cells;
+    for (int i = 0; i < 5; ++i) {
+        cells.append(query.value(i).toString());
+    }
+    EXPECT_EQ(cells.join(QStringLiteral(" | ")).toStdString(),
+            "Legacy tagged | Deep House, Techno | Peak Time |  | ");
 }
 // End of AI-generated text.
 

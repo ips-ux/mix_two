@@ -19,6 +19,7 @@
 #include "library/rekordbox/anlzwriter.h"
 #include "library/rekordbox/devicelibraryplusdb.h"
 #include "library/rekordbox/devicelibraryplusmapping.h"
+#include "library/rekordbox/legacyextpdb.h"
 #include "library/rekordbox/legacyfromdlp.h"
 #include "library/rekordbox/legacylibrary.h"
 #include "library/rekordbox/legacytodlp.h"
@@ -262,6 +263,12 @@ struct StickLibraries {
     QHash<qint64, QList<StickTag>> plusMyTags;
     // End of AI-generated text.
     std::optional<LegacyLibrary> legacy;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// True when `exportExt.pdb` was read; then legacyMyTags has the My Tags
+    /// by the track ID of `export.pdb`.
+    bool legacyHasMyTags = false;
+    QHash<qint64, QList<StickTag>> legacyMyTags;
+    // End of AI-generated text.
 };
 
 /// The same as readStickLibraries(), with the Device Library Plus that the
@@ -300,6 +307,20 @@ StickLibraries readStickLibrariesWith(const QString& root,
         if (!result.legacy) {
             errors.append(error.isEmpty() ? text("Cannot read export.pdb.") : error);
         }
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // My Tag of the legacy library. Without a readable `exportExt.pdb`
+        // the tracks have no My Tag, and the stick still reads.
+        if (result.legacy) {
+            QString extError;
+            const auto ext = legacyExtTagsBesidePdb(root + kLegacyFile, &extError);
+            if (ext) {
+                result.legacyHasMyTags = true;
+                result.legacyMyTags = stickMyTagsOfLegacy(ext->tags, ext->tagLinks);
+            } else if (!extError.isEmpty()) {
+                qWarning() << "Update from stick: cannot read exportExt.pdb:" << extError;
+            }
+        }
+        // End of AI-generated text.
     }
     if (!result.plus && !result.legacy && pError) {
         *pError = errors.isEmpty()
@@ -589,6 +610,23 @@ QHash<qint64, QList<StickTag>> stickMyTagsOf(DeviceLibraryPlusDb& db) {
     return stickMyTagsByContent(rows, db.listMyTagContents());
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+QHash<qint64, QList<StickTag>> stickMyTagsOfLegacy(
+        const QList<LegacyTag>& tags, const QList<LegacyTagLink>& links) {
+    QList<StickMyTagRow> rows;
+    rows.reserve(tags.size());
+    for (const LegacyTag& tag : tags) {
+        rows.append(StickMyTagRow{tag.id, tag.categoryId, static_cast<int>(tag.position), tag.name});
+    }
+    QList<QPair<qint64, qint64>> pairs;
+    pairs.reserve(links.size());
+    for (const LegacyTagLink& link : links) {
+        pairs.append({link.tagId, link.trackId});
+    }
+    return stickMyTagsByContent(rows, pairs);
+}
+// End of AI-generated text.
+
 QStringList stickTagCells(const QList<StickTag>& tags) {
     QList<QStringList> names(kStickTagLevelCount);
     for (const StickTag& item : tags) {
@@ -782,6 +820,9 @@ std::optional<QList<StickTrackRef>> readStickTracks(const QString& stickRoot, QS
             if (row != libraries.plusRows.constEnd()) {
                 ref.myTags = libraries.plusMyTags.value(row->id);
             }
+        } else if (libraries.legacyHasMyTags) {
+            ref.hasMyTags = true;
+            ref.myTags = libraries.legacyMyTags.value(track.id);
         }
         // End of AI-generated text.
         if (ref.fileSize <= 0) {

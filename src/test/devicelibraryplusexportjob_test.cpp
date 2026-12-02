@@ -28,6 +28,9 @@
 #include "library/rekordbox/devicelibraryplusdb.h"
 #include "library/rekordbox/decksettingsstore.h"
 #include "library/rekordbox/devicelibraryplusexporter.h"
+// AI-generated (Claude Code). Start of AI-generated text.
+#include "library/rekordbox/legacyextpdb.h"
+// End of AI-generated text.
 #include "library/rekordbox/mysettings.h"
 #include "library/rekordbox/legacyfromdlp.h"
 #include "library/rekordbox/stickupdate.h"
@@ -741,12 +744,35 @@ TEST_F(DeviceLibraryPlusExportJobTest, WritesTheLegacyBytesToTheExistingFolder) 
     } else {
         EXPECT_FALSE(root.entryList(QDir::Dirs).contains(QStringLiteral("PIONEER")));
     }
-    EXPECT_EQ((QStringList{QStringLiteral("ExPoRt.PdB"), QStringLiteral("ExPoRtLiBrArY.Db")}),
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // My Tag goes into exportExt.pdb beside export.pdb.
+    // End of AI-generated text.
+    EXPECT_EQ((QStringList{QStringLiteral("ExPoRt.PdB"),
+                      QStringLiteral("ExPoRtLiBrArY.Db"),
+                      QStringLiteral("exportExt.pdb")}),
             QFileInfo(mixedPlus).dir().entryList(QDir::Files, QDir::Name));
     pDb = DeviceLibraryPlusDb::open(m_stick.path(), &error);
     ASSERT_TRUE(pDb) << qPrintable(error);
     EXPECT_EQ(2, pDb->listContents().size());
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+TEST_F(DeviceLibraryPlusExportJobTest, WritesExportExtBesideExportPdb) {
+    auto jobRequest = request();
+    jobRequest.writeLegacyLibrary = true;
+    const Outcome outcome = runJob(jobRequest);
+    ASSERT_EQ(1, outcome.completedCount) << qPrintable(outcome.failure);
+    EXPECT_TRUE(outcome.summary.legacyLibraryError.isEmpty())
+            << qPrintable(outcome.summary.legacyLibraryError);
+    EXPECT_TRUE(QFileInfo(m_stick.filePath(QStringLiteral("PIONEER/rekordbox/export.pdb"))).isFile());
+    QFile ext(m_stick.filePath(QStringLiteral("PIONEER/rekordbox/exportExt.pdb")));
+    ASSERT_TRUE(ext.open(QIODevice::ReadOnly));
+    QString error;
+    const auto tags = rekordbox::legacyExtTagsFromPdb(ext.readAll(), &error);
+    ASSERT_TRUE(tags) << qPrintable(error);
+    EXPECT_TRUE(tags->tagLinks.isEmpty());
+}
+// End of AI-generated text.
 
 TEST_F(DeviceLibraryPlusExportJobTest, WritesTheLegacyBytesToANewStick) {
     auto jobRequest = request();

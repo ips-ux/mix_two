@@ -122,6 +122,32 @@ struct LegacyHistoryEntry {
     quint32 entryIndex = 0;
 };
 
+// AI-generated (Claude Code). Start of AI-generated text.
+/// A My Tag category or tag of `exportExt.pdb` (the tags table, type 3).
+struct LegacyTag {
+    /// A category has an ID from 1 to 4 (rekordbox's four categories). A tag
+    /// has another ID; rekordbox gives tags random 32-bit IDs.
+    quint32 id = 0;
+    /// The ID of the category of a tag; 0 for a category.
+    quint32 categoryId = 0;
+    /// The place of a tag in its category, or of a category among the
+    /// categories, 0 and up.
+    quint32 position = 0;
+    QString name;
+
+    bool isCategory() const {
+        return categoryId == 0;
+    }
+};
+
+/// A tag on a track (the tag_tracks table of `exportExt.pdb`). The track ID
+/// is the ID of the track in `export.pdb`.
+struct LegacyTagLink {
+    quint32 trackId = 0;
+    quint32 tagId = 0;
+};
+// End of AI-generated text.
+
 struct LegacyLibrary {
     QList<LegacyTrack> tracks;
     QList<LegacyNamedRow> artists;
@@ -135,12 +161,27 @@ struct LegacyLibrary {
     QList<LegacyPlaylistEntry> playlistEntries;
     QList<LegacyHistoryPlaylist> historyPlaylists;
     QList<LegacyHistoryEntry> historyEntries;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// My Tag, for `exportExt.pdb`: the categories and tags, and the tags of
+    /// the tracks.
+    QList<LegacyTag> tags;
+    QList<LegacyTagLink> tagLinks;
+    // End of AI-generated text.
 };
 
 /// The bytes of `export.pdb` for the library, as rekordbox 6.8.5 writes the
 /// file. An empty array when the library cannot be written; then *pError
 /// (if not null) tells why. Any thread can call it; it does no file I/O.
 QByteArray legacyPdbBytes(const LegacyLibrary& library, QString* pError = nullptr);
+
+// AI-generated (Claude Code). Start of AI-generated text.
+/// The bytes of `exportExt.pdb` for the My Tag rows of the library (`tags`
+/// and `tagLinks`), in the layout that rekordbox writes: nine tables, the
+/// tags in table 3, the tags of the tracks in table 4. An empty array when
+/// the rows cannot be written; then *pError (if not null) tells why. Any
+/// thread can call it; it does no file I/O.
+QByteArray legacyExtPdbBytes(const LegacyLibrary& library, QString* pError = nullptr);
+// End of AI-generated text.
 
 } // namespace rekordbox
 } // namespace mixxx

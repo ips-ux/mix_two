@@ -22,6 +22,13 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### My Tag in the older device library
+
+An export with the older device library also writes `exportExt.pdb`. This
+file gives My Tag to players that read only the older library. A stick
+that has only the older library shows its My Tags in the Tag 1-4 columns.
+Update from stick also compares the My Tags of such a stick.
+
 ### Categories page in the drill-in sidebar
 
 Click Categories at the top of the drill-in sidebar to see the categories.

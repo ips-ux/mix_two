@@ -69,7 +69,9 @@ class ParsedPdb {
                     // Older DeviceSQL readers fall back to this count for dense pages.
                     EXPECT_EQ(count, page->unknown_not_num_rows_large());
                 }
-                EXPECT_EQ(page->free_size() + page->used_size() + 36 * groups + 40, db.len_page());
+                // As rekordbox does: 2 bytes for each row and 4 for each group.
+                EXPECT_EQ(page->free_size() + page->used_size() + 2 * count + 4 * groups + 40,
+                        db.len_page());
             } else {
                 EXPECT_EQ(ref->index(), table->first_page()->index());
                 EXPECT_EQ(sequence, 1u);
@@ -225,6 +227,25 @@ TEST(LegacyPdb, EmptyLibraryHasFixedTables) {
     }
     parsed.expectDataPageSequences();
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// The data pages of the fixed tables have the header of a public empty
+// rekordbox export: row counts, page flags, free and used space.
+TEST(LegacyPdb, EmptyLibraryFixedPagesHaveTheHeadersOfRekordbox) {
+    QString error;
+    const auto bytes = legacyPdbBytes({}, &error);
+    ASSERT_FALSE(bytes.isEmpty()) << error.toStdString();
+    const auto header = [&](quint32 type) {
+        const auto last = qFromLittleEndian<quint32>(bytes.constData() + 28 + 16 * type + 12);
+        return bytes.mid(static_cast<qsizetype>(last) * 4096 + 0x18, 12).toHex(' ').toStdString();
+    };
+    EXPECT_EQ(header(6), "08 00 01 24 48 0f 7c 00 08 00 00 00");
+    EXPECT_EQ(header(16), "1b 60 03 24 c6 0c d4 02 1b 00 00 00");
+    EXPECT_EQ(header(17), "16 c0 02 24 f4 0e b0 00 16 00 00 00");
+    EXPECT_EQ(header(18), "11 20 02 24 26 0f 88 00 11 00 00 00");
+    EXPECT_EQ(header(19), "01 20 00 24 aa 0f 28 00 01 00 00 00");
+}
+// End of AI-generated text.
 
 TEST(LegacyPdb, RoundTripsLibraryRows) {
     LegacyLibrary library;

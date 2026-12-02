@@ -17,6 +17,7 @@
 #include "library/dao/stickstatedao.h"
 #include "library/rekordbox/anlztrackdata.h"
 #include "library/rekordbox/anlzwriter.h"
+#include "library/rekordbox/legacylibrary.h"
 
 class Track;
 
@@ -99,6 +100,13 @@ QHash<qint64, QList<StickTag>> stickMyTagsByContent(
 
 /// stickMyTagsByContent() with the rows of an open Device Library Plus.
 QHash<qint64, QList<StickTag>> stickMyTagsOf(DeviceLibraryPlusDb& db);
+
+// AI-generated (Claude Code). Start of AI-generated text.
+/// stickMyTagsByContent() with the rows of `exportExt.pdb`: the result is by
+/// the track ID of `export.pdb`.
+QHash<qint64, QList<StickTag>> stickMyTagsOfLegacy(
+        const QList<LegacyTag>& tags, const QList<LegacyTagLink>& links);
+// End of AI-generated text.
 
 /// The four Tag column texts of a track (level 1-4): the tag names of each
 /// level joined with ", ", as the Tag columns of the library show them.
