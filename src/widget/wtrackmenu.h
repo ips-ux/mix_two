@@ -214,6 +214,8 @@ class WTrackMenu : public QMenu {
 
     // Auto DJ
     void slotAddToAutoDJBottom();
+    void slotAddToQueued();
+    void slotUpdateQueuedText();
     void slotAddToAutoDJTop();
     void slotAddToAutoDJReplace();
 
@@ -352,6 +354,7 @@ class WTrackMenu : public QMenu {
     parented_ptr<QAction> m_pExportMetadataAct;
 
     // Send to Auto-DJ Action
+    parented_ptr<QAction> m_pAddToQueuedAct;
     parented_ptr<QAction> m_pAutoDJBottomAct;
     parented_ptr<QAction> m_pAutoDJTopAct;
     parented_ptr<QAction> m_pAutoDJReplaceAct;

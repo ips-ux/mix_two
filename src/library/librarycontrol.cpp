@@ -321,6 +321,12 @@ LibraryControl::LibraryControl(Library* pLibrary)
             ConfigKey("[Library]", "AutoDjAddBottom"));
     m_pAutoDjAddBottom->addAlias(ConfigKey(
             QStringLiteral("[Playlist]"), QStringLiteral("AutoDjAddBottom")));
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // "Add to Queued Tracks" for the keyboard mapping. The default
+    // mappings list it with no key set.
+    m_pAutoDjAddBottom->addAlias(ConfigKey(
+            QStringLiteral("[Library]"), QStringLiteral("AddToQueued")));
+    // End of AI-generated text.
 #ifdef MIXXX_USE_QML
     if (!CmdlineArgs::Instance().isQml())
 #endif

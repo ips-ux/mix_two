@@ -89,6 +89,10 @@ class AutoDJFeature : public LibraryFeature {
     // A context-menu item that allows crates to be removed from the
     // auto-DJ list.
     parented_ptr<QAction> m_pRemoveCrateFromAutoDjAction;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Changes the shown name between "Queued" and "Requests".
+    parented_ptr<QAction> m_pSwitchQueuedNameAction;
+    // End of AI-generated text.
 
     QPointer<WLibrarySidebar> m_pSidebarWidget;
 
@@ -101,6 +105,7 @@ class AutoDJFeature : public LibraryFeature {
     void slotAddCrateToAutoDj(CrateId crateId);
     // Implements the context-menu item.
     void slotRemoveCrateFromAutoDj();
+    void slotSwitchQueuedName();
     void slotCrateChanged(CrateId crateId);
     // Adds a random track from all loaded crates to the auto-DJ queue.
     void slotAddRandomTrack();

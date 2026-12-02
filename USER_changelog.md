@@ -22,6 +22,19 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Queued tracks
+
+The Auto DJ list in the sidebar has the name "Queued" now. It is the
+temporary list that rekordbox calls "Tag List". To show it as "Requests",
+right-click it and select "Show as Requests". Select "Show as Queued" to go
+back. In the track menu, select "Add to Queued Tracks" to add the selected
+tracks to the end of the list. When the list shows as "Requests", the menu
+item is "Add to Requests". The keyboard mappings have an "AddToQueued" entry
+in the [Library] section with no key. Give it a key in your own mapping file.
+Auto DJ works as before.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Warning before an export
 
 A player can change the cues of a track on the stick, or write a history.

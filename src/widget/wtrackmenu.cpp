@@ -21,6 +21,7 @@
 #include "analyzer/analyzertrack.h"
 #include "audio/frame.h"
 #include "control/controlobject.h"
+#include "library/autodj/queuedlist.h"
 #include "library/coverartutils.h"
 #include "library/dao/trackschema.h"
 #include "library/dlgtagfetcher.h"
@@ -328,6 +329,16 @@ void WTrackMenu::createActions() {
                     kHideRemoveShortcutKey);
 
     if (featureIsEnabled(Feature::AutoDJ)) {
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // The Auto DJ queue is also the DJ's temporary list (Queued or
+        // Requests). The text follows the name that the DJ selects.
+        m_pAddToQueuedAct = make_parented<QAction>(
+                QueuedList::addToMenuText(QueuedList::nameFromConfig(m_pConfig)),
+                this);
+        connect(m_pAddToQueuedAct, &QAction::triggered, this, &WTrackMenu::slotAddToQueued);
+        connect(this, &QMenu::aboutToShow, this, &WTrackMenu::slotUpdateQueuedText);
+        // End of AI-generated text.
+
         m_pAutoDJBottomAct = make_parented<QAction>(tr("Add to Auto DJ Queue (bottom)"), this);
         connect(m_pAutoDJBottomAct, &QAction::triggered, this, &WTrackMenu::slotAddToAutoDJBottom);
 
@@ -692,6 +703,7 @@ void WTrackMenu::setupActions() {
     }
 
     if (featureIsEnabled(Feature::AutoDJ)) {
+        addAction(m_pAddToQueuedAct);
         addAction(m_pAutoDJBottomAct);
         addAction(m_pAutoDJTopAct);
         addAction(m_pAutoDJReplaceAct);
@@ -3246,6 +3258,20 @@ void WTrackMenu::slotAddToAutoDJBottom() {
     addToAutoDJ(PlaylistDAO::AutoDJSendLoc::BOTTOM);
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+void WTrackMenu::slotAddToQueued() {
+    // The same path as "Add to Auto DJ Queue (bottom)".
+    addToAutoDJ(PlaylistDAO::AutoDJSendLoc::BOTTOM);
+}
+
+void WTrackMenu::slotUpdateQueuedText() {
+    if (m_pAddToQueuedAct) {
+        m_pAddToQueuedAct->setText(
+                QueuedList::addToMenuText(QueuedList::nameFromConfig(m_pConfig)));
+    }
+}
+// End of AI-generated text.
+
 void WTrackMenu::slotAddToAutoDJTop() {
     addToAutoDJ(PlaylistDAO::AutoDJSendLoc::TOP);
 }
@@ -3292,8 +3318,7 @@ void WTrackMenu::addToAutoDJ(PlaylistDAO::AutoDJSendLoc loc) {
     }
 
     // TODO(XXX): Care whether the append succeeded.
-    m_pLibrary->trackCollectionManager()->unhideTracks(trackIds);
-    playlistDao.addTracksToAutoDJQueue(trackIds, loc);
+    QueuedList::addTracks(m_pLibrary->trackCollectionManager(), trackIds, loc);
 }
 
 namespace {

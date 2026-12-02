@@ -1432,6 +1432,7 @@ add_library(
   src/library/autodj/autodjfeature.cpp
   src/library/autodj/autodjprocessor.cpp
   src/library/autodj/dlgautodj.cpp
+  src/library/autodj/queuedlist.cpp
   src/library/autodj/dlgautodj.ui
   src/library/banshee/bansheedbconnection.cpp
   src/library/banshee/bansheefeature.cpp
@@ -3080,6 +3081,7 @@ if(BUILD_TESTING)
     src/test/keysync_test.cpp
     src/test/platter_test.cpp
     src/test/platterrender_test.cpp
+    src/test/queuedlist_test.cpp
     src/test/legacypdbwriter_test.cpp
     src/test/rekordboxanlz_test.cpp
     src/test/rekordboxbeats_test.cpp

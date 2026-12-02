@@ -6,6 +6,7 @@
 #include "controllers/keyboard/keyboardeventfilter.h"
 #include "library/autodj/autodjprocessor.h"
 #include "library/autodj/dlgautodj.h"
+#include "library/autodj/queuedlist.h"
 #include "library/dao/trackschema.h"
 #include "library/library.h"
 #include "library/parser.h"
@@ -128,6 +129,14 @@ AutoDJFeature::AutoDJFeature(Library* pLibrary,
             &QAction::triggered,
             this,
             &AutoDJFeature::slotRemoveCrateFromAutoDj);
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    m_pSwitchQueuedNameAction = make_parented<QAction>(this);
+    connect(m_pSwitchQueuedNameAction.get(),
+            &QAction::triggered,
+            this,
+            &AutoDJFeature::slotSwitchQueuedName);
+    // End of AI-generated text.
 }
 
 AutoDJFeature::~AutoDJFeature() {
@@ -135,8 +144,27 @@ AutoDJFeature::~AutoDJFeature() {
 }
 
 QVariant AutoDJFeature::title() {
-    return tr("Auto DJ");
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The DJ sees the queue as "Queued" or "Requests". The view name
+    // (Library::kAutoDJViewName) and the Auto DJ mode keep their names.
+    return QueuedList::shownName(QueuedList::nameFromConfig(m_pConfig));
+    // End of AI-generated text.
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+void AutoDJFeature::slotSwitchQueuedName() {
+    const auto current = QueuedList::nameFromConfig(m_pConfig);
+    QueuedList::setName(m_pConfig,
+            current == QueuedList::Name::Queued
+                    ? QueuedList::Name::Requests
+                    : QueuedList::Name::Queued);
+    if (m_pAutoDJView) {
+        m_pAutoDJView->setWindowTitle(title().toString());
+    }
+    // Tells the sidebar to show the new title.
+    emit featureIsLoading(this, false);
+}
+// End of AI-generated text.
 
 void AutoDJFeature::bindLibraryWidget(
         WLibrary* libraryWidget,
@@ -148,6 +176,7 @@ void AutoDJFeature::bindLibraryWidget(
             m_pAutoDJProcessor,
             keyboard);
     libraryWidget->registerView(m_viewName, m_pAutoDJView);
+    m_pAutoDJView->setWindowTitle(title().toString());
     connect(m_pAutoDJView,
             &DlgAutoDJ::loadTrack,
             this,
@@ -373,6 +402,12 @@ void AutoDJFeature::onRightClick(const QPoint& globalPos) {
         menu.addAction(m_pDisableAutoDJAction.get());
     }
     menu.addAction(m_pClearQueueAction.get());
+    // AI-generated (Claude Code). Start of AI-generated text.
+    menu.addSeparator();
+    m_pSwitchQueuedNameAction->setText(QueuedList::switchNameMenuText(
+            QueuedList::nameFromConfig(m_pConfig)));
+    menu.addAction(m_pSwitchQueuedNameAction.get());
+    // End of AI-generated text.
     menu.exec(globalPos);
 }
 
