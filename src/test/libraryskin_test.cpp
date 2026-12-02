@@ -18,8 +18,11 @@
 #include <QListWidget>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QListView>
+#include <QMainWindow>
 #include <QScrollArea>
+#include <QStackedWidget>
 #include <QStandardItemModel>
 #include <QToolButton>
 
@@ -27,6 +30,7 @@
 #include "library/librarydialogs.h"
 #include "library/tags/tageditormodel.h"
 #include "library/tags/wtageditor.h"
+#include "skin/legacy/legacyskinparser.h"
 #include "test/librarytest.h"
 
 using namespace mixxx;
@@ -163,10 +167,75 @@ TEST_P(LibrarySkinTest, TheExportDialogReportsTheLookOfEachGroupBox) {
                 << line.toStdString();
         EXPECT_TRUE(line.contains(QStringLiteral(" text #dddddd "))) << line.toStdString();
         EXPECT_TRUE(line.contains(QStringLiteral(" styled yes "))) << line.toStdString();
-        EXPECT_TRUE(line.contains(QStringLiteral("mixxx::DlgDeviceExport(DlgDeviceExport):0")))
+        EXPECT_TRUE(line.contains(QStringLiteral(" dialog #dddddd on "))) << line.toStdString();
+        // The dialog's own sheet for its group boxes.
+        EXPECT_TRUE(line.contains(QStringLiteral("mixxx::DlgDeviceExport(DlgDeviceExport):")))
+                << line.toStdString();
+        EXPECT_FALSE(line.contains(QStringLiteral("mixxx::DlgDeviceExport(DlgDeviceExport):0 ")))
                 << line.toStdString();
         EXPECT_TRUE(line.contains(skinSheet)) << line.toStdString();
     }
+    delete pDialog;
+}
+
+// As in the app: the main window holds the default sheet (default.qss) and
+// its dark palette, the skin root below it holds the skin's sheet, and the
+// dialog's parent is the library widget, 12 levels below the skin root.
+TEST_P(LibrarySkinTest, TheExportDialogUnderTheMainWindowSheetHasTheDarkFrameAndLightTitles) {
+    const QString skinSheet = m_skin.styleSheet();
+    m_skin.hide();
+    QMainWindow window;
+    QPalette palette(window.palette());
+    palette.setColor(QPalette::Window, QColor(0x202020));
+    window.setAutoFillBackground(true);
+    window.setPalette(palette);
+    window.setStyleSheet(
+            readFile(config()->getResourcePath() + QStringLiteral("skins/default.qss")));
+    auto* pRoot = new QWidget(&window);
+    pRoot->setObjectName(QStringLiteral("Mixxx"));
+    // The skin parser makes the image urls absolute.
+    pRoot->setStyleSheet(LegacySkinParser::absoluteStyleUrls(skinSheet,
+            config()->getResourcePath(),
+            config()->getResourcePath() + QStringLiteral("skins/LateNight/")));
+    QWidget* pParent = pRoot;
+    for (int level = 0; level < 11; ++level) {
+        pParent = new QWidget(pParent);
+    }
+    auto* pLibrary = new QStackedWidget(pParent);
+    window.setCentralWidget(pRoot);
+    window.resize(900, 700);
+    window.show();
+    QApplication::processEvents();
+
+    auto* pDialog = new DlgDeviceExport(pLibrary, config(), trackCollectionManager());
+    pDialog->resize(600, 700);
+    pDialog->show();
+    QApplication::processEvents();
+    for (const QString& line : pDialog->groupBoxStyleReport()) {
+        std::cout << line.toStdString() << std::endl;
+    }
+    expectDarkGroupBoxes(pDialog, "under the main window sheet");
+    delete pDialog;
+}
+
+// The look that the app showed: the rule of the dialog reaches it, the
+// rules of its group boxes do not. The dialog gives its group boxes their
+// frame and title colours from its own colours.
+TEST_P(LibrarySkinTest, TheExportDialogGroupBoxesTakeTheColoursOfTheDialog) {
+    QString sheet = m_skin.styleSheet();
+    sheet.remove(QRegularExpression(QStringLiteral("[^{}]*QGroupBox[^{}]*\{[^}]*\}")));
+    ASSERT_FALSE(sheet.contains(QStringLiteral("QGroupBox")));
+    ASSERT_TRUE(sheet.contains(QStringLiteral("#DlgDeviceExport")));
+    m_skin.setStyleSheet(sheet);
+    QApplication::processEvents();
+    auto* pDialog = new DlgDeviceExport(m_pLibrary, config(), trackCollectionManager());
+    pDialog->resize(600, 700);
+    pDialog->show();
+    QApplication::processEvents();
+    for (const QString& line : pDialog->groupBoxStyleReport()) {
+        std::cout << line.toStdString() << std::endl;
+    }
+    expectDarkGroupBoxes(pDialog, "without the group box rules");
     delete pDialog;
 }
 

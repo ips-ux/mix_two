@@ -542,7 +542,8 @@ QStringList DlgDeviceExport::groupBoxStyleReport() const {
                                     QString::number(pWidget->styleSheet().size())));
         }
         lines.append(QStringLiteral(
-                "group box %1 style %2 title \"%3\" text %4 styled %5 sheets %6")
+                "group box %1 style %2 title \"%3\" text %4 styled %5 dialog %6 on %7 "
+                "sheets %8")
                         .arg(pGroup->objectName(),
                                 QString::fromLatin1(pGroup->style()->metaObject()->className()),
                                 pGroup->title(),
@@ -550,12 +551,42 @@ QStringList DlgDeviceExport::groupBoxStyleReport() const {
                                 pGroup->testAttribute(Qt::WA_StyleSheet)
                                         ? QStringLiteral("yes")
                                         : QStringLiteral("no"),
+                                palette().color(QPalette::WindowText).name(),
+                                palette().color(QPalette::Window).name(),
                                 chain.join(QStringLiteral(" < "))));
     }
     return lines;
 }
 
+void DlgDeviceExport::applyGroupBoxColours() {
+    ensurePolished();
+    QString sheet;
+    // A palette that a style sheet rule (or the code) set; without one the
+    // group boxes keep the look of the system style.
+    if (testAttribute(Qt::WA_SetPalette)) {
+        const QColor text = palette().color(QPalette::WindowText);
+        const QColor back = palette().color(QPalette::Window);
+        const auto blend = [](int from, int to) {
+            return from + (to - from) * 15 / 100;
+        };
+        const QColor frame(blend(back.red(), text.red()),
+                blend(back.green(), text.green()),
+                blend(back.blue(), text.blue()));
+        sheet = QStringLiteral(
+                "QGroupBox#%1 { color: %2; border: 1px solid %3; margin-top: 10px; "
+                "padding-top: 8px; } "
+                "QGroupBox#%1::title { subcontrol-origin: margin; "
+                "subcontrol-position: top left; left: 8px; padding: 0px 4px; "
+                "background-color: %4; color: %2; }")
+                        .arg(kGroupBoxName, text.name(), frame.name(), back.name());
+    }
+    if (styleSheet() != sheet) {
+        setStyleSheet(sheet);
+    }
+}
+
 void DlgDeviceExport::showEvent(QShowEvent* pEvent) {
+    applyGroupBoxColours();
     QDialog::showEvent(pEvent);
     if (!CmdlineArgs::Instance().getDeveloper()) {
         return;

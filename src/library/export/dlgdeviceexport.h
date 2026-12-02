@@ -69,13 +69,24 @@ class DlgDeviceExport : public QDialog {
 
     // AI-generated (Claude Code). Start of AI-generated text.
     /// One line per group box: its object name, the class of its style, its
-    /// title, its text colour, and the length of the style sheet of the box
-    /// and of each widget above it up to the top. With --developer the dialog
-    /// logs these lines when it shows (the look of the group boxes).
+    /// title, its text colour, the text and background colours of the
+    /// dialog, and the length of the style sheet of the box and of each
+    /// widget above it up to the top. With --developer the dialog logs these
+    /// lines when it shows (the look of the group boxes).
     QStringList groupBoxStyleReport() const;
 
   protected:
     void showEvent(QShowEvent* pEvent) override;
+    // End of AI-generated text.
+
+  private:
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// When a style sheet gave the dialog its colours, the group boxes get
+    /// a style sheet of the dialog with the same colours: text and title in
+    /// the dialog's text colour, a frame between the two colours. In the app
+    /// the skin's group box rules did not reach the boxes; the dialog's own
+    /// sheet comes nearest to them, so it applies.
+    void applyGroupBoxColours();
     // End of AI-generated text.
 
   signals:
