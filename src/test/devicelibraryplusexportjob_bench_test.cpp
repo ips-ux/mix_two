@@ -15,6 +15,8 @@
 #include <QTimeZone>
 #include <QTimer>
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdio>
 #include <utility>
 
@@ -46,6 +48,9 @@
 // AI-generated (Claude Code). Start of AI-generated text.
 // MIXTWO_EXPORT_BENCH_THREADS="<threads>,<tracks ahead>" sets the threads that
 // prepare the tracks; "0,1" measures the export in one thread.
+// MIXTWO_EXPORT_BENCH_STALL_MS sets a limit for the 99th percentile of the
+// gaps of the main thread's timer in the first export; without it the test
+// only reports the gaps.
 // End of AI-generated text.
 
 namespace mixxx {
@@ -61,6 +66,11 @@ constexpr qint64 kTargetFileSize = 5 * 1024 * 1024;
 constexpr int kJobTimeoutMs = 60 * 60 * 1000;
 /// The interval of the timer that measures how long the main thread is busy.
 constexpr int kTickMs = 5;
+// AI-generated (Claude Code). Start of AI-generated text.
+/// A gap of the main thread's timer above this is counted as a stall that
+/// a user can see.
+constexpr qint64 kVisibleStallNs = 20 * 1000 * 1000;
+// End of AI-generated text.
 /// The modification time that marks the audio files of the stick before the
 /// second export. A copy gets the time of its source file.
 const QDateTime kMarkTime = QDateTime(QDate(2001, 1, 1), QTime(0, 0), QTimeZone::utc());
@@ -76,6 +86,24 @@ const QStringList kSourceFiles = {
 double seconds(qint64 nanoseconds) {
     return static_cast<double>(nanoseconds) / 1e9;
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+double milliseconds(qint64 nanoseconds) {
+    return static_cast<double>(nanoseconds) / 1e6;
+}
+
+/// The value at the given percentile (nearest rank) of the values; 0 if
+/// there are none.
+qint64 percentile(QList<qint64> values, double percent) {
+    if (values.isEmpty()) {
+        return 0;
+    }
+    std::sort(values.begin(), values.end());
+    const auto rank = static_cast<qsizetype>(
+            std::ceil(percent / 100.0 * static_cast<double>(values.size())));
+    return values.at(std::clamp<qsizetype>(rank - 1, 0, values.size() - 1));
+}
+// End of AI-generated text.
 
 /// The bytes of an MP3 file of about kTargetFileSize: the ID3v2 tag of the
 /// source once, then the MPEG frames of the source repeated.
@@ -128,6 +156,20 @@ struct BenchRun {
     int progressMaximum = 0;
     /// The longest time in which the main thread did not run its timer.
     qint64 longestStallNs = 0;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// Each gap between two runs of the timer of the main thread.
+    QList<qint64> tickGapsNs;
+
+    qint64 p99StallNs() const {
+        return percentile(tickGapsNs, 99.0);
+    }
+
+    int visibleStallCount() const {
+        return static_cast<int>(std::count_if(tickGapsNs.cbegin(),
+                tickGapsNs.cend(),
+                [](qint64 gapNs) { return gapNs > kVisibleStallNs; }));
+    }
+    // End of AI-generated text.
 };
 
 class DeviceLibraryPlusExportJobBenchTest : public LibraryTest {
@@ -227,6 +269,7 @@ class DeviceLibraryPlusExportJobBenchTest : public LibraryTest {
         QObject::connect(&tick, &QTimer::timeout, &context, [&]() {
             const qint64 nowNs = clock.nsecsElapsed();
             run.longestStallNs = std::max(run.longestStallNs, nowNs - lastTickNs);
+            run.tickGapsNs.append(nowNs - lastTickNs);
             lastTickNs = nowNs;
         });
         QTimer::singleShot(kJobTimeoutMs, &loop, &QEventLoop::quit);
@@ -272,9 +315,16 @@ class DeviceLibraryPlusExportJobBenchTest : public LibraryTest {
                 span(plusSaved - 1, plusSaved),
                 span(plusSaved, legacyWritten),
                 at.contains(legacyWritten) ? seconds(run.totalNs - at[legacyWritten]) : -1.0);
-        std::printf("%s: longest stall of the main thread %.1f ms\n",
+        // AI-generated (Claude Code). Start of AI-generated text.
+        std::printf("%s: main thread gaps: longest %.1f ms, 99th percentile %.1f ms, "
+                    "%d above %lld ms, of %lld gaps\n",
                 name,
-                static_cast<double>(run.longestStallNs) / 1e6);
+                milliseconds(run.longestStallNs),
+                milliseconds(run.p99StallNs()),
+                run.visibleStallCount(),
+                static_cast<long long>(kVisibleStallNs / 1000000),
+                static_cast<long long>(run.tickGapsNs.size()));
+        // End of AI-generated text.
     }
 
     /// Times the steps of the export of one track outside the job, for the
@@ -287,12 +337,33 @@ class DeviceLibraryPlusExportJobBenchTest : public LibraryTest {
         // End of AI-generated text.
         qint64 loadNs = 0, waveformNs = 0, coverNs = 0, offsetNs = 0, framesNs = 0,
                dataNs = 0, writeNs = 0;
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // Each step of each track, for the medians: one slow track moves the
+        // mean but not the median.
+        enum Step {
+            kLoad,
+            kWaveformQuery,
+            kWaveformRead,
+            kWaveformDecode,
+            kCover,
+            kOffset,
+            kFrames,
+            kData,
+            kWrite,
+            kStepCount
+        };
+        std::array<QList<qint64>, kStepCount> stepNs;
+        const auto record = [&stepNs](Step step, qint64& total, qint64 ns) {
+            total += ns;
+            stepNs[step].append(ns);
+        };
+        // End of AI-generated text.
         QElapsedTimer clock;
         auto& analysisDao = internalCollection()->getAnalysisDAO();
         for (int i = 0; i < count; ++i) {
             clock.start();
             const TrackPointer pTrack = trackCollectionManager()->getTrackById(trackIds.at(i));
-            loadNs += clock.nsecsElapsed();
+            record(kLoad, loadNs, clock.nsecsElapsed());
             ASSERT_TRUE(pTrack);
             // AI-generated (Claude Code). Start of AI-generated text.
             // The waveform in its three steps: the query (main thread), the
@@ -301,17 +372,17 @@ class DeviceLibraryPlusExportJobBenchTest : public LibraryTest {
             auto files = analysisDao.getAnalysisFilesForTrackByType(
                     trackIds.at(i), AnalysisDao::TYPE_WAVEFORM);
             ASSERT_FALSE(files.isEmpty());
-            waveformQueryNs += clock.nsecsElapsed();
+            record(kWaveformQuery, waveformQueryNs, clock.nsecsElapsed());
             clock.start();
             auto waveformData = AnalysisDao::loadAnalysisData(
                     files.first().dataPath, files.first().dataChecksum);
             ASSERT_TRUE(waveformData);
             files.first().data = std::move(*waveformData);
-            waveformReadNs += clock.nsecsElapsed();
+            record(kWaveformRead, waveformReadNs, clock.nsecsElapsed());
             clock.start();
             const ConstWaveformPointer pWaveform(
                     WaveformFactory::loadWaveformFromAnalysis(files.first()));
-            waveformNs += clock.nsecsElapsed();
+            record(kWaveformDecode, waveformNs, clock.nsecsElapsed());
             // End of AI-generated text.
             clock.start();
             CoverInfo coverInfo = pTrack->getCoverInfoWithLocation();
@@ -321,14 +392,14 @@ class DeviceLibraryPlusExportJobBenchTest : public LibraryTest {
                     coverInfo.setImageDigest(loaded.image);
                 }
             }
-            coverNs += clock.nsecsElapsed();
+            record(kCover, coverNs, clock.nsecsElapsed());
             const QString location = pTrack->getLocation();
             clock.start();
             const int offsetMs = rekordbox::rekordboxTimingOffsetMs(location);
-            offsetNs += clock.nsecsElapsed();
+            record(kOffset, offsetNs, clock.nsecsElapsed());
             clock.start();
             const auto frames = rekordbox::dlpMpegPcmFrames(location);
-            framesNs += clock.nsecsElapsed();
+            record(kFrames, framesNs, clock.nsecsElapsed());
             clock.start();
             QStringList warnings;
             QString error;
@@ -338,14 +409,14 @@ class DeviceLibraryPlusExportJobBenchTest : public LibraryTest {
                     offsetMs,
                     &warnings,
                     &error);
-            dataNs += clock.nsecsElapsed();
+            record(kData, dataNs, clock.nsecsElapsed());
             ASSERT_TRUE(data) << qPrintable(error);
             data->mp3PcmFrames = frames.value_or(0);
             clock.start();
             ASSERT_TRUE(rekordbox::writeAnlzFiles(
                     *data, QDir(anlzRoot).filePath(QString::number(i)), &error))
                     << qPrintable(error);
-            writeNs += clock.nsecsElapsed();
+            record(kWrite, writeNs, clock.nsecsElapsed());
         }
         QDir(anlzRoot).removeRecursively();
         const auto ms = [count](qint64 ns) {
@@ -365,6 +436,25 @@ class DeviceLibraryPlusExportJobBenchTest : public LibraryTest {
                 ms(framesNs),
                 ms(dataNs),
                 ms(writeNs));
+        // AI-generated (Claude Code). Start of AI-generated text.
+        const auto median = [&stepNs](Step step) {
+            return milliseconds(percentile(stepNs[step], 50.0));
+        };
+        std::printf("steps per track (ms, median of %d): track load %.2f, waveform query %.2f, "
+                    "waveform read %.2f, waveform decode %.2f, "
+                    "cover load %.2f, timing offset %.2f, MP3 frame count %.2f, ANLZ data %.2f, "
+                    "ANLZ write %.2f\n",
+                count,
+                median(kLoad),
+                median(kWaveformQuery),
+                median(kWaveformRead),
+                median(kWaveformDecode),
+                median(kCover),
+                median(kOffset),
+                median(kFrames),
+                median(kData),
+                median(kWrite));
+        // End of AI-generated text.
     }
 
     QTemporaryDir m_music;
@@ -396,6 +486,17 @@ TEST_F(DeviceLibraryPlusExportJobBenchTest, ExportIsNearTheSpeedOfACopy) {
     if (!QDir(stickRoot).isEmpty(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden)) {
         FAIL() << "MIXTWO_EXPORT_BENCH_DIR is not empty. Use an empty folder.";
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // No stall limit (report only) unless the variable gives one.
+    const QString stallText = qEnvironmentVariable("MIXTWO_EXPORT_BENCH_STALL_MS");
+    double maxStallMs = 0;
+    if (!stallText.isEmpty()) {
+        maxStallMs = stallText.toDouble(&ok);
+        ASSERT_TRUE(ok && maxStallMs > 0)
+                << "MIXTWO_EXPORT_BENCH_STALL_MS is not a positive number: "
+                << qPrintable(stallText);
+    }
+    // End of AI-generated text.
 
     // The audio files of the library.
     QList<QByteArray> sources;
@@ -509,6 +610,20 @@ TEST_F(DeviceLibraryPlusExportJobBenchTest, ExportIsNearTheSpeedOfACopy) {
                 run->summary.anlzKept);
     }
     std::printf("\n");
+    std::printf("| export | longest gap ms | 99th percentile gap ms | gaps above %lld ms | "
+                "gaps |\n",
+            static_cast<long long>(kVisibleStallNs / 1000000));
+    std::printf("|---|---|---|---|---|\n");
+    for (const auto& [name, run] : {std::pair<const char*, const BenchRun*>{"first", &first},
+                 std::pair<const char*, const BenchRun*>{"second", &second}}) {
+        std::printf("| %s | %.1f | %.1f | %d | %lld |\n",
+                name,
+                milliseconds(run->longestStallNs),
+                milliseconds(run->p99StallNs()),
+                run->visibleStallCount(),
+                static_cast<long long>(run->tickGapsNs.size()));
+    }
+    std::printf("\n");
     // End of AI-generated text.
     printPhases("first export", first, trackCount);
     printPhases("second export", second, trackCount);
@@ -523,6 +638,14 @@ TEST_F(DeviceLibraryPlusExportJobBenchTest, ExportIsNearTheSpeedOfACopy) {
     // AI-generated (Claude Code). Start of AI-generated text.
     EXPECT_EQ(0, second.summary.bytesCopied) << "The second export copied audio files again.";
     EXPECT_EQ(0, second.summary.anlzWritten) << "The second export wrote ANLZ files again.";
+    if (maxStallMs > 0) {
+        EXPECT_LE(milliseconds(first.p99StallNs()), maxStallMs)
+                << "The 99th percentile gap of the main thread in the first export is "
+                << milliseconds(first.p99StallNs()) << " ms (longest "
+                << milliseconds(first.longestStallNs) << " ms, "
+                << first.visibleStallCount() << " gaps above "
+                << kVisibleStallNs / 1000000 << " ms).";
+    }
     // End of AI-generated text.
 }
 
