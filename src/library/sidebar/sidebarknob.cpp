@@ -422,6 +422,14 @@ void SidebarKnob::syncToMouse(const QModelIndex& source) {
     emit changed();
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+void SidebarKnob::syncToOpenedLevel(int section) {
+    setCursorOnFirstRow(section);
+    m_hasAction = false;
+    emit changed();
+}
+// End of AI-generated text.
+
 void SidebarKnob::hideHighlight() {
     if (!isHighlightVisible()) {
         return;

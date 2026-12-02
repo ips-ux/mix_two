@@ -6,13 +6,16 @@
 #include <gtest/gtest.h>
 
 #include <QCoreApplication>
+#include <QListView>
 #include <QSignalSpy>
 #include <QTest>
+#include <QToolButton>
 #include <functional>
 #include <memory>
 
 #include "library/libraryfeature.h"
 #include "library/sidebar/sidebarbreadcrumb.h"
+#include "library/sidebar/sidebarknob.h"
 #include "library/sidebar/sidebarpages.h"
 #include "library/sidebar/sidebarsections.h"
 #include "library/sidebar/sidebarstate.h"
@@ -426,6 +429,58 @@ TEST_F(DrillInSidebarRestoreTest, TheCategoriesPathIsNeitherSavedNorRestored) {
     second.sidebar().selectIndex(second.findCategory({"Categories", "Artist", "Air"}));
     Start::waitForSave();
     EXPECT_EQ(saved, m_pStateConfig->getValueString(kSidebarPathConfigKey));
+}
+
+// A mouse click on the Categories page button, then a mouse click on Artist
+// (a drill-in): the focus is on the list and a knob press acts on the open
+// level, as after a drill-in by the knob; the Library page does not open.
+TEST_F(DrillInSidebarRestoreTest, AKnobPressAfterAMouseDrillInStaysOnTheCategoriesPage) {
+    Start start(m_pStateConfig, Layout{});
+    start.selectStartView();
+    QToolButton* pCategoriesButton = nullptr;
+    for (QToolButton* pButton : start.sidebar().findChildren<QToolButton*>(
+                 QStringLiteral("SidebarPageButton"))) {
+        if (pButton->text() == QStringLiteral("Categories")) {
+            pCategoriesButton = pButton;
+        }
+    }
+    ASSERT_NE(nullptr, pCategoriesButton);
+    QTest::mouseClick(pCategoriesButton, Qt::LeftButton);
+    Start::settle();
+    SidebarPages* pPages = start.sidebar().findChild<SidebarPages*>();
+    ASSERT_NE(nullptr, pPages);
+    ASSERT_EQ(SidebarPages::Page::Categories, pPages->page());
+
+    QListView* pList = nullptr;
+    QModelIndex artist;
+    for (QListView* pView : start.sidebar().findChildren<QListView*>()) {
+        if (!pView->isVisible() || !pView->model()) {
+            continue;
+        }
+        for (int row = 0; row < pView->model()->rowCount(); ++row) {
+            const QModelIndex index = pView->model()->index(row, 0);
+            if (index.data(Qt::DisplayRole).toString() == QStringLiteral("Artist")) {
+                pList = pView;
+                artist = index;
+            }
+        }
+    }
+    ASSERT_NE(nullptr, pList);
+    QTest::mouseClick(pList->viewport(),
+            Qt::LeftButton,
+            Qt::NoModifier,
+            pList->visualRect(artist).center());
+    Start::settle();
+    ASSERT_EQ(QStringList({"Categories", "Artist"}), start.sections().breadcrumb(0)->labels());
+    // The list has the key focus, not a page button.
+    EXPECT_EQ(pList, start.sidebar().focusWidget());
+    ASSERT_NE(nullptr, start.sidebar().knob());
+    EXPECT_EQ(QStringLiteral("Air"), start.sidebar().knob()->cursor().label);
+
+    start.sidebar().activateCursor();
+    Start::settle();
+    EXPECT_EQ(SidebarPages::Page::Categories, pPages->page());
+    EXPECT_EQ(QStringList({"Categories", "Artist"}), start.sections().breadcrumb(0)->labels());
 }
 
 // End of AI-generated text.

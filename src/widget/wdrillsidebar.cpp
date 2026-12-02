@@ -1723,7 +1723,11 @@ void WDrillSidebar::activateRow(WSidebarSection* pSection, int row) {
     const int section = indexOfSection(pSection);
     if (pSection->pLevel->isMoreRow(row)) {
         m_pSections->open(section);
-        pSection->pBreadcrumb->pushMore();
+        if (pSection->pBreadcrumb->pushMore() && m_pKnob) {
+            // AI-generated (Claude Code): the next knob press acts on the
+            // opened level, not on the item that was clicked.
+            m_pKnob->syncToOpenedLevel(section);
+        }
         return;
     }
     const QPersistentModelIndex source(pSection->pLevel->sourceIndex(row));
@@ -1743,7 +1747,13 @@ void WDrillSidebar::activateRow(WSidebarSection* pSection, int row) {
     }
     if (source.isValid()) {
         m_pSections->open(section);
-        pSection->pBreadcrumb->push(source);
+        if (pSection->pBreadcrumb->push(source) && m_pKnob) {
+            // AI-generated (Claude Code): the clicked item is not in the
+            // opened level; without this the cursor fell back to the first
+            // item of the order (the Library page selection), and a knob
+            // press opened the Library page.
+            m_pKnob->syncToOpenedLevel(section);
+        }
     }
 }
 

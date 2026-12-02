@@ -112,6 +112,11 @@ class SidebarKnob : public QObject {
     // turn starts from the clicked item.
     void syncToMouse(const QModelIndex& source);
     // AI-generated (Claude Code). Start of AI-generated text.
+    // A mouse click (or Enter) opened a level of `section`: the cursor goes
+    // to its first row, as after a press; the highlight stays hidden.
+    void syncToOpenedLevel(int section);
+    // End of AI-generated text.
+    // AI-generated (Claude Code). Start of AI-generated text.
     // The track list (or another widget outside the sidebar) takes the
     // focus: the highlight hides at once. The cursor stays.
     void hideHighlight();
