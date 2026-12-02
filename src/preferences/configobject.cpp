@@ -97,6 +97,16 @@ QString computeResourcePathImpl() {
     } else {
         // qDebug() << "Setting qResourcePath from location in resourcePath
         // commandline arg:" << qResourcePath;
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // Without the resource folder Mix Two has no skins, keyboard mappings
+        // or default effect chain presets, and later code relies on them.
+        if (!QDir(qResourcePath).exists()) {
+            reportCriticalErrorAndQuit(
+                    "The resource path given with --resource-path does not "
+                    "exist: " +
+                    qResourcePath);
+        }
+        // End of AI-generated text.
     }
 
     if (qResourcePath.isEmpty()) {

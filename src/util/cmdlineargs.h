@@ -87,6 +87,17 @@ class CmdlineArgs final {
             m_settingsPath.append(QDir::separator());
         }
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// A relative path resolves against the start folder once, so that the
+    /// log shows the folder that Mix Two reads and a wrong one is found early.
+    void setResourcePath(const QString& newResourcePath) {
+        if (newResourcePath.isEmpty()) {
+            m_resourcePath.clear();
+            return;
+        }
+        m_resourcePath = QDir(newResourcePath).absolutePath();
+    }
+    // End of AI-generated text.
     const QString& getResourcePath() const { return m_resourcePath; }
     const QString& getTimelinePath() const { return m_timelinePath; }
 

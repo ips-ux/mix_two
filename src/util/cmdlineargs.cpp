@@ -460,9 +460,9 @@ bool CmdlineArgs::parse(const QStringList& arguments, CmdlineArgs::ParseMode mod
     }
 
     if (parser.isSet(resourcePath)) {
-        m_resourcePath = parser.value(resourcePath);
+        setResourcePath(parser.value(resourcePath));
     } else if (parser.isSet(resourcePathDeprecated)) {
-        m_resourcePath = parser.value(resourcePathDeprecated);
+        setResourcePath(parser.value(resourcePathDeprecated));
     }
 
     if (parser.isSet(timelinePath)) {

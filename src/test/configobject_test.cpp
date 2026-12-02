@@ -2,10 +2,12 @@
 
 #include <QFile>
 #include <QKeySequence>
+#include <QDir>
 #include <QString>
 #include <QTemporaryDir>
 
 #include "test/mixxxtest.h"
+#include "util/cmdlineargs.h"
 
 namespace {
 
@@ -211,6 +213,24 @@ TEST_F(ConfigObjectTest, KbdMappingWithEmptyAndUnreadableEntriesLoads) {
     EXPECT_EQ(ConfigKey(QStringLiteral("[Library]"), QStringLiteral("EditItem")),
             rKeys.first());
     EXPECT_EQ(2, transposed.values(ConfigValueKbd(QKeySequence())).size());
+}
+// End of AI-generated text.
+
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// A relative --resource-path resolves against the start folder, so the
+// default effect chain presets, skins and keyboard mappings are read from an
+// absolute folder that exists.
+TEST_F(ConfigObjectTest, RelativeResourcePathFromCommandLineIsAbsolute) {
+    const CmdlineArgs previousArgs = CmdlineArgs::Instance();
+    CmdlineArgs::Instance().setResourcePath(QStringLiteral("."));
+
+    const ConfigObject<ConfigValue> userConfig{QString()};
+    const QString resourcePath = userConfig.getResourcePath();
+    CmdlineArgs::Instance() = previousArgs;
+
+    EXPECT_QSTRING_EQ(QDir::currentPath() + QStringLiteral("/"), resourcePath);
+    EXPECT_TRUE(QDir(resourcePath + QStringLiteral("..")).exists());
 }
 // End of AI-generated text.
 
