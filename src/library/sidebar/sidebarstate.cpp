@@ -10,22 +10,24 @@ QString encodeSidebarState(const SidebarState& state) {
     if (state.isOverview()) {
         return QString();
     }
-    // The percent-encoded key has no line break, so the first one ends it.
+    // The config file holds one key per line, so the separator must not be a
+    // line break. Both halves are percent-encoded, so ';' never occurs in
+    // them, and the first one ends the key.
     return QString::fromLatin1(QUrl::toPercentEncoding(state.sectionKey)) +
-            QChar('\n') + state.path.toString();
+            QChar(';') + state.path.toString();
 }
 
 SidebarState decodeSidebarState(const QString& text) {
-    const int lineBreak = text.indexOf(QChar('\n'));
-    if (lineBreak < 0) {
+    const int separator = text.indexOf(QChar(';'));
+    if (separator < 0) {
         return SidebarState();
     }
     SidebarState state;
-    state.sectionKey = QUrl::fromPercentEncoding(text.left(lineBreak).toLatin1());
+    state.sectionKey = QUrl::fromPercentEncoding(text.left(separator).toLatin1());
     if (state.sectionKey.isEmpty()) {
         return SidebarState();
     }
-    state.path = SidebarPath::fromString(text.mid(lineBreak + 1));
+    state.path = SidebarPath::fromString(text.mid(separator + 1));
     return state;
 }
 

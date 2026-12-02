@@ -10,12 +10,14 @@
 #include <QListView>
 #include <QMimeData>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QUrl>
 #include <QWidget>
 #include <memory>
 #include <vector>
 
 #include "library/sidebar/pinnedplaylistmodel.h"
+#include "preferences/usersettings.h"
 #include "library/sidebar/pinnedplaylists.h"
 #include "library/sidebar/sidebarexport.h"
 #include "library/sidebarmodel.h"
@@ -2408,6 +2410,34 @@ TEST(DrillInSidebarStateTest, TheTextRoundTripKeepsEveryCharacter) {
     SidebarState library;
     library.sectionKey = SidebarSections::libraryKey();
     EXPECT_EQ(library, decodeSidebarState(encodeSidebarState(library)));
+}
+
+// The config file holds one key per line, so the saved state must survive a
+// save and a reload of the file. The first version used a line break as the
+// separator and lost the path at the next start.
+TEST(DrillInSidebarStateTest, TheStateSurvivesASaveAndReloadOfTheConfigFile) {
+    QTemporaryDir dir;
+    ASSERT_TRUE(dir.isValid());
+    const QString file = dir.filePath(QStringLiteral("mixxx.cfg"));
+    SidebarState state;
+    state.sectionKey = SidebarSections::libraryKey();
+    state.path = SidebarPath({
+            {QStringLiteral("playlist"), QStringLiteral("Playlists"), 1},
+            {QStringLiteral("node:7"), QStringLiteral("Fresh digs"), 3}});
+    {
+        UserSettings settings(file);
+        settings.set(kSidebarPathConfigKey, ConfigValue(encodeSidebarState(state)));
+        ASSERT_TRUE(settings.save());
+    }
+    UserSettings reloaded(file);
+    EXPECT_EQ(state,
+            decodeSidebarState(reloaded.getValue(kSidebarPathConfigKey, QString())));
+    // No second half of the value became a key of its own.
+    QFile saved(file);
+    ASSERT_TRUE(saved.open(QIODevice::ReadOnly | QIODevice::Text));
+    const QString text = QString::fromUtf8(saved.readAll());
+    EXPECT_EQ(1, text.count(QStringLiteral("sidebar_path")));
+    EXPECT_FALSE(text.contains(QStringLiteral("\nnode")));
 }
 
 TEST(DrillInSidebarStateTest, EmptyOrBadTextGivesTheOverview) {

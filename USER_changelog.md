@@ -21,6 +21,14 @@ Writing rules for this file (ASD-STE100):
 
 ## Unreleased (2026-10-27)
 
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Drill-in sidebar: the saved place survives a restart
+
+The sidebar opens again where you left it. Before, the saved place was lost
+when the settings file was written, so the sidebar always opened on the
+Library overview.
+<!-- End of AI-generated text. -->
+
 <!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
 ### The sidebar opens where you left it
 
