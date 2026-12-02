@@ -173,6 +173,9 @@ void PlaylistFeature::onRightClickChild(
     menu.addAction(m_pDeletePlaylistAction);
     menu.addAction(m_pLockPlaylistAction);
     menu.addMenu(createMoveToFolderMenu(&menu, playlistId, kInvalidPlaylistFolderId));
+    // AI-generated (Claude Code). Start of AI-generated text.
+    addPinToMenu(&menu, index);
+    // End of AI-generated text.
     menu.addSeparator();
     // AI-generated (Claude Code). Start of AI-generated text.
     addPlaylistArtworkToMenu(&menu, playlistId);

@@ -3640,4 +3640,57 @@ WPushButton#HudDeckBadgeOff:hover {
 #SidebarSectionHeader[knob="true"] {
   border: 2px solid #4fc3f7;
 }
+/* Top of the drill-in sidebar: Library / Categories, the jump box, the
+   jump results, the pinned playlists (greyed when the list is gone). */
+#SidebarPageButton {
+  color: #d2d2d2;
+  background-color: #1e1e1e;
+  border-bottom: 1px solid #444;
+}
+#SidebarPageButton:hover {
+  color: #fff;
+}
+#SidebarPageButton:checked {
+  color: #d09300;
+  background-color: #0f0f0f;
+  border-bottom: 2px solid #d09300;
+}
+#SidebarPageButton[knob="true"] {
+  border: 2px solid #4fc3f7;
+}
+#SidebarJumpBox {
+  color: #d2d2d2;
+  background-color: #0f0f0f;
+  border: 1px solid #444;
+  selection-color: #fff;
+  selection-background-color: #5e4507;
+}
+#SidebarJumpBox:focus {
+  border: 1px solid #d09300;
+}
+#SidebarJumpResults,
+#SidebarPinnedList {
+  border: 1px solid #0a0a0a;
+  background-color: #0f0f0f;
+  color: #d2d2d2;
+  selection-color: #fff;
+  selection-background-color: #5e4507;
+}
+#SidebarJumpResults::item:selected,
+#SidebarPinnedList::item:selected {
+  background-color: #5e4507;
+}
+#SidebarPinnedList {
+  border-bottom: 1px solid #444;
+}
+#SidebarPinnedList::item:disabled {
+  color: #5a5a5a;
+}
+#SidebarCategoriesPlaceholder {
+  color: #808080;
+  background-color: #0f0f0f;
+}
+#DrillSidebar {
+  qproperty-jumpPathColor: #808080;
+}
 /* End of AI-generated text. */

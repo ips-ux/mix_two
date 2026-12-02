@@ -32,6 +32,8 @@
 #include "library/rekordbox/rekordboxfeature.h"
 #include "library/rhythmbox/rhythmboxfeature.h"
 #include "library/serato/seratofeature.h"
+#include "library/sidebar/pinnedplaylists.h"
+#include "library/sidebar/sidebarpath.h"
 #include "library/sidebar/sidebarstyle.h"
 #include "library/sidebarmodel.h"
 #include "library/tags/tagsfeature.h"
@@ -478,11 +480,51 @@ void Library::bindSidebarWidget(WLibrarySidebar* pSidebarWidget) {
 }
 
 // AI-generated (Claude Code). Start of AI-generated text.
+void Library::slotPinPlaylistRequested(const QModelIndex& index, bool pin) {
+    if (!m_pPinnedPlaylists) {
+        return;
+    }
+    const SidebarPath path = SidebarPath::fromIndex(
+            m_pSidebarModel->translateChildIndex(index),
+            QModelIndex(),
+            WDrillSidebar::keyOfIndex);
+    if (pin) {
+        m_pPinnedPlaylists->pin(path);
+    } else {
+        m_pPinnedPlaylists->unpin(path);
+    }
+}
+
 void Library::bindSidebarWidget(WDrillSidebar* pSidebarWidget) {
     m_pLibraryControl->bindSidebarWidget(pSidebarWidget);
 
     pSidebarWidget->setSlideDurationMs(mixxx::library::sidebarSlideDurationMs(
             m_pConfig->getValue(mixxx::library::kSidebarSlideConfigKey, true)));
+    // The pins and the Library / Categories choice are saved in the
+    // configuration. Pin and Unpin show in the playlist menu only now that
+    // the drill-in sidebar is on.
+    if (!m_pPinnedPlaylists) {
+        m_pPinnedPlaylists = new PinnedPlaylists(m_pConfig, QStringLiteral("playlist"), this);
+    }
+    pSidebarWidget->setPinnedPlaylists(m_pPinnedPlaylists, m_pConfig);
+    m_pPlaylistFeature->setPinStateFunction([this](const QModelIndex& index) {
+        if (!m_pPinnedPlaylists) {
+            return -1;
+        }
+        const SidebarPath path = SidebarPath::fromIndex(
+                m_pSidebarModel->translateChildIndex(index),
+                QModelIndex(),
+                WDrillSidebar::keyOfIndex);
+        if (!m_pPinnedPlaylists->canPin(path)) {
+            return -1;
+        }
+        return m_pPinnedPlaylists->isPinned(path) ? 1 : 0;
+    });
+    connect(m_pPlaylistFeature.get(),
+            &BasePlaylistFeature::pinPlaylistRequested,
+            this,
+            &Library::slotPinPlaylistRequested,
+            Qt::UniqueConnection);
     pSidebarWidget->setSidebarModel(m_pSidebarModel);
     connect(m_pSidebarModel,
             &SidebarModel::selectIndex,

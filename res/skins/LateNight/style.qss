@@ -940,6 +940,33 @@ WLibrarySidebar {
 #SidebarSectionHeader[knob="true"] {
   padding: 1px 2px;
 }
+/* Top of the drill-in sidebar: Library / Categories, the jump box, the
+   jump results (name and a path line), the pinned playlists. */
+#SidebarPageButton {
+  border: none;
+  padding: 3px 4px;
+  font-weight: bold;
+}
+#SidebarPageButton[knob="true"] {
+  padding: 1px 2px;
+}
+#SidebarJumpBox {
+  margin: 2px;
+  padding: 1px 3px;
+}
+#SidebarJumpResults,
+#SidebarPinnedList {
+  show-decoration-selected: 0;
+  outline: none;
+}
+#SidebarJumpResults::item,
+#SidebarPinnedList::item {
+  padding: 2px 2px;
+}
+#SidebarCategoriesPlaceholder {
+  padding: 6px;
+  font-style: italic;
+}
 /* End of AI-generated text. */
 /************** Library *******************************************************/
 

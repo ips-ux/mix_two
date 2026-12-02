@@ -1565,10 +1565,14 @@ add_library(
   src/library/searchqueryparser.cpp
   src/library/serato/seratofeature.cpp
   src/library/serato/seratoplaylistmodel.cpp
+  src/library/sidebar/pinnedplaylistmodel.cpp
+  src/library/sidebar/pinnedplaylists.cpp
   src/library/sidebar/sidebarbreadcrumb.cpp
   src/library/sidebar/sidebarknob.cpp
   src/library/sidebar/sidebarlevelmodel.cpp
+  src/library/sidebar/sidebarpages.cpp
   src/library/sidebar/sidebarpath.cpp
+  src/library/sidebar/sidebarsearch.cpp
   src/library/sidebar/sidebarsections.cpp
   src/library/sidebar/sidebarstyle.cpp
   src/library/sidebarmodel.cpp

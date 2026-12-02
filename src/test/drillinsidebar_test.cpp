@@ -8,12 +8,17 @@
 #include <QFile>
 #include <QListView>
 #include <QSignalSpy>
+#include <QUrl>
 #include <QWidget>
 #include <memory>
 #include <vector>
 
+#include "library/sidebar/pinnedplaylistmodel.h"
+#include "library/sidebar/pinnedplaylists.h"
 #include "library/sidebar/sidebarbreadcrumb.h"
 #include "library/sidebar/sidebarknob.h"
+#include "library/sidebar/sidebarpages.h"
+#include "library/sidebar/sidebarsearch.h"
 #include "library/sidebar/sidebarlevelmodel.h"
 #include "library/rekordbox/sticklabel.h"
 #include "library/sidebar/sidebarpath.h"
@@ -1217,6 +1222,466 @@ INSTANTIATE_TEST_SUITE_P(LateNight,
                 "LateNight/style_palemoon.qss",
                 "LateNight/style_classic.qss",
                 "default-menu-styles-windows.qss"));
+// End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// ---------------------------------------------------------------------------
+// Jump box (slice 4): a plain search of list names at any depth, the Library
+// section first, then each read stick; a result opens its level.
+
+class DrillInSidebarJumpTest : public DrillInSidebarSectionsTest {
+  protected:
+    static SidebarSearchOptions searchOptions() {
+        SidebarSearchOptions options;
+        options.libraryLabel = QStringLiteral("Library");
+        options.stickParentKey = QStringLiteral("rekordbox");
+        options.skipKeys = {QStringLiteral("computer")};
+        options.keyFunction = sectionsKey;
+        return options;
+    }
+
+    QList<SidebarSearchResult> search(const QString& text) const {
+        return findLists(*m_pModel, text, searchOptions());
+    }
+
+    static QStringList resultLabels(const QList<SidebarSearchResult>& results) {
+        QStringList labels;
+        for (const auto& result : results) {
+            labels.append(result.label);
+        }
+        return labels;
+    }
+};
+
+TEST_F(DrillInSidebarJumpTest, AListAtDepthThreeIsFoundWithItsPath) {
+    const QList<SidebarSearchResult> results = search(QStringLiteral("house"));
+
+    ASSERT_EQ(1, results.size());
+    EXPECT_EQ(QStringLiteral("House"), results[0].label);
+    EXPECT_EQ(QStringLiteral("Library > Playlists > Folder A"), results[0].pathText);
+    EXPECT_EQ(QStringLiteral("Library"), results[0].sectionLabel);
+    EXPECT_TRUE(results[0].sectionKey.isEmpty());
+    EXPECT_EQ(find({"Playlists", "Folder A", "House"}), QModelIndex(results[0].index));
+    EXPECT_FALSE(results[0].hasChildren);
+}
+
+TEST_F(DrillInSidebarJumpTest, TheSearchIgnoresCaseAndFindsStickListsWithTheStickName) {
+    const QList<SidebarSearchResult> results = search(QStringLiteral("SET"));
+
+    ASSERT_EQ(QStringList({"Set 1", "Set 2"}), resultLabels(results));
+    EXPECT_EQ(QStringLiteral("STICK_A > Lists"), results[0].pathText);
+    EXPECT_EQ(QStringLiteral("STICK_A"), results[0].sectionLabel);
+    EXPECT_EQ(QStringLiteral("E:/"), results[0].sectionKey);
+    EXPECT_EQ(find({"Rekordbox", "STICK_A", "Lists", "Set 2"}), QModelIndex(results[1].index));
+}
+
+TEST_F(DrillInSidebarJumpTest, EmptyTextOrSpacesFindNothing) {
+    EXPECT_TRUE(search(QString()).isEmpty());
+    EXPECT_TRUE(search(QStringLiteral("   ")).isEmpty());
+    EXPECT_TRUE(search(QStringLiteral("zzz")).isEmpty());
+    // Spaces around a name are not part of the search.
+    EXPECT_EQ(QStringList({"House"}), resultLabels(search(QStringLiteral("  house "))));
+}
+
+TEST_F(DrillInSidebarJumpTest, FeatureRootsAndStickRowsAreNotResults) {
+    // "Playlists" and "STICK_A" hold an "a" too, but they are not lists.
+    EXPECT_EQ(QStringList({"Folder A", "Warmup", "Crate X"}),
+            resultLabels(search(QStringLiteral("a"))));
+}
+
+TEST_F(DrillInSidebarJumpTest, LibraryResultsComeFirstDepthFirstThenEachStick) {
+    addStick(QStringLiteral("STICK_B"), QStringLiteral("F:/"));
+    appendRow(find({"Rekordbox", "STICK_B"}), QStringLiteral("Encore"), QStringLiteral("q:1"));
+
+    const QList<SidebarSearchResult> results = search(QStringLiteral("e"));
+
+    ASSERT_EQ(QStringList({"Folder A", "House", "Crate X", "Set 1", "Set 2", "Encore"}),
+            resultLabels(results));
+    EXPECT_EQ(QStringLiteral("Library > Crates"), results[2].pathText);
+    EXPECT_EQ(QStringLiteral("STICK_B"), results[5].pathText);
+    EXPECT_TRUE(results[0].hasChildren);
+}
+
+TEST_F(DrillInSidebarJumpTest, AStickThatIsNotReadAddsNothing) {
+    addStick(QStringLiteral("STICK_B"), QStringLiteral("F:/"));
+
+    EXPECT_EQ(QStringList({"Set 1", "Set 2"}), resultLabels(search(QStringLiteral("set"))));
+}
+
+TEST_F(DrillInSidebarJumpTest, TheComputerFeatureIsNotSearched) {
+    appendRow(QModelIndex(), QStringLiteral("Computer"), QStringLiteral("computer"));
+    appendRow(find({"Computer"}), QStringLiteral("House Music Folder"), QStringLiteral("dir:1"));
+
+    EXPECT_EQ(QStringList({"House"}), resultLabels(search(QStringLiteral("house"))));
+}
+
+TEST_F(DrillInSidebarJumpTest, TheResultsStopAtTheLimit) {
+    SidebarSearchOptions options = searchOptions();
+    options.maxResults = 2;
+
+    EXPECT_EQ(QStringList({"Folder A", "House"}),
+            resultLabels(findLists(*m_pModel, QStringLiteral("e"), options)));
+}
+
+TEST_F(DrillInSidebarJumpTest, TheJumpModelShowsResultsWhileTheBoxHasText) {
+    SidebarJumpModel jump(m_pModel.get(), searchOptions());
+    QSignalSpy active(&jump, &SidebarJumpModel::activeChanged);
+    ASSERT_FALSE(jump.isActive());
+
+    jump.setText(QStringLiteral("set"));
+
+    EXPECT_TRUE(jump.isActive());
+    ASSERT_EQ(1, active.count());
+    EXPECT_TRUE(active[0][0].toBool());
+    ASSERT_EQ(2, jump.rowCount());
+    EXPECT_EQ(QStringLiteral("Set 1"), jump.index(0, 0).data(Qt::DisplayRole).toString());
+    EXPECT_EQ(QStringLiteral("STICK_A > Lists"),
+            jump.index(0, 0).data(SidebarJumpModel::PathTextRole).toString());
+    EXPECT_EQ(QStringLiteral("STICK_A"),
+            jump.index(1, 0).data(SidebarJumpModel::SectionLabelRole).toString());
+    EXPECT_EQ(find({"Rekordbox", "STICK_A", "Lists", "Set 2"}), jump.sourceIndex(1));
+
+    jump.setText(QString());
+
+    EXPECT_FALSE(jump.isActive());
+    EXPECT_EQ(0, jump.rowCount());
+    EXPECT_EQ(2, active.count());
+}
+
+TEST_F(DrillInSidebarJumpTest, TheJumpModelSearchesAgainWhenTheTreeChanges) {
+    SidebarJumpModel jump(m_pModel.get(), searchOptions());
+    jump.setText(QStringLiteral("set"));
+    ASSERT_EQ(2, jump.rowCount());
+
+    appendRow(find({"Rekordbox", "STICK_A", "Lists"}), QStringLiteral("Set 3"), QStringLiteral("p:4"));
+    EXPECT_EQ(3, jump.rowCount());
+
+    m_pModel->setData(find({"Rekordbox", "STICK_A", "Lists", "Set 1"}),
+            QStringLiteral("Opening"),
+            Qt::DisplayRole);
+    EXPECT_EQ(2, jump.rowCount());
+
+    m_pModel->setRootItem(buildSticksTree(true));
+    ASSERT_EQ(2, jump.rowCount());
+    EXPECT_EQ(find({"Rekordbox", "STICK_A", "Lists", "Set 1"}), jump.sourceIndex(0));
+}
+
+TEST_F(DrillInSidebarJumpTest, OpeningAListResultOpensItsLevelAndSelectsIt) {
+    ASSERT_TRUE(m_pSections->openItem(find({"Playlists", "Folder A", "House"})));
+
+    EXPECT_EQ(0, m_pSections->openSection());
+    EXPECT_EQ(QStringList({"Library", "Playlists", "Folder A"}),
+            m_pSections->breadcrumb(0)->labels());
+    EXPECT_EQ(find({"Playlists", "Folder A", "House"}), m_pSections->selectedIndex());
+    EXPECT_EQ(0, m_pSections->selectedRow());
+
+    EXPECT_FALSE(m_pSections->openItem(find({"Rekordbox"})));
+}
+
+TEST_F(DrillInSidebarJumpTest, OpeningAFolderResultGoesIntoIt) {
+    ASSERT_TRUE(m_pSections->openItem(find({"Playlists", "Folder A"})));
+
+    EXPECT_EQ(0, m_pSections->openSection());
+    EXPECT_EQ(QStringList({"Library", "Playlists", "Folder A"}),
+            m_pSections->breadcrumb(0)->labels());
+    EXPECT_EQ(find({"Playlists", "Folder A"}), m_pSections->breadcrumb(0)->levelParent());
+    EXPECT_EQ(find({"Playlists", "Folder A"}), m_pSections->selectedIndex());
+}
+
+TEST_F(DrillInSidebarJumpTest, OpeningAStickResultOpensTheStickSection) {
+    ASSERT_TRUE(m_pSections->openItem(find({"Rekordbox", "STICK_A", "Lists", "Set 2"})));
+
+    EXPECT_EQ(1, m_pSections->openSection());
+    EXPECT_EQ(QStringList({"STICK_A", "Lists"}), m_pSections->breadcrumb(1)->labels());
+    EXPECT_EQ(1, m_pSections->selectedRow());
+}
+
+TEST_F(DrillInSidebarJumpTest, OpeningACrateResultGoesThroughMore) {
+    ASSERT_TRUE(m_pSections->openItem(find({"Crates", "Crate X"})));
+
+    EXPECT_EQ(0, m_pSections->openSection());
+    EXPECT_EQ(QStringList({"Library", "More", "Crates"}), m_pSections->breadcrumb(0)->labels());
+    EXPECT_EQ(find({"Crates", "Crate X"}), m_pSections->selectedIndex());
+}
+
+// ---------------------------------------------------------------------------
+// Pinned playlists (slice 4): paths in the configuration, order, drag, a pin
+// whose list is gone.
+
+class DrillInSidebarPinsTest : public DrillInSidebarSectionsTest {
+  protected:
+    void SetUp() override {
+        DrillInSidebarSectionsTest::SetUp();
+        m_pConfig = UserSettingsPointer(new UserSettings(QString()));
+    }
+
+    SidebarPath pathOf(const QStringList& labels) const {
+        return SidebarPath::fromIndex(find(labels), QModelIndex(), sectionsKey);
+    }
+
+    static QStringList lastKeys(const QList<SidebarPath>& pins) {
+        QStringList keys;
+        for (const auto& pin : pins) {
+            keys.append(pin.isEmpty() ? QString() : pin.steps().last().key);
+        }
+        return keys;
+    }
+
+    // A third playlist at the end of Playlists: Peak (node:7).
+    void addPeak() {
+        appendRow(find({"Playlists"}), QStringLiteral("Peak"), QStringLiteral("node:7"));
+    }
+
+    UserSettingsPointer m_pConfig;
+};
+
+TEST_F(DrillInSidebarPinsTest, PinsKeepTheOrderTheyWerePinnedIn) {
+    PinnedPlaylists pins(m_pConfig);
+    QSignalSpy changed(&pins, &PinnedPlaylists::changed);
+
+    ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Warmup"})));
+    ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Folder A", "House"})));
+
+    EXPECT_EQ(2, pins.count());
+    EXPECT_EQ(QStringList({"node:6", "node:2"}), lastKeys(pins.pins()));
+    EXPECT_EQ(2, changed.count());
+}
+
+TEST_F(DrillInSidebarPinsTest, PinningAPinnedPlaylistAgainChangesNothing) {
+    PinnedPlaylists pins(m_pConfig);
+    ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Folder A", "House"})));
+
+    EXPECT_FALSE(pins.pin(pathOf({"Playlists", "Folder A", "House"})));
+
+    EXPECT_EQ(1, pins.count());
+    EXPECT_TRUE(pins.isPinned(pathOf({"Playlists", "Folder A", "House"})));
+    EXPECT_TRUE(pins.isPinnedKey(QStringLiteral("node:2")));
+    EXPECT_FALSE(pins.isPinnedKey(QStringLiteral("node:6")));
+}
+
+TEST_F(DrillInSidebarPinsTest, OnlyLibraryPlaylistsCanBePinned) {
+    PinnedPlaylists pins(m_pConfig);
+
+    EXPECT_TRUE(pins.canPin(pathOf({"Playlists", "Folder A", "House"})));
+    EXPECT_TRUE(pins.canPin(pathOf({"Playlists", "Warmup"})));
+    EXPECT_FALSE(pins.canPin(pathOf({"Playlists"})));
+    EXPECT_FALSE(pins.canPin(pathOf({"Crates", "Crate X"})));
+    EXPECT_FALSE(pins.canPin(pathOf({"Rekordbox", "STICK_A", "Lists", "Set 1"})));
+    EXPECT_FALSE(pins.canPin(SidebarPath()));
+
+    EXPECT_FALSE(pins.pin(pathOf({"Rekordbox", "STICK_A", "Lists", "Set 1"})));
+    EXPECT_EQ(0, pins.count());
+}
+
+TEST_F(DrillInSidebarPinsTest, PinsAreSavedAndReadBackInTheirOrder) {
+    {
+        PinnedPlaylists pins(m_pConfig);
+        ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Warmup"})));
+        ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Folder A", "House"})));
+    }
+    EXPECT_FALSE(m_pConfig->getValueString(kPinnedPlaylistsConfigKey).isEmpty());
+
+    PinnedPlaylists reloaded(m_pConfig);
+
+    ASSERT_EQ(2, reloaded.count());
+    EXPECT_TRUE(reloaded.pins()[0] == pathOf({"Playlists", "Warmup"}));
+    EXPECT_TRUE(reloaded.pins()[1] == pathOf({"Playlists", "Folder A", "House"}));
+}
+
+TEST_F(DrillInSidebarPinsTest, UnpinRemovesThePinAndSaves) {
+    PinnedPlaylists pins(m_pConfig);
+    ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Warmup"})));
+    ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Folder A", "House"})));
+
+    EXPECT_TRUE(pins.unpin(pathOf({"Playlists", "Folder A", "House"})));
+    EXPECT_EQ(QStringList({"node:6"}), lastKeys(PinnedPlaylists(m_pConfig).pins()));
+
+    EXPECT_FALSE(pins.unpinAt(5));
+    EXPECT_TRUE(pins.unpinAt(0));
+    EXPECT_EQ(0, pins.count());
+    EXPECT_EQ(0, PinnedPlaylists(m_pConfig).count());
+}
+
+TEST_F(DrillInSidebarPinsTest, MoveGivesANewOrderAndSaves) {
+    addPeak();
+    PinnedPlaylists pins(m_pConfig);
+    ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Folder A", "House"})));
+    ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Warmup"})));
+    ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Peak"})));
+
+    ASSERT_TRUE(pins.move(0, 2));
+
+    EXPECT_EQ(QStringList({"node:6", "node:7", "node:2"}), lastKeys(pins.pins()));
+    EXPECT_EQ(QStringList({"node:6", "node:7", "node:2"}),
+            lastKeys(PinnedPlaylists(m_pConfig).pins()));
+    EXPECT_FALSE(pins.move(0, 9));
+}
+
+TEST_F(DrillInSidebarPinsTest, AConfigEntryThatIsNotAPathIsSkipped) {
+    const QString house = QString::fromUtf8(
+            QUrl::toPercentEncoding(pathOf({"Playlists", "Folder A", "House"}).toString()));
+    m_pConfig->setValue(kPinnedPlaylistsConfigKey, QString(house + QStringLiteral(",not-a-path,")));
+
+    PinnedPlaylists pins(m_pConfig);
+
+    EXPECT_EQ(QStringList({"node:2"}), lastKeys(pins.pins()));
+}
+
+TEST_F(DrillInSidebarPinsTest, TheModelShowsThePinsInOrderWithTheirLabels) {
+    PinnedPlaylists pins(m_pConfig);
+    PinnedPlaylistModel model(&pins, m_pModel.get(), sectionsKey);
+    ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Folder A", "House"})));
+    ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Warmup"})));
+
+    ASSERT_EQ(2, model.rowCount());
+    EXPECT_EQ(QStringList({"House", "Warmup"}), model.labels());
+    EXPECT_EQ(find({"Playlists", "Folder A", "House"}), model.sourceIndex(0));
+    EXPECT_FALSE(model.isMissing(0));
+    EXPECT_TRUE(model.flags(model.index(0, 0)).testFlag(Qt::ItemIsEnabled));
+    EXPECT_TRUE(model.flags(model.index(0, 0)).testFlag(Qt::ItemIsDragEnabled));
+    EXPECT_TRUE(model.supportedDropActions().testFlag(Qt::MoveAction));
+}
+
+TEST_F(DrillInSidebarPinsTest, ARenameChangesTheLabelOfThePin) {
+    PinnedPlaylists pins(m_pConfig);
+    ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Folder A", "House"})));
+    PinnedPlaylistModel model(&pins, m_pModel.get(), sectionsKey);
+    QSignalSpy changed(&model, &QAbstractItemModel::dataChanged);
+
+    m_pModel->setData(find({"Playlists", "Folder A", "House"}),
+            QStringLiteral("House Classics"),
+            Qt::DisplayRole);
+
+    EXPECT_GE(changed.count(), 1);
+    EXPECT_EQ(QStringList({"House Classics"}), model.labels());
+}
+
+TEST_F(DrillInSidebarPinsTest, APinWhoseListIsGoneIsGreyedUntilItIsUnpinned) {
+    PinnedPlaylists pins(m_pConfig);
+    ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Folder A", "House"})));
+    PinnedPlaylistModel model(&pins, m_pModel.get(), sectionsKey);
+
+    m_pModel->removeRows(0, 1, find({"Playlists", "Folder A"}));
+
+    ASSERT_EQ(1, model.rowCount());
+    EXPECT_TRUE(model.isMissing(0));
+    EXPECT_TRUE(model.index(0, 0).data(PinnedPlaylistModel::MissingRole).toBool());
+    EXPECT_EQ(QStringLiteral("House"), model.index(0, 0).data(Qt::DisplayRole).toString());
+    EXPECT_FALSE(model.flags(model.index(0, 0)).testFlag(Qt::ItemIsEnabled));
+    EXPECT_FALSE(model.sourceIndex(0).isValid());
+    EXPECT_EQ(1, pins.count());
+
+    ASSERT_TRUE(pins.unpinAt(0));
+    EXPECT_EQ(0, model.rowCount());
+}
+
+TEST_F(DrillInSidebarPinsTest, APinFindsItsListAfterTheTreeIsRebuilt) {
+    PinnedPlaylists pins(m_pConfig);
+    ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Warmup"})));
+    PinnedPlaylistModel model(&pins, m_pModel.get(), sectionsKey);
+
+    m_pModel->setRootItem(buildSticksTree(true));
+
+    EXPECT_FALSE(model.isMissing(0));
+    EXPECT_EQ(find({"Playlists", "Warmup"}), model.sourceIndex(0));
+    EXPECT_EQ(0, model.sourceIndex(0).row());
+}
+
+TEST_F(DrillInSidebarPinsTest, APinFindsAPlaylistThatMovedToAnotherFolder) {
+    PinnedPlaylists pins(m_pConfig);
+    ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Warmup"})));
+    PinnedPlaylistModel model(&pins, m_pModel.get(), sectionsKey);
+
+    m_pModel->removeRows(find({"Playlists", "Warmup"}).row(), 1, find({"Playlists"}));
+    appendRow(find({"Playlists", "Folder A"}), QStringLiteral("Warmup"), QStringLiteral("node:6"));
+
+    EXPECT_FALSE(model.isMissing(0));
+    EXPECT_EQ(find({"Playlists", "Folder A", "Warmup"}), model.sourceIndex(0));
+    ASSERT_EQ(1, pins.count());
+    EXPECT_EQ(3, pins.pins()[0].depth());
+}
+
+TEST_F(DrillInSidebarPinsTest, ADragMovesAPin) {
+    addPeak();
+    PinnedPlaylists pins(m_pConfig);
+    ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Folder A", "House"})));
+    ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Warmup"})));
+    ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Peak"})));
+    PinnedPlaylistModel model(&pins, m_pModel.get(), sectionsKey);
+
+    // Row 0 dropped after the last row.
+    ASSERT_TRUE(model.moveRows(QModelIndex(), 0, 1, QModelIndex(), 3));
+
+    EXPECT_EQ(QStringList({"Warmup", "Peak", "House"}), model.labels());
+    EXPECT_EQ(QStringList({"node:6", "node:7", "node:2"}), lastKeys(pins.pins()));
+}
+
+TEST_F(DrillInSidebarPinsTest, PinsComeAfterTheTopSelectionsInTheKnobOrder) {
+    PinnedPlaylists pins(m_pConfig);
+    ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Folder A", "House"})));
+    PinnedPlaylistModel model(&pins, m_pModel.get(), sectionsKey);
+    SidebarPages pages;
+    SidebarKnob knob(m_pSections.get(), []() {
+        return qint64(0);
+    });
+
+    knob.setTopSelections(pages.labels());
+    knob.setPins(model.labels());
+
+    QStringList labels;
+    for (const auto& item : knob.order()) {
+        labels.append(item.label);
+    }
+    EXPECT_EQ(QStringList({"Library", "Categories", "House", "Library"}), labels.mid(0, 4));
+}
+
+// ---------------------------------------------------------------------------
+// The Library / Categories selections at the top (slice 4; Categories is a
+// placeholder until slice 6).
+
+TEST(DrillInSidebarPagesTest, TheSidebarStartsOnLibrary) {
+    SidebarPages pages;
+
+    EXPECT_EQ(SidebarPages::Page::Library, pages.page());
+    EXPECT_EQ(QStringList({"Library", "Categories"}), pages.labels());
+}
+
+TEST(DrillInSidebarPagesTest, ASelectionChangesThePageOnce) {
+    SidebarPages pages;
+    QSignalSpy changed(&pages, &SidebarPages::pageChanged);
+
+    pages.setPage(SidebarPages::Page::Categories);
+    pages.setPage(SidebarPages::Page::Categories);
+
+    EXPECT_EQ(SidebarPages::Page::Categories, pages.page());
+    ASSERT_EQ(1, changed.count());
+    EXPECT_EQ(1, changed[0][0].toInt());
+
+    EXPECT_TRUE(pages.activate(0));
+    EXPECT_EQ(SidebarPages::Page::Library, pages.page());
+    EXPECT_EQ(2, changed.count());
+    EXPECT_FALSE(pages.activate(2));
+    EXPECT_EQ(SidebarPages::Page::Library, pages.page());
+}
+
+TEST(DrillInSidebarPagesTest, TheSelectedPageIsSavedAndOpensAgain) {
+    UserSettingsPointer pConfig(new UserSettings(QString()));
+    {
+        SidebarPages pages(pConfig);
+        EXPECT_EQ(SidebarPages::Page::Library, pages.page());
+        pages.setPage(SidebarPages::Page::Categories);
+    }
+    EXPECT_EQ(SidebarPages::Page::Categories, SidebarPages(pConfig).page());
+
+    SidebarPages(pConfig).setPage(SidebarPages::Page::Library);
+    EXPECT_EQ(SidebarPages::Page::Library, SidebarPages(pConfig).page());
+}
+
+TEST(DrillInSidebarPagesTest, TheCategoriesPageShowsAPlaceholderLine) {
+    EXPECT_EQ(QStringLiteral("Categories come in a later update"),
+            SidebarPages::categoriesPlaceholder());
+}
+
 // End of AI-generated text.
 
 } // namespace

@@ -338,6 +338,29 @@ namespace {
 constexpr int kMenuArtworkEdge = 160;
 } // namespace
 
+void BasePlaylistFeature::setPinStateFunction(PinStateFunction pinState) {
+    m_pinState = std::move(pinState);
+}
+
+void BasePlaylistFeature::addPinToMenu(QMenu* pMenu, const QModelIndex& index) {
+    if (!m_pinState) {
+        return;
+    }
+    const int state = m_pinState(index);
+    if (state < 0) {
+        return;
+    }
+    const bool pinned = state > 0;
+    QAction* pAction = pMenu->addAction(
+            pinned ? tr("Unpin playlist") : tr("Pin playlist"));
+    const QPersistentModelIndex item(index);
+    connect(pAction, &QAction::triggered, this, [this, item, pinned]() {
+        if (item.isValid()) {
+            emit pinPlaylistRequested(item, !pinned);
+        }
+    });
+}
+
 void BasePlaylistFeature::addPlaylistArtworkToMenu(QMenu* pMenu, int playlistId) {
     // Library Protection switches off add and remove, as it does for rename.
     const bool allowed = mixxx::library::isActionAllowed(

@@ -29,6 +29,7 @@ class LibraryTableModel;
 class KeyboardEventFilter;
 class MixxxLibraryFeature;
 class PlayerManager;
+class PinnedPlaylists;
 class PlaylistFeature;
 class RecordingManager;
 class SidebarModel;
@@ -239,6 +240,9 @@ class Library: public QObject {
   private slots:
       // AI-generated (Claude Code). Start of AI-generated text.
       void slotImportNextChunk();
+      // Pin or unpin a playlist of the Playlists feature (its child model
+      // index) in the drill-in sidebar.
+      void slotPinPlaylistRequested(const QModelIndex& index, bool pin);
       // End of AI-generated text.
       void onPlayerManagerTrackAnalyzerProgress(TrackId trackId, AnalyzerProgress analyzerProgress);
       void onPlayerManagerTrackAnalyzerIdle();
@@ -260,6 +264,8 @@ class Library: public QObject {
     std::unique_ptr<mixxx::library::ImportIndex> m_pImportIndex;
     int m_importSkipped = 0;
     bool m_importRunning = false;
+    // The pinned playlists of the drill-in sidebar (made with it).
+    QPointer<PinnedPlaylists> m_pPinnedPlaylists;
     // End of AI-generated text.
 
     parented_ptr<SidebarModel> m_pSidebarModel;

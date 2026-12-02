@@ -54,6 +54,21 @@ old tags on the stick.
 <!-- End of AI-generated text. -->
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Drill-in sidebar: jump box, pinned playlists, Library and Categories
+
+With the drill-in sidebar, the top row has two selections: Library and
+Categories. Mix Two keeps your selection for the next start. Categories
+shows only one line of text for now. On Library, type a name in the
+"Jump to any list" box. The sidebar shows each list and folder with that
+name, also on read sticks. Below each name, the result shows its path.
+Click a result or push Enter to open it. Push Esc to clear the box. To pin
+a playlist, right-click it and select "Pin playlist". Pinned playlists
+show below the box, in the order that you pin them. Drag a pin to change
+its place. When a pinned playlist is deleted, its pin becomes grey.
+Right-click the pin and select "Unpin playlist" to remove it.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Drill-in sidebar: the DDJ-800 BROWSE knob and BACK
 
 With the drill-in sidebar, turn the BROWSE knob to move a highlight

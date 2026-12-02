@@ -62,6 +62,10 @@ class SidebarSections : public QObject {
     // Opens the section and the level that show `index`, and selects it.
     // Returns false when no section shows `index`.
     bool selectIndex(const QModelIndex& index);
+    // Opens `index` as a jump box result or a pin does: its section opens,
+    // the breadcrumb goes to its level (into it, for an item with
+    // children), and it is selected. False when no section shows `index`.
+    bool openItem(const QModelIndex& index);
     // The selected item (found again by key after a model reset).
     QModelIndex selectedIndex() const;
     // The row of the selected item in the open level of the open section;

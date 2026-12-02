@@ -5,6 +5,7 @@
 #include <QPointer>
 #include <QSet>
 #include <QString>
+#include <functional>
 #include <optional>
 
 #include "library/dao/playlistdao.h"
@@ -88,7 +89,21 @@ class BasePlaylistFeature : public BaseTrackSetFeature {
     void exportPlaylist(int playlistId);
 #endif
 
+  public:
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// Mix Two: the pin state of a playlist item of the child model for the
+    /// drill-in sidebar: -1 = no Pin entry (the drill-in sidebar is off, or
+    /// the item cannot be pinned), 0 = not pinned, 1 = pinned.
+    using PinStateFunction = std::function<int(const QModelIndex&)>;
+    void setPinStateFunction(PinStateFunction pinState);
+    // End of AI-generated text.
+
   signals:
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// Mix Two: "Pin playlist" (`pin` true) or "Unpin playlist" for an item
+    /// of the child model.
+    void pinPlaylistRequested(const QModelIndex& index, bool pin);
+    // End of AI-generated text.
     /// Mix Two: the export of the whole library to a stick (Device Library
     /// Plus) was requested.
     void exportAllPlaylistsToDevice();
@@ -120,6 +135,10 @@ class BasePlaylistFeature : public BaseTrackSetFeature {
     /// Adds the picture of the playlist (if it has one) and the entries
     /// "Add Artwork..." and "Remove Artwork" to the right-click menu.
     void addPlaylistArtworkToMenu(QMenu* pMenu, int playlistId);
+    /// Adds "Pin playlist" or "Unpin playlist" for `index` (only with the
+    /// drill-in sidebar on).
+    void addPinToMenu(QMenu* pMenu, const QModelIndex& index);
+    PinStateFunction m_pinState;
     // End of AI-generated text.
     struct IdAndLabel {
         int id;

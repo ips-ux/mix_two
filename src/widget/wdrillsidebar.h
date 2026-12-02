@@ -13,6 +13,11 @@
 // A controller's browse knob moves a knob cursor through the headers and
 // the rows (see SidebarKnob); the cursor shows as an outline in the colour
 // of the property knobColor (QSS: qproperty-knobColor).
+//
+// At the top: the selections Library and Categories (the choice is saved).
+// The Library page has the jump box ("Jump to any list": while it has text,
+// a results list replaces the sections), the pinned playlists, then the
+// sections. The Categories page shows a placeholder line for now.
 
 #include <QColor>
 #include <QList>
@@ -21,9 +26,18 @@
 #include <QWidget>
 
 #include "library/library_decl.h"
+#include "preferences/usersettings.h"
 #include "widget/wbasewidget.h"
 
+class PinnedPlaylistModel;
+class PinnedPlaylists;
+class QButtonGroup;
+class QLabel;
+class QLineEdit;
 class QListView;
+class QStackedWidget;
+class SidebarJumpModel;
+class SidebarPages;
 class QParallelAnimationGroup;
 class QVBoxLayout;
 class QTimer;
@@ -36,10 +50,16 @@ class WSidebarSection;
 class WDrillSidebar : public QWidget, public WBaseWidget {
     Q_OBJECT
     Q_PROPERTY(QColor knobColor READ knobColor WRITE setKnobColor)
+    // The colour of the path line of a jump box result.
+    Q_PROPERTY(QColor jumpPathColor READ jumpPathColor WRITE setJumpPathColor)
   public:
     explicit WDrillSidebar(QWidget* pParent = nullptr);
     ~WDrillSidebar() override;
 
+    // The pins and the configuration (the saved Library / Categories
+    // choice). Call before setSidebarModel; without it there are no pins
+    // and the sidebar starts on Library.
+    void setPinnedPlaylists(PinnedPlaylists* pPins, UserSettingsPointer pConfig);
     void setSidebarModel(SidebarModel* pModel);
     // The slide time of the sections in ms (0 = no slide).
     void setSlideDurationMs(int durationMs);
@@ -70,6 +90,10 @@ class WDrillSidebar : public QWidget, public WBaseWidget {
         return m_knobColor;
     }
     void setKnobColor(const QColor& color);
+    QColor jumpPathColor() const {
+        return m_jumpPathColor;
+    }
+    void setJumpPathColor(const QColor& color);
     // Asks the feature to rename the item at the cursor.
     void renameCursorItem();
     // True when the item at the cursor has no children.
@@ -99,9 +123,24 @@ class WDrillSidebar : public QWidget, public WBaseWidget {
 
   protected:
     bool event(QEvent* pEvent) override;
+    bool eventFilter(QObject* pObject, QEvent* pEvent) override;
 
   private:
     friend class WDrillSidebarListView;
+    friend class WDrillSidebarPinList;
+
+    // The top part: the page row, the jump box, the results, the pins.
+    void buildTop();
+    // Opens a jump box result or a pin: the feature shows the item, its
+    // section and level open, and it is selected.
+    void openSourceItem(const QModelIndex& source);
+    void openJumpResult(int row);
+    void openPin(int row);
+    void slotPageChanged(int page);
+    void slotJumpActiveChanged(bool active);
+    // Shows the pins list (hidden when empty) and gives the labels to the
+    // knob.
+    void updatePins();
 
     WSidebarSection* activeSection() const;
     WSidebarSection* sectionOfKey(const QString& key) const;
@@ -133,6 +172,21 @@ class WDrillSidebar : public QWidget, public WBaseWidget {
     QPointer<SidebarModel> m_pModel;
     SidebarSections* m_pSections = nullptr;
     QList<WSidebarSection*> m_sectionWidgets;
+    // The top part and the pages.
+    QPointer<PinnedPlaylists> m_pPins;
+    UserSettingsPointer m_pConfig;
+    SidebarPages* m_pPages = nullptr;
+    QButtonGroup* m_pPageButtons = nullptr;
+    QStackedWidget* m_pPageStack = nullptr;
+    QLineEdit* m_pJumpBox = nullptr;
+    QListView* m_pJumpResults = nullptr;
+    SidebarJumpModel* m_pJumpModel = nullptr;
+    QListView* m_pPinList = nullptr;
+    PinnedPlaylistModel* m_pPinModel = nullptr;
+    QLabel* m_pCategoriesPlaceholder = nullptr;
+    QColor m_jumpPathColor = QColor(0x9e, 0x9e, 0x9e);
+    // The section headers and bodies.
+    QWidget* m_pSectionsHost;
     QVBoxLayout* m_pLayout;
     QParallelAnimationGroup* m_pSlide = nullptr;
     int m_slideDurationMs = 150;

@@ -394,4 +394,24 @@ void SidebarSections::slotDataChanged(
     }
 }
 
+bool SidebarSections::openItem(const QModelIndex& index) {
+    const int section = sectionOf(index);
+    if (section < 0) {
+        return false;
+    }
+    open(section);
+    SidebarBreadcrumb* pBreadcrumb = breadcrumb(section);
+    if (index == rootIndex(section)) {
+        // A stick row: the root level of its section.
+        pBreadcrumb->popTo(0);
+    } else {
+        // A folder opens as a level; a list opens the level that shows it.
+        pBreadcrumb->setPath(index);
+    }
+    m_selected = index;
+    m_selectedPath = SidebarPath::fromIndex(index, QModelIndex(), m_keyFunction);
+    emit selectionChanged();
+    return true;
+}
+
 // End of AI-generated text.

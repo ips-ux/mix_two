@@ -1,28 +1,38 @@
 // AI-generated (Claude Code). Start of AI-generated text.
 #include "widget/wdrillsidebar.h"
 
+#include <QAbstractButton>
 #include <QApplication>
+#include <QButtonGroup>
 #include <QContextMenuEvent>
 #include <QDragMoveEvent>
 #include <QDropEvent>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListView>
+#include <QMenu>
 #include <QMimeData>
 #include <QPainter>
 #include <QParallelAnimationGroup>
 #include <QPropertyAnimation>
+#include <QStackedWidget>
 #include <QStyle>
 #include <QStyledItemDelegate>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <algorithm>
 
+#include "library/sidebar/pinnedplaylistmodel.h"
+#include "library/sidebar/pinnedplaylists.h"
 #include "library/sidebar/sidebarbreadcrumb.h"
 #include "library/sidebar/sidebarknob.h"
 #include "library/sidebar/sidebarlevelmodel.h"
+#include "library/sidebar/sidebarpages.h"
 #include "library/sidebar/sidebarpath.h"
+#include "library/sidebar/sidebarsearch.h"
 #include "library/sidebar/sidebarsections.h"
 #include "library/sidebarmodel.h"
 #include "moc_wdrillsidebar.cpp"
@@ -48,6 +58,23 @@ const QString kStickNotReadMarker = QStringLiteral("::isRecordboxDevice::");
 // The widget key of the Library section (a stick key is its root path).
 const QString kLibrarySectionKey = QStringLiteral("::library");
 
+// The feature root of the playlists (only its playlists can be pinned).
+const QString kPlaylistRootKey = QStringLiteral("playlist");
+
+// The jump box does not search this feature: its children are a file system
+// that loads when it opens.
+const QString kComputerKey = QStringLiteral("computer");
+
+// Sets a QSS property and polishes the widget again when it changes.
+void setStyleProperty(QWidget* pWidget, const char* pName, bool value) {
+    if (pWidget->property(pName).toBool() == value) {
+        return;
+    }
+    pWidget->setProperty(pName, value);
+    pWidget->style()->unpolish(pWidget);
+    pWidget->style()->polish(pWidget);
+}
+
 } // namespace
 
 class WDrillSidebarListView;
@@ -71,16 +98,25 @@ class WSidebarSection {
 // fill in the knob colour) on the row of the knob cursor.
 class WDrillSidebarItemDelegate : public QStyledItemDelegate {
   public:
-    WDrillSidebarItemDelegate(WDrillSidebar* pSidebar, QObject* pParent)
+    // True for the row of the knob cursor.
+    using IsKnobFunction = std::function<bool(const QModelIndex&)>;
+
+    WDrillSidebarItemDelegate(WDrillSidebar* pSidebar,
+            QObject* pParent,
+            IsKnobFunction isKnob = IsKnobFunction())
             : QStyledItemDelegate(pParent),
-              m_pSidebar(pSidebar) {
+              m_pSidebar(pSidebar),
+              m_isKnob(std::move(isKnob)) {
     }
 
     void paint(QPainter* pPainter,
             const QStyleOptionViewItem& option,
             const QModelIndex& index) const override {
         QStyledItemDelegate::paint(pPainter, option, index);
-        if (!index.data(SidebarLevelModel::IsKnobRole).toBool()) {
+        const bool isKnob = m_isKnob
+                ? m_isKnob(index)
+                : index.data(SidebarLevelModel::IsKnobRole).toBool();
+        if (!isKnob) {
             return;
         }
         QColor color = m_pSidebar->knobColor();
@@ -93,6 +129,59 @@ class WDrillSidebarItemDelegate : public QStyledItemDelegate {
         pPainter->setPen(pen);
         pPainter->setBrush(Qt::NoBrush);
         pPainter->drawRect(option.rect.adjusted(1, 1, -1, -1));
+        pPainter->restore();
+    }
+
+  private:
+    WDrillSidebar* m_pSidebar;
+    IsKnobFunction m_isKnob;
+};
+
+// A jump box result: the list name, and below it in a dim line the path
+// ("Library > Playlists > Folder A", or the stick name first).
+class WDrillSidebarJumpDelegate : public QStyledItemDelegate {
+  public:
+    WDrillSidebarJumpDelegate(WDrillSidebar* pSidebar, QObject* pParent)
+            : QStyledItemDelegate(pParent),
+              m_pSidebar(pSidebar) {
+    }
+
+    QSize sizeHint(const QStyleOptionViewItem& option,
+            const QModelIndex& index) const override {
+        QSize size = QStyledItemDelegate::sizeHint(option, index);
+        size.setHeight(size.height() + option.fontMetrics.height());
+        return size;
+    }
+
+    void paint(QPainter* pPainter,
+            const QStyleOptionViewItem& option,
+            const QModelIndex& index) const override {
+        QStyleOptionViewItem opt = option;
+        initStyleOption(&opt, index);
+        const QString label = opt.text;
+        opt.text.clear();
+        QStyle* pStyle = opt.widget ? opt.widget->style() : QApplication::style();
+        pStyle->drawControl(QStyle::CE_ItemViewItem, &opt, pPainter, opt.widget);
+        const QRect textRect =
+                pStyle->subElementRect(QStyle::SE_ItemViewItemText, &opt, opt.widget);
+        const int lineHeight = opt.fontMetrics.height();
+        const QRect labelRect(textRect.left(), textRect.top(), textRect.width(), lineHeight);
+        const QRect pathRect(textRect.left(),
+                textRect.top() + lineHeight,
+                textRect.width(),
+                lineHeight);
+        pPainter->save();
+        const bool selected = opt.state.testFlag(QStyle::State_Selected);
+        pPainter->setPen(opt.palette.color(
+                selected ? QPalette::HighlightedText : QPalette::Text));
+        pPainter->drawText(labelRect,
+                Qt::AlignLeft | Qt::AlignVCenter,
+                opt.fontMetrics.elidedText(label, Qt::ElideRight, labelRect.width()));
+        pPainter->setPen(m_pSidebar->jumpPathColor());
+        const QString path = index.data(SidebarJumpModel::PathTextRole).toString();
+        pPainter->drawText(pathRect,
+                Qt::AlignLeft | Qt::AlignVCenter,
+                opt.fontMetrics.elidedText(path, Qt::ElideMiddle, pathRect.width()));
         pPainter->restore();
     }
 
@@ -222,13 +311,324 @@ class WDrillSidebarListView : public QListView {
     WSidebarSection* m_pSection;
 };
 
+// The pinned playlists. A drag moves a pin; the context menu unpins it (also
+// a greyed pin whose playlist is gone).
+class WDrillSidebarPinList : public QListView {
+  public:
+    explicit WDrillSidebarPinList(WDrillSidebar* pSidebar)
+            : QListView(pSidebar),
+              m_pSidebar(pSidebar) {
+        setObjectName(QStringLiteral("SidebarPinnedList"));
+        setSelectionMode(QAbstractItemView::SingleSelection);
+        setEditTriggers(QAbstractItemView::NoEditTriggers);
+        setUniformItemSizes(true);
+        setDragEnabled(true);
+        setAcceptDrops(true);
+        setDragDropMode(QAbstractItemView::InternalMove);
+        setDefaultDropAction(Qt::MoveAction);
+        setDropIndicatorShown(true);
+        setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    }
+
+    // The height of all rows: the list does not scroll.
+    void fitToRows() {
+        const int rows = model() ? model()->rowCount() : 0;
+        const int rowHeight = rows > 0 ? sizeHintForRow(0) : 0;
+        setFixedHeight(rows * rowHeight + 2 * frameWidth());
+        setVisible(rows > 0);
+    }
+
+  protected:
+    void contextMenuEvent(QContextMenuEvent* pEvent) override {
+        const QModelIndex index = indexAt(pEvent->pos());
+        if (!index.isValid() || !m_pSidebar->m_pPins) {
+            return;
+        }
+        pEvent->accept();
+        QMenu menu(this);
+        QAction* pUnpin = menu.addAction(WDrillSidebar::tr("Unpin playlist"));
+        if (menu.exec(pEvent->globalPos()) == pUnpin && m_pSidebar->m_pPins) {
+            m_pSidebar->m_pPins->unpinAt(index.row());
+        }
+    }
+
+    void dragEnterEvent(QDragEnterEvent* pEvent) override {
+        if (pEvent->source() == this) {
+            QListView::dragEnterEvent(pEvent);
+        } else {
+            pEvent->ignore();
+        }
+    }
+
+    void dragMoveEvent(QDragMoveEvent* pEvent) override {
+        if (pEvent->source() == this) {
+            QListView::dragMoveEvent(pEvent);
+        } else {
+            pEvent->ignore();
+        }
+    }
+
+    void dropEvent(QDropEvent* pEvent) override {
+        if (pEvent->source() != this || !model()) {
+            pEvent->ignore();
+            return;
+        }
+        const int from = currentIndex().row();
+        const QPoint pos = pEvent->position().toPoint();
+        const QModelIndex target = indexAt(pos);
+        int to = model()->rowCount();
+        if (target.isValid()) {
+            const QRect rect = visualRect(target);
+            to = pos.y() < rect.center().y() ? target.row() : target.row() + 1;
+        }
+        if (from >= 0) {
+            model()->moveRows(QModelIndex(), from, 1, QModelIndex(), to);
+        }
+        // The pins model moved the row: the view must not remove a row.
+        pEvent->setDropAction(Qt::IgnoreAction);
+        pEvent->accept();
+        stopAutoScroll();
+        setState(QAbstractItemView::NoState);
+        viewport()->update();
+    }
+
+  private:
+    WDrillSidebar* m_pSidebar;
+};
+
 WDrillSidebar::WDrillSidebar(QWidget* pParent)
         : QWidget(pParent),
           WBaseWidget(this),
-          m_pLayout(new QVBoxLayout(this)) {
+          m_pSectionsHost(new QWidget(this)),
+          m_pLayout(new QVBoxLayout(m_pSectionsHost)) {
     setObjectName(QStringLiteral("DrillSidebar"));
+    m_pSectionsHost->setObjectName(QStringLiteral("SidebarSections"));
     m_pLayout->setContentsMargins(0, 0, 0, 0);
     m_pLayout->setSpacing(0);
+    buildTop();
+}
+
+void WDrillSidebar::buildTop() {
+    auto* pOuter = new QVBoxLayout(this);
+    pOuter->setContentsMargins(0, 0, 0, 0);
+    pOuter->setSpacing(0);
+
+    // Library | Categories.
+    auto* pPageRow = new QWidget(this);
+    pPageRow->setObjectName(QStringLiteral("SidebarPages"));
+    auto* pPageRowLayout = new QHBoxLayout(pPageRow);
+    pPageRowLayout->setContentsMargins(0, 0, 0, 0);
+    pPageRowLayout->setSpacing(0);
+    m_pPageButtons = new QButtonGroup(this);
+    m_pPageButtons->setExclusive(true);
+    for (int page = 0; page < 2; ++page) {
+        auto* pButton = new QToolButton(pPageRow);
+        pButton->setObjectName(QStringLiteral("SidebarPageButton"));
+        pButton->setCheckable(true);
+        pButton->setChecked(page == 0);
+        pButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        pButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+        pButton->setFocusPolicy(Qt::NoFocus);
+        pButton->setCursor(Qt::PointingHandCursor);
+        pButton->setText(page == 0 ? tr("Library") : tr("Categories"));
+        m_pPageButtons->addButton(pButton, page);
+        pPageRowLayout->addWidget(pButton);
+    }
+    connect(m_pPageButtons, &QButtonGroup::idClicked, this, [this](int page) {
+        if (m_pKnob) {
+            m_pKnob->syncToMouse(QModelIndex());
+        }
+        if (m_pPages) {
+            m_pPages->activate(page);
+        }
+    });
+    pOuter->addWidget(pPageRow);
+
+    m_pPageStack = new QStackedWidget(this);
+    m_pPageStack->setObjectName(QStringLiteral("SidebarPageStack"));
+    pOuter->addWidget(m_pPageStack, 1);
+
+    // The Library page.
+    auto* pLibraryPage = new QWidget(m_pPageStack);
+    pLibraryPage->setObjectName(QStringLiteral("SidebarLibraryPage"));
+    auto* pLibraryLayout = new QVBoxLayout(pLibraryPage);
+    pLibraryLayout->setContentsMargins(0, 0, 0, 0);
+    pLibraryLayout->setSpacing(0);
+    m_pJumpBox = new QLineEdit(pLibraryPage);
+    m_pJumpBox->setObjectName(QStringLiteral("SidebarJumpBox"));
+    m_pJumpBox->setPlaceholderText(tr("Jump to any list"));
+    m_pJumpBox->setClearButtonEnabled(true);
+    m_pJumpBox->installEventFilter(this);
+    pLibraryLayout->addWidget(m_pJumpBox);
+    m_pJumpResults = new QListView(pLibraryPage);
+    m_pJumpResults->setObjectName(QStringLiteral("SidebarJumpResults"));
+    m_pJumpResults->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_pJumpResults->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_pJumpResults->setItemDelegate(new WDrillSidebarJumpDelegate(this, m_pJumpResults));
+    m_pJumpResults->installEventFilter(this);
+    m_pJumpResults->hide();
+    pLibraryLayout->addWidget(m_pJumpResults, 1);
+    auto* pPinList = new WDrillSidebarPinList(this);
+    pPinList->setParent(pLibraryPage);
+    pPinList->setItemDelegate(new WDrillSidebarItemDelegate(this,
+            pPinList,
+            [this](const QModelIndex& index) {
+                if (!m_pKnob) {
+                    return false;
+                }
+                const SidebarKnobItem item = m_pKnob->highlighted();
+                return item.kind == SidebarKnobItem::Kind::Pin && item.row == index.row();
+            }));
+    pPinList->hide();
+    m_pPinList = pPinList;
+    pLibraryLayout->addWidget(m_pPinList);
+    m_pSectionsHost->setParent(pLibraryPage);
+    pLibraryLayout->addWidget(m_pSectionsHost, 1);
+    m_pPageStack->addWidget(pLibraryPage);
+
+    // The Categories page.
+    m_pCategoriesPlaceholder =
+            new QLabel(SidebarPages::categoriesPlaceholder(), m_pPageStack);
+    m_pCategoriesPlaceholder->setObjectName(QStringLiteral("SidebarCategoriesPlaceholder"));
+    m_pCategoriesPlaceholder->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+    m_pCategoriesPlaceholder->setWordWrap(true);
+    m_pCategoriesPlaceholder->setEnabled(false);
+    m_pPageStack->addWidget(m_pCategoriesPlaceholder);
+}
+
+void WDrillSidebar::setPinnedPlaylists(PinnedPlaylists* pPins, UserSettingsPointer pConfig) {
+    VERIFY_OR_DEBUG_ASSERT(!m_pModel) {
+        return;
+    }
+    m_pPins = pPins;
+    m_pConfig = std::move(pConfig);
+}
+
+void WDrillSidebar::setJumpPathColor(const QColor& color) {
+    m_jumpPathColor = color;
+    m_pJumpResults->viewport()->update();
+}
+
+void WDrillSidebar::openSourceItem(const QModelIndex& source) {
+    if (!m_pModel || !m_pSections || !source.isValid()) {
+        return;
+    }
+    const QPersistentModelIndex item(source);
+    // The feature shows the tracks (and reads a stick the first time).
+    emit clicked(item);
+    if (!item.isValid()) {
+        return;
+    }
+    if (m_pModel->hasChildren(item) && m_pModel->rowCount(item) == 0) {
+        // Lazy children load when the item opens.
+        emit expanded(item);
+    }
+    if (!item.isValid() || !m_pSections->openItem(item)) {
+        return;
+    }
+    if (m_pKnob) {
+        m_pKnob->syncToMouse(item);
+    }
+    WSidebarSection* pSection = activeSection();
+    if (pSection) {
+        pSection->pList->setFocus(Qt::OtherFocusReason);
+    }
+}
+
+void WDrillSidebar::openJumpResult(int row) {
+    if (!m_pJumpModel || row < 0 || row >= m_pJumpModel->rowCount()) {
+        return;
+    }
+    const QPersistentModelIndex source(m_pJumpModel->sourceIndex(row));
+    // The results close; the sections show the opened item.
+    m_pJumpBox->clear();
+    openSourceItem(source);
+}
+
+void WDrillSidebar::openPin(int row) {
+    if (!m_pPinModel || m_pPinModel->isMissing(row)) {
+        return;
+    }
+    openSourceItem(m_pPinModel->sourceIndex(row));
+}
+
+void WDrillSidebar::slotPageChanged(int page) {
+    m_pPageStack->setCurrentIndex(page);
+    if (QAbstractButton* pButton = m_pPageButtons->button(page)) {
+        pButton->setChecked(true);
+    }
+}
+
+void WDrillSidebar::slotJumpActiveChanged(bool active) {
+    m_pJumpResults->setVisible(active);
+    m_pSectionsHost->setVisible(!active);
+    if (active) {
+        m_pPinList->hide();
+        if (m_pJumpModel->rowCount() > 0) {
+            m_pJumpResults->setCurrentIndex(m_pJumpModel->index(0, 0));
+        }
+    } else {
+        updatePins();
+        slideSections();
+    }
+}
+
+void WDrillSidebar::updatePins() {
+    if (!m_pPinModel) {
+        return;
+    }
+    if (m_pKnob) {
+        m_pKnob->setPins(m_pPinModel->labels());
+    }
+    static_cast<WDrillSidebarPinList*>(m_pPinList)->fitToRows();
+    if (m_pJumpModel && m_pJumpModel->isActive()) {
+        m_pPinList->hide();
+    }
+}
+
+bool WDrillSidebar::eventFilter(QObject* pObject, QEvent* pEvent) {
+    if (pEvent->type() != QEvent::KeyPress ||
+            (pObject != m_pJumpBox && pObject != m_pJumpResults)) {
+        return QWidget::eventFilter(pObject, pEvent);
+    }
+    auto* pKeyEvent = static_cast<QKeyEvent*>(pEvent);
+    const int rows = m_pJumpModel ? m_pJumpModel->rowCount() : 0;
+    const int current = m_pJumpResults->currentIndex().row();
+    switch (pKeyEvent->key()) {
+    case Qt::Key_Up:
+    case Qt::Key_Down: {
+        if (rows == 0) {
+            return true;
+        }
+        const int step = pKeyEvent->key() == Qt::Key_Up ? -1 : 1;
+        const int row = std::clamp(current < 0 ? 0 : current + step, 0, rows - 1);
+        m_pJumpResults->setCurrentIndex(m_pJumpModel->index(row, 0));
+        return true;
+    }
+    case Qt::Key_Return:
+    case Qt::Key_Enter:
+        if (rows > 0) {
+            openJumpResult(current < 0 ? 0 : current);
+        }
+        return true;
+    case Qt::Key_Escape:
+        if (!m_pJumpBox->text().isEmpty()) {
+            m_pJumpBox->clear();
+            return true;
+        }
+        break;
+    default:
+        if (pObject == m_pJumpResults && !pKeyEvent->text().isEmpty()) {
+            // Typing in the results goes on in the box.
+            m_pJumpBox->setFocus(Qt::OtherFocusReason);
+            QApplication::sendEvent(m_pJumpBox, pEvent);
+            return true;
+        }
+        break;
+    }
+    return QWidget::eventFilter(pObject, pEvent);
 }
 
 WDrillSidebar::~WDrillSidebar() {
@@ -291,6 +691,56 @@ void WDrillSidebar::setSidebarModel(SidebarModel* pModel) {
         moveListCursorToKnob();
         updateKnobHighlight();
     });
+
+    // Library / Categories (the choice is saved with a configuration).
+    m_pPages = new SidebarPages(m_pConfig, this);
+    const QStringList pageLabels = m_pPages->labels();
+    for (int page = 0; page < pageLabels.size(); ++page) {
+        if (QAbstractButton* pButton = m_pPageButtons->button(page)) {
+            pButton->setText(pageLabels[page]);
+        }
+    }
+    m_pKnob->setTopSelections(pageLabels);
+    connect(m_pPages, &SidebarPages::pageChanged, this, &WDrillSidebar::slotPageChanged);
+    slotPageChanged(static_cast<int>(m_pPages->page()));
+
+    // The jump box.
+    SidebarSearchOptions options;
+    options.libraryLabel = tr("Library");
+    options.stickParentKey = kStickParentKey;
+    options.skipKeys = {kComputerKey};
+    options.keyFunction = keyOfIndex;
+    m_pJumpModel = new SidebarJumpModel(pModel, options, this);
+    m_pJumpResults->setModel(m_pJumpModel);
+    connect(m_pJumpBox, &QLineEdit::textChanged, m_pJumpModel, &SidebarJumpModel::setText);
+    connect(m_pJumpModel,
+            &SidebarJumpModel::activeChanged,
+            this,
+            &WDrillSidebar::slotJumpActiveChanged);
+    connect(m_pJumpModel, &QAbstractItemModel::modelReset, this, [this]() {
+        if (m_pJumpModel->rowCount() > 0 && !m_pJumpResults->currentIndex().isValid()) {
+            m_pJumpResults->setCurrentIndex(m_pJumpModel->index(0, 0));
+        }
+    });
+    connect(m_pJumpResults, &QListView::clicked, this, [this](const QModelIndex& index) {
+        openJumpResult(index.row());
+    });
+
+    // The pins.
+    if (m_pPins) {
+        m_pPinModel = new PinnedPlaylistModel(m_pPins, pModel, keyOfIndex, this);
+        m_pPinList->setModel(m_pPinModel);
+        connect(m_pPinModel, &QAbstractItemModel::modelReset, this, &WDrillSidebar::updatePins);
+        connect(m_pPinModel, &QAbstractItemModel::dataChanged, this, &WDrillSidebar::updatePins);
+        connect(m_pPinList, &QListView::clicked, this, [this](const QModelIndex& index) {
+            if (m_pKnob) {
+                m_pKnob->syncToMouse(m_pPinModel->sourceIndex(index.row()));
+            }
+            openPin(index.row());
+        });
+        updatePins();
+    }
+
     slotSectionsChanged();
     slotOpenSectionChanged();
 }
@@ -300,6 +750,7 @@ void WDrillSidebar::setKnobColor(const QColor& color) {
     for (auto* pSection : std::as_const(m_sectionWidgets)) {
         pSection->pList->viewport()->update();
     }
+    m_pPinList->viewport()->update();
 }
 
 void WDrillSidebar::setSlideDurationMs(int durationMs) {
@@ -539,8 +990,8 @@ void WDrillSidebar::slideSections() {
     for (auto* pSection : std::as_const(m_sectionWidgets)) {
         headersHeight += pSection->pHeader->sizeHint().height();
     }
-    const int available = std::max(0, height() - headersHeight);
-    const bool animate = m_slideDurationMs > 0 && isVisible() && available > 0;
+    const int available = std::max(0, m_pSectionsHost->height() - headersHeight);
+    const bool animate = m_slideDurationMs > 0 && m_pSectionsHost->isVisible() && available > 0;
     if (!animate) {
         for (auto* pSection : std::as_const(m_sectionWidgets)) {
             const bool isActive = pSection == pActive;
@@ -656,6 +1107,22 @@ void WDrillSidebar::activateCursor() {
         return;
     }
     const SidebarKnobItem pressed = m_pKnob->press();
+    if (pressed.kind == SidebarKnobItem::Kind::TopSelection) {
+        if (m_pPages) {
+            m_pPages->activate(pressed.row);
+        }
+        return;
+    }
+    if (pressed.kind == SidebarKnobItem::Kind::Pin) {
+        if (m_pPinModel && !m_pPinModel->isMissing(pressed.row)) {
+            const QModelIndex source = m_pPinModel->sourceIndex(pressed.row);
+            openPin(pressed.row);
+            if (source.isValid() && !m_pModel->hasChildren(source)) {
+                emit setLibraryFocus(FocusWidget::TracksTable);
+            }
+        }
+        return;
+    }
     if (pressed.kind == SidebarKnobItem::Kind::Row && pressed.source.isValid() &&
             !m_pModel->hasChildren(pressed.source)) {
         // A list: its tracks get the focus, as a double click does.
@@ -766,6 +1233,15 @@ void WDrillSidebar::updateKnobHighlight() {
             pHeader->style()->polish(pHeader);
         }
     }
+    // The top selections and the pins.
+    const QList<QAbstractButton*> pageButtons = m_pPageButtons->buttons();
+    for (QAbstractButton* pButton : pageButtons) {
+        setStyleProperty(pButton,
+                "knob",
+                item.kind == SidebarKnobItem::Kind::TopSelection &&
+                        item.row == m_pPageButtons->id(pButton));
+    }
+    m_pPinList->viewport()->update();
     m_pKnobTimer->stop();
     const int msUntilHide = m_pKnob->msUntilHide();
     if (msUntilHide > 0) {
