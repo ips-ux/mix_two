@@ -7,6 +7,7 @@
 #include <QString>
 #include <memory>
 
+#include "library/sidebar/sidebarstyle.h"
 #include "preferences/usersettings.h"
 #include "proto/skin.pb.h"
 #include "skin/legacy/skinparser.h"
@@ -59,6 +60,12 @@ class LegacySkinParser : public QObject, public SkinParser {
                                             const SkinContext& context);
 
     static QString getStyleFromNode(const QDomNode& node);
+    // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+    // The sidebar that a <LibrarySidebar> node builds: the saved preference,
+    // else the node's <DefaultStyle>, else the tree.
+    static mixxx::library::SidebarStyle librarySidebarStyle(
+            const QDomElement& node, const UserSettingsPointer& pConfig);
+    // End of AI-generated text.
     static QDomElement openSkin(const QString& skinPath);
     // AI-generated (Claude Code). Start of AI-generated text.
     // Replaces the "skins:" and "skin:" url aliases of a style sheet with

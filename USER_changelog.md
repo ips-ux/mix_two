@@ -21,6 +21,17 @@ Writing rules for this file (ASD-STE100):
 
 ## Unreleased (2026-10-27)
 
+<!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
+### LateNight shows the drill-in sidebar
+
+The LateNight skin now shows the drill-in library sidebar by default. The
+old tree sidebar stays as a preference. To use the tree again, go to
+Preferences > Library > Sidebar style and select "Tree". Then restart Mix Two.
+"Skin default" uses the sidebar that the skin selects. Deere and Shade show
+the tree. If you selected "Tree" before this update, Mix Two shows the
+drill-in sidebar one time. Select "Tree" again to keep it.
+<!-- End of AI-generated text. -->
+
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Categories page: Label, and your own list of categories
 
@@ -364,8 +375,8 @@ Playlists, Queued, History and "More". "More" opens the other sources, for
 example Crates and Computer. Click an item to show its
 tracks. An item with lists or folders in it also opens its level. The path
 row above the list shows the open level. Click a name in the path row to go
-back to that level. Push Backspace or Esc to go up one level. "Tree" is the
-default and shows the sidebar as before.
+back to that level. Push Backspace or Esc to go up one level. "Tree" shows
+the sidebar as before.
 <!-- End of AI-generated text. -->
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->

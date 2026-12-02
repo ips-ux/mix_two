@@ -1799,11 +1799,22 @@ QWidget* LegacySkinParser::parseLibrary(const QDomElement& node) {
     return pLibraryWidget;
 }
 
+// AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+// Slice 7a: the saved preference, else the node's <DefaultStyle>, else the tree.
+// static
+mixxx::library::SidebarStyle LegacySkinParser::librarySidebarStyle(
+        const QDomElement& node, const UserSettingsPointer& pConfig) {
+    return mixxx::library::resolveSidebarStyle(
+            pConfig->getValueString(mixxx::library::kSidebarStyleConfigKey),
+            mixxx::library::sidebarSkinDefaultStyle(node));
+}
+// End of AI-generated text.
+
 QWidget* LegacySkinParser::parseLibrarySidebar(const QDomElement& node) {
     // AI-generated (Claude Code). Start of AI-generated text.
-    // The preference selects the tree or the drill-in sidebar.
-    const auto style = mixxx::library::sidebarStyleFromString(
-            m_pConfig->getValueString(mixxx::library::kSidebarStyleConfigKey));
+    // The preference selects the tree or the drill-in sidebar; without a
+    // saved preference the skin's <DefaultStyle> selects it (slice 7a).
+    const auto style = librarySidebarStyle(node, m_pConfig);
     if (style == mixxx::library::SidebarStyle::DrillIn) {
         WDrillSidebar* pDrillSidebar = new WDrillSidebar(m_pParent);
         pDrillSidebar->installEventFilter(m_pKeyboard);

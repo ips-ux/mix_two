@@ -1,5 +1,7 @@
 #include "preferences/dialog/dlgpreflibrary.h"
 
+#include <algorithm>
+
 #include <QApplication>
 #include <QDir>
 #include <QFileDialog>
@@ -54,10 +56,16 @@ DlgPrefLibrary::DlgPrefLibrary(
                   QStringLiteral("[Channel1]"), QStringLiteral("rateRange"), this)) {
     setupUi(this);
     // AI-generated (Claude Code). Start of AI-generated text.
-    comboBox_sidebar_style->addItem(tr("Tree"),
-            mixxx::library::sidebarStyleToString(mixxx::library::SidebarStyle::Tree));
-    comboBox_sidebar_style->addItem(tr("Drill-in"),
-            mixxx::library::sidebarStyleToString(mixxx::library::SidebarStyle::DrillIn));
+    // End of AI-generated text.
+    // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+    // Slice 7a: "Skin default" (empty data) first, then Tree and Drill-in.
+    {
+        const QStringList data = mixxx::library::sidebarStyleChoiceData();
+        const QStringList labels = mixxx::library::sidebarStyleChoiceLabels();
+        for (int i = 0; i < data.size() && i < labels.size(); ++i) {
+            comboBox_sidebar_style->addItem(labels.at(i), data.at(i));
+        }
+    }
     // End of AI-generated text.
 
     connect(pushButton_add_dir,
@@ -344,8 +352,9 @@ void DlgPrefLibrary::slotResetToDefaults() {
 
     // AI-generated (Claude Code). Start of AI-generated text.
     checkBox_show_track_count->setChecked(kShowTrackCountInSidebarDefault);
-    comboBox_sidebar_style->setCurrentIndex(comboBox_sidebar_style->findData(
-            mixxx::library::sidebarStyleToString(mixxx::library::SidebarStyle::Tree)));
+    // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+    comboBox_sidebar_style->setCurrentIndex(0); // "Skin default"
+    // End of AI-generated text.
     checkBox_sidebar_slide->setChecked(true);
     checkBox_center_selected_track->setChecked(kCenterSelectedTrackDefault);
     checkBox_artwork_whole->setChecked(kCoverArtShowWholeDefault);
@@ -482,9 +491,11 @@ void DlgPrefLibrary::slotUpdate() {
     // AI-generated (Claude Code). Start of AI-generated text.
     checkBox_show_track_count->setChecked(m_pConfig->getValue(
             kShowTrackCountInSidebarConfigKey, kShowTrackCountInSidebarDefault));
-    comboBox_sidebar_style->setCurrentIndex(comboBox_sidebar_style->findData(
-            mixxx::library::sidebarStyleToString(mixxx::library::sidebarStyleFromString(
-                    m_pConfig->getValueString(mixxx::library::kSidebarStyleConfigKey)))));
+    // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+    comboBox_sidebar_style->setCurrentIndex(std::max(0,
+            comboBox_sidebar_style->findData(
+                    mixxx::library::sidebarStyleChoiceFromConfig(m_pConfig))));
+    // End of AI-generated text.
     checkBox_sidebar_slide->setChecked(
             m_pConfig->getValue(mixxx::library::kSidebarSlideConfigKey, true));
     const bool centerSelectedTrack = m_pConfig->getValue(
@@ -801,8 +812,11 @@ void DlgPrefLibrary::slotApply() {
     m_pConfig->setValue(kLibraryFontBoldConfigKey, checkBox_library_font_bold->isChecked());
     m_pConfig->setValue(kShowTrackCountInSidebarConfigKey,
             checkBox_show_track_count->isChecked());
-    m_pConfig->setValue(mixxx::library::kSidebarStyleConfigKey,
-            comboBox_sidebar_style->currentData().toString());
+    // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+    // Empty ("Skin default") removes the saved style; always marks it chosen.
+    mixxx::library::applySidebarStyleChoice(
+            m_pConfig, comboBox_sidebar_style->currentData().toString());
+    // End of AI-generated text.
     m_pConfig->setValue(mixxx::library::kSidebarSlideConfigKey,
             checkBox_sidebar_slide->isChecked());
     m_pConfig->setValue(kCenterSelectedTrackConfigKey,

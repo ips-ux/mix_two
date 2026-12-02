@@ -106,6 +106,12 @@ Library::Library(
     mixxx::library::loadLibraryProtection(m_pConfig);
     // End of AI-generated text.
 
+    // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+    // Once, before the skin loads: a "tree" that the old preference page wrote
+    // without a choice is removed, so the skin's default sidebar shows.
+    mixxx::library::migrateSidebarStyleConfig(m_pConfig);
+    // End of AI-generated text.
+
     // AI-generated (Claude Code). Start of AI-generated text.
     // The button "Export playlist to device" shows while a playlist or a
     // history list is in the track list.

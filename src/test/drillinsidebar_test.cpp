@@ -5,6 +5,7 @@
 // They run on a plain tree model that looks like the library sidebar.
 #include <gtest/gtest.h>
 
+#include <QDomDocument>
 #include <QFile>
 #include <QListView>
 #include <QMimeData>
@@ -2224,6 +2225,167 @@ TEST_F(DrillInSidebarCategoriesTest, ThePathStaysWhenTheValuesAreMadeAgain) {
 
     EXPECT_EQ(QStringList({"Categories", "Artist", "Daft Punk"}), breadcrumb()->labels());
     EXPECT_EQ(find({"Categories", "Artist", "Daft Punk"}), breadcrumb()->levelParent());
+}
+
+// End of AI-generated text.
+
+// AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+// ---------------------------------------------------------------------------
+// Slice 7a: the skin gives the default style; the preference has "Skin
+// default"; the one-time clean-up of the "tree" that the old Apply wrote.
+
+namespace {
+
+QDomElement sidebarNode(const QString& xml) {
+    QDomDocument document;
+    document.setContent(xml);
+    return document.documentElement();
+}
+
+UserSettingsPointer emptyConfig() {
+    return UserSettingsPointer(new UserSettings(QString()));
+}
+
+using mixxx::library::kSidebarStyleChosenConfigKey;
+using mixxx::library::kSidebarStyleConfigKey;
+using mixxx::library::SidebarStyle;
+
+} // namespace
+
+TEST(DrillInSidebarStyleTest, TheSkinNodeGivesItsDefaultStyle) {
+    EXPECT_EQ(QStringLiteral("drillin"),
+            mixxx::library::sidebarSkinDefaultStyle(sidebarNode(QStringLiteral(
+                    "<LibrarySidebar><DefaultStyle> drillin </DefaultStyle></LibrarySidebar>"))));
+    EXPECT_EQ(QString(),
+            mixxx::library::sidebarSkinDefaultStyle(
+                    sidebarNode(QStringLiteral("<LibrarySidebar></LibrarySidebar>"))));
+}
+
+TEST(DrillInSidebarStyleTest, ASavedStyleWinsOverTheSkinDefault) {
+    using mixxx::library::resolveSidebarStyle;
+    EXPECT_EQ(SidebarStyle::Tree, resolveSidebarStyle(QStringLiteral("tree"), QStringLiteral("drillin")));
+    EXPECT_EQ(SidebarStyle::DrillIn, resolveSidebarStyle(QStringLiteral("drillin"), QString()));
+    EXPECT_EQ(SidebarStyle::DrillIn, resolveSidebarStyle(QStringLiteral("drillin"), QStringLiteral("tree")));
+}
+
+TEST(DrillInSidebarStyleTest, NoSavedStyleUsesTheSkinDefault) {
+    using mixxx::library::resolveSidebarStyle;
+    EXPECT_EQ(SidebarStyle::DrillIn, resolveSidebarStyle(QString(), QStringLiteral("drillin")));
+    EXPECT_EQ(SidebarStyle::DrillIn, resolveSidebarStyle(QStringLiteral("junk"), QStringLiteral("drillin")));
+    EXPECT_EQ(SidebarStyle::Tree, resolveSidebarStyle(QString(), QStringLiteral("tree")));
+}
+
+TEST(DrillInSidebarStyleTest, NoSavedStyleAndNoSkinDefaultGivesTheTree) {
+    using mixxx::library::resolveSidebarStyle;
+    EXPECT_EQ(SidebarStyle::Tree, resolveSidebarStyle(QString(), QString()));
+    EXPECT_EQ(SidebarStyle::Tree, resolveSidebarStyle(QStringLiteral("junk"), QStringLiteral("junk")));
+}
+
+TEST(DrillInSidebarStyleTest, ThePreferenceOffersSkinDefaultFirst) {
+    EXPECT_EQ(QStringList({QString(), QStringLiteral("tree"), QStringLiteral("drillin")}),
+            mixxx::library::sidebarStyleChoiceData());
+    EXPECT_EQ(QStringList({QStringLiteral("Skin default"),
+                      QStringLiteral("Tree"),
+                      QStringLiteral("Drill-in")}),
+            mixxx::library::sidebarStyleChoiceLabels());
+}
+
+TEST(DrillInSidebarStyleTest, ThePreferenceShowsSkinDefaultForNoOrAnUnknownValue) {
+    auto pConfig = emptyConfig();
+    EXPECT_EQ(QString(), mixxx::library::sidebarStyleChoiceFromConfig(pConfig));
+    pConfig->setValue(kSidebarStyleConfigKey, QStringLiteral("junk"));
+    EXPECT_EQ(QString(), mixxx::library::sidebarStyleChoiceFromConfig(pConfig));
+    pConfig->setValue(kSidebarStyleConfigKey, QStringLiteral("tree"));
+    EXPECT_EQ(QStringLiteral("tree"), mixxx::library::sidebarStyleChoiceFromConfig(pConfig));
+}
+
+TEST(DrillInSidebarStyleTest, ApplyingSkinDefaultRemovesTheSavedStyle) {
+    auto pConfig = emptyConfig();
+    pConfig->setValue(kSidebarStyleConfigKey, QStringLiteral("tree"));
+
+    mixxx::library::applySidebarStyleChoice(pConfig, QString());
+
+    EXPECT_FALSE(pConfig->exists(kSidebarStyleConfigKey));
+    EXPECT_EQ(1, pConfig->getValue(kSidebarStyleChosenConfigKey, 0));
+}
+
+TEST(DrillInSidebarStyleTest, ATreeAppliedOnThePreferencePageIsKeptAtTheNextStart) {
+    auto pConfig = emptyConfig();
+    mixxx::library::applySidebarStyleChoice(pConfig, QStringLiteral("tree"));
+    EXPECT_EQ(1, pConfig->getValue(kSidebarStyleChosenConfigKey, 0));
+
+    EXPECT_FALSE(mixxx::library::migrateSidebarStyleConfig(pConfig));
+    EXPECT_EQ(QStringLiteral("tree"), pConfig->getValueString(kSidebarStyleConfigKey));
+}
+
+TEST(DrillInSidebarStyleTest, TheCleanUpRemovesATreeTheOldApplyWroteOnce) {
+    auto pConfig = emptyConfig();
+    pConfig->setValue(kSidebarStyleConfigKey, QStringLiteral("tree"));
+
+    EXPECT_TRUE(mixxx::library::migrateSidebarStyleConfig(pConfig));
+    EXPECT_FALSE(pConfig->exists(kSidebarStyleConfigKey));
+    EXPECT_EQ(1, pConfig->getValue(kSidebarStyleChosenConfigKey, 0));
+
+    // A Tree chosen after the clean-up stays.
+    pConfig->setValue(kSidebarStyleConfigKey, QStringLiteral("tree"));
+    EXPECT_FALSE(mixxx::library::migrateSidebarStyleConfig(pConfig));
+    EXPECT_EQ(QStringLiteral("tree"), pConfig->getValueString(kSidebarStyleConfigKey));
+}
+
+TEST(DrillInSidebarStyleTest, TheCleanUpKeepsADrillInAndMarksIt) {
+    auto pConfig = emptyConfig();
+    pConfig->setValue(kSidebarStyleConfigKey, QStringLiteral("drillin"));
+
+    EXPECT_FALSE(mixxx::library::migrateSidebarStyleConfig(pConfig));
+    EXPECT_EQ(QStringLiteral("drillin"), pConfig->getValueString(kSidebarStyleConfigKey));
+    EXPECT_EQ(1, pConfig->getValue(kSidebarStyleChosenConfigKey, 0));
+}
+
+TEST(DrillInSidebarStyleTest, TheCleanUpOnANewProfileOnlyWritesTheMark) {
+    auto pConfig = emptyConfig();
+
+    EXPECT_FALSE(mixxx::library::migrateSidebarStyleConfig(pConfig));
+    EXPECT_FALSE(pConfig->exists(kSidebarStyleConfigKey));
+    EXPECT_EQ(1, pConfig->getValue(kSidebarStyleChosenConfigKey, 0));
+}
+
+class LegacySkinSidebarStyleTest : public MixxxTest {
+  protected:
+    QDomElement librarySidebarOf(const QString& skin) {
+        QFile file(config()->getResourcePath() + QStringLiteral("skins/") + skin +
+                QStringLiteral("/library.xml"));
+        EXPECT_TRUE(file.open(QIODevice::ReadOnly)) << skin.toStdString();
+        EXPECT_TRUE(m_document.setContent(&file)) << skin.toStdString();
+        return m_document.elementsByTagName(QStringLiteral("LibrarySidebar")).item(0).toElement();
+    }
+
+    QDomDocument m_document;
+};
+
+TEST_F(LegacySkinSidebarStyleTest, TheParserReadsTheSkinDefaultOfTheNode) {
+    const QDomElement node = sidebarNode(QStringLiteral(
+            "<LibrarySidebar><DefaultStyle>drillin</DefaultStyle></LibrarySidebar>"));
+    auto pConfig = emptyConfig();
+    EXPECT_EQ(SidebarStyle::DrillIn, LegacySkinParser::librarySidebarStyle(node, pConfig));
+
+    pConfig->setValue(kSidebarStyleConfigKey, QStringLiteral("tree"));
+    EXPECT_EQ(SidebarStyle::Tree, LegacySkinParser::librarySidebarStyle(node, pConfig));
+}
+
+TEST_F(LegacySkinSidebarStyleTest, LateNightDefaultsToDrillInAndDeereAndShadeToTheTree) {
+    auto pConfig = emptyConfig();
+    const QDomElement lateNight = librarySidebarOf(QStringLiteral("LateNight"));
+    ASSERT_FALSE(lateNight.isNull());
+    EXPECT_EQ(QStringLiteral("drillin"), mixxx::library::sidebarSkinDefaultStyle(lateNight));
+    EXPECT_EQ(SidebarStyle::DrillIn, LegacySkinParser::librarySidebarStyle(lateNight, pConfig));
+
+    for (const QString& skin : {QStringLiteral("Deere"), QStringLiteral("Shade")}) {
+        const QDomElement node = librarySidebarOf(skin);
+        ASSERT_FALSE(node.isNull()) << skin.toStdString();
+        EXPECT_EQ(QString(), mixxx::library::sidebarSkinDefaultStyle(node)) << skin.toStdString();
+        EXPECT_EQ(SidebarStyle::Tree, LegacySkinParser::librarySidebarStyle(node, pConfig))
+                << skin.toStdString();
+    }
 }
 
 // End of AI-generated text.

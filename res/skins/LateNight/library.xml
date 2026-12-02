@@ -82,7 +82,13 @@
                         <ObjectName>SidebarBox</ObjectName>
                         <Layout>vertical</Layout>
                         <Children>
-                          <LibrarySidebar></LibrarySidebar>
+                          <!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
+                          <!-- Mix Two: LateNight shows the drill-in sidebar when the DJ
+                               did not choose a style in Preferences > Library. -->
+                          <LibrarySidebar>
+                            <DefaultStyle>drillin</DefaultStyle>
+                          </LibrarySidebar>
+                          <!-- End of AI-generated text. -->
                           <!-- AI-generated (Claude Code). Start of AI-generated text. -->
                           <!-- Mix Two: the Hot Cue Banks button below the tree opens
                                the hot cue bank lists in the library pane. -->

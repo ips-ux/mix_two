@@ -583,7 +583,7 @@
       <item row="2" column="1" colspan="2">
        <widget class="QComboBox" name="comboBox_sidebar_style">
         <property name="toolTip">
-         <string>Tree shows all levels of the sidebar. Drill-in shows one level at a time with a path to go back. The change shows after you restart Mix Two.</string>
+         <string>Tree shows all levels of the sidebar. Drill-in shows one level at a time with a path to go back. Skin default uses the sidebar that the skin selects (LateNight: Drill-in). The change shows after you restart Mix Two.</string>
         </property>
        </widget>
       </item>
