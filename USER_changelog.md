@@ -22,20 +22,6 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
-<<<<<<< HEAD
-### Deck Settings page
-
-Preferences has a new page, "Deck Settings". It sets the My Settings of the
-players, as rekordbox does. Select "Global Settings" or a connected stick in
-the drop-down at the top. Each stick that has its own settings keeps them.
-For a stick, the box "Adopt Global Deck Settings" shows. When the box is set,
-the options are grey and the stick gets the global settings. When you push
-Apply, Mix Two writes the settings to the connected sticks at once. Push
-"Import from device..." to read the settings that a player saved on a stick.
-When Mix Two finds a stick with no deck settings, a notice shows. Push
-"Assign Global Deck Settings" to give the stick the global settings. Push
-"Assign USB Specific Settings" to set the stick on the Deck Settings page.
-=======
 ### Hot Cue Banks
 
 The library sidebar has a "Hot Cue Banks" button at the bottom. Push it to
@@ -49,7 +35,19 @@ list onto a pad. The pad gets the first hot cue of the track. Right-click a
 pad to select another hot cue of the track, or select "Clear". A track that
 you delete from the library does not show on a pad. When you change the image
 of a list, the next export removes the old image from the stick.
->>>>>>> 3b46388867 (Show hot cue bank lists with eight pads in the library)
+
+### Deck Settings page
+
+Preferences has a new page, "Deck Settings". It sets the My Settings of the
+players, as rekordbox does. Select "Global Settings" or a connected stick in
+the drop-down at the top. Each stick that has its own settings keeps them.
+For a stick, the box "Adopt Global Deck Settings" shows. When the box is set,
+the options are grey and the stick gets the global settings. When you push
+Apply, Mix Two writes the settings to the connected sticks at once. Push
+"Import from device..." to read the settings that a player saved on a stick.
+When Mix Two finds a stick with no deck settings, a notice shows. Push
+"Assign Global Deck Settings" to give the stick the global settings. Push
+"Assign USB Specific Settings" to set the stick on the Deck Settings page.
 <!-- End of AI-generated text. -->
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
