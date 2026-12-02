@@ -46,6 +46,12 @@ DlgStickUpdate::DlgStickUpdate(QWidget* pParent,
     m_pTree->setHeaderHidden(true);
     m_pTree->setColumnCount(1);
     pLayout->addWidget(m_pTree);
+    // The grey of a track that is not in the library: the text colour of
+    // the skin, a little transparent. Not the colour of a disabled item: the
+    // DJ can tick the row.
+    m_pTree->ensurePolished();
+    QColor notInLibraryColor = m_pTree->palette().color(QPalette::Text);
+    notInLibraryColor.setAlphaF(0.75);
 
     QTreeWidgetItem* pTracks = nullptr;
     QTreeWidgetItem* pNotInLibrary = nullptr;
@@ -59,10 +65,10 @@ DlgStickUpdate::DlgStickUpdate(QWidget* pParent,
                 pNotInLibrary =
                         new QTreeWidgetItem(m_pTree, QStringList{tr("Not in your library")});
             }
-            // In grey, as the tracks of a history that are not in the
-            // library; the tick box adds the track.
+            // In grey (lighter than the history tracks that are not in the
+            // library, which have no tick box); the tick box adds the track.
             QTreeWidgetItem* pRow = tickRow(pNotInLibrary, item);
-            pRow->setForeground(0, palette().brush(QPalette::Disabled, QPalette::Text));
+            pRow->setForeground(0, notInLibraryColor);
             m_rows.append(pRow);
             continue;
         }

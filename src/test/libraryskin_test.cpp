@@ -25,9 +25,13 @@
 #include <QStackedWidget>
 #include <QStandardItemModel>
 #include <QToolButton>
+#include <QTreeWidget>
+#include <QTreeWidgetItemIterator>
 
 #include "library/export/dlgdeviceexport.h"
 #include "library/librarydialogs.h"
+#include "library/rekordbox/dlgstickupdate.h"
+#include "library/rekordbox/stickupdate.h"
 #include "library/tags/tageditormodel.h"
 #include "library/tags/wtageditor.h"
 #include "skin/legacy/legacyskinparser.h"
@@ -347,6 +351,88 @@ TEST_P(LibrarySkinTest, AnUntickedBoxOfALevelListIsDark) {
             static_cast<int>(row.height() * ratio));
     EXPECT_LT(maxLightness(image, area), 128);
     delete pList;
+}
+
+// The Update from stick dialog: the rows of tracks in the library have the
+// light text of the dialog; only the tracks that are not in the library are
+// grey, and they stay readable (the DJ can tick them).
+TEST_P(LibrarySkinTest, TheStickUpdateRowsInTheLibraryHaveLightText) {
+    using namespace mixxx::rekordbox;
+    StickTrackDiff diff;
+    StickTrackChange change;
+    change.stickTrack.title = QStringLiteral("Changed track");
+    change.libraryTrackId = 7;
+    change.hotCuesChanged = true;
+    diff.changes = {change};
+    StickTrackRef missing;
+    missing.title = QStringLiteral("Missing track");
+    diff.notInLibrary = {missing};
+    diff.tracksNotInLibrary = 1;
+    StickHistory history;
+    history.name = QStringLiteral("HISTORY 001");
+    history.tracks = {
+            StickHistoryTrack{QStringLiteral("A"), {}, QStringLiteral("/a.mp3"), 7}};
+    const QList<StickHistory> histories{history};
+    // The dim grey of a disabled item in the app (seen live: #787878).
+    const QPalette appPalette = QApplication::palette();
+    QPalette dim = appPalette;
+    dim.setColor(QPalette::Disabled, QPalette::Text, QColor(0x78, 0x78, 0x78));
+    QApplication::setPalette(dim);
+    auto* pDialog = new DlgStickUpdate(m_pLibrary,
+            QStringLiteral("STICK"),
+            diff,
+            histories,
+            stickUpdateItems(diff, histories));
+    pDialog->show();
+    for (int i = 0; i < 3; ++i) {
+        QApplication::processEvents();
+    }
+    auto* pTree = pDialog->findChild<QTreeWidget*>();
+    ASSERT_NE(nullptr, pTree);
+    const QImage image = pTree->viewport()->grab().toImage();
+    const qreal ratio = image.devicePixelRatio();
+    // The text of a row: right of the tick box.
+    const auto textLightness = [&](const QTreeWidgetItem* pItem) {
+        const QRect row = pTree->visualItemRect(pItem);
+        const QRect text(row.left() + 30, row.top(), std::min(row.width() - 30, 150), row.height());
+        return maxLightness(image,
+                QRect(static_cast<int>(text.left() * ratio),
+                        static_cast<int>(text.top() * ratio),
+                        static_cast<int>(text.width() * ratio),
+                        static_cast<int>(text.height() * ratio)));
+    };
+    int inLibrary = 0;
+    int notInLibrary = 0;
+    int inLibraryLightness = 255;
+    int notInLibraryLightness = 0;
+    for (QTreeWidgetItemIterator it(pTree); *it; ++it) {
+        const QTreeWidgetItem* pItem = *it;
+        const std::string text = pItem->text(0).toStdString();
+        const int lightness = textLightness(pItem);
+        // The rows with a tick box.
+        if (!pItem->data(0, Qt::CheckStateRole).isValid()) {
+            continue;
+        }
+        EXPECT_TRUE(pItem->flags() & Qt::ItemIsEnabled) << text;
+        if (pItem->parent() && pItem->parent()->text(0) == QObject::tr("Not in your library")) {
+            ++notInLibrary;
+            notInLibraryLightness = lightness;
+        } else {
+            ++inLibrary;
+            inLibraryLightness = std::min(inLibraryLightness, lightness);
+            EXPECT_FALSE(pItem->data(0, Qt::ForegroundRole).isValid()) << text;
+        }
+    }
+    // The hot cue row and the history row; the add row.
+    EXPECT_EQ(2, inLibrary);
+    EXPECT_EQ(1, notInLibrary);
+    // The light text of the dialog (#ddd).
+    EXPECT_GT(inLibraryLightness, 200);
+    // Grey, but lighter than a disabled item: the DJ can tick it.
+    EXPECT_LT(notInLibraryLightness, inLibraryLightness - 20);
+    EXPECT_GT(notInLibraryLightness, 140);
+    delete pDialog;
+    QApplication::setPalette(appPalette);
 }
 
 // The buttons of a level column show their whole text.

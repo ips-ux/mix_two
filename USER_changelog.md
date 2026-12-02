@@ -22,6 +22,15 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
+### Update from stick: tracks that are not in the library are easier to read
+
+In the Update from stick dialog, the rows of tracks that are not in your
+library are now light grey. Before, they had the dark grey of a row that
+you cannot use. You can tick these rows to add the tracks. The rows of
+tracks in your library have the normal text colour.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
 ### Drill-in sidebar: a deleted list behind the Categories page
 
 You closed Mix Two on the Categories page, and the saved list of the Library
