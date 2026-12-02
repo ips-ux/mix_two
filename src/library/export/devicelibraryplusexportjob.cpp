@@ -29,6 +29,7 @@
 #include "library/rekordbox/legacyfromdlp.h"
 #include "library/rekordbox/stickupdate.h"
 #include "library/rekordbox/mysettings.h"
+#include "library/tags/tagexport.h"
 #include "library/trackcollection.h"
 #include "library/trackcollectionmanager.h"
 #include "library/trackset/crate/crate.h"
@@ -227,6 +228,7 @@ void DeviceLibraryPlusExportJob::loadIds() {
     m_crateIds.clear();
     m_playlistIdsAndNames.clear();
     m_hotCueBankLists.clear();
+    m_myTags = rekordbox::DlpExportMyTags();
     m_loadError.clear();
 
     TrackCollection* pCollection = m_pTrackCollectionManager->internalCollection();
@@ -371,6 +373,18 @@ void DeviceLibraryPlusExportJob::loadIds() {
                     return result;
                 };
         m_hotCueBankLists = listsIn(HotCueBankDao::kTopLevel);
+    }
+    // End of AI-generated text.
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    // The tag levels and the tags of every track of the export, for the My
+    // Tag tables of the stick.
+    {
+        QList<TrackId> exportedIds;
+        exportedIds.reserve(m_trackEntries.size());
+        for (const TrackEntry& entry : std::as_const(m_trackEntries)) {
+            exportedIds.append(entry.id);
+        }
+        m_myTags = mixxx::myTagsForExport(pCollection->getTagDao(), exportedIds);
     }
     // End of AI-generated text.
     std::sort(m_crateIds.begin(), m_crateIds.end());
@@ -763,6 +777,12 @@ void DeviceLibraryPlusExportJob::run() {
     }
     // AI-generated (Claude Code). Start of AI-generated text.
     if (!exporter.exportHotCueBankLists(m_hotCueBankLists, &error)) {
+        emit failed(messageOrDefault(error));
+        return;
+    }
+    // End of AI-generated text.
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    if (!exporter.exportMyTags(m_myTags, &error)) {
         emit failed(messageOrDefault(error));
         return;
     }

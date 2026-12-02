@@ -1718,4 +1718,45 @@ TEST_F(DeviceLibraryPlusExportJobTest, ExportsHotCueBankListsWithTheirTracks) {
 }
 // End of AI-generated text.
 
+// AI-generated (Hermes implementer subagent). Start of AI-generated text.
+// The job reads the tags in the main thread and writes them as My Tag after
+// the tracks: the tag of the exported track is linked to its row.
+TEST_F(DeviceLibraryPlusExportJobTest, ExportsTheTagsAsMyTag) {
+    TrackPointer pTrack = addTrack(QStringLiteral("artist.mp3"), QStringLiteral("a"));
+    ASSERT_TRUE(pTrack);
+    storeWaveform(pTrack);
+    TagDao& tags = internalCollection()->tagDao();
+    const QList<TagLevel> levels = tags.levels();
+    ASSERT_FALSE(levels.isEmpty());
+    const int house = tags.createTag(levels[0].id, QStringLiteral("House"));
+    ASSERT_GT(house, 0);
+    ASSERT_TRUE(tags.setTrackTag({pTrack->getId()}, house, true));
+    PlaylistDAO& playlists = internalCollection()->getPlaylistDAO();
+    const int playlistId = playlists.createPlaylist(QStringLiteral("Tag Playlist"));
+    ASSERT_GE(playlistId, 0);
+    ASSERT_TRUE(playlists.appendTracksToPlaylist({pTrack->getId()}, playlistId));
+
+    DeviceLibraryPlusExportRequest jobRequest = request();
+    jobRequest.playlistIds = {playlistId};
+    const Outcome outcome = runJob(jobRequest);
+    ASSERT_TRUE(outcome.finished);
+    ASSERT_EQ(1, outcome.completedCount) << qPrintable(outcome.failure);
+
+    QString error;
+    auto pDb = DeviceLibraryPlusDb::open(m_stick.path(), &error);
+    ASSERT_TRUE(pDb) << qPrintable(error);
+    qint64 houseId = 0;
+    for (const rekordbox::DlpMyTag& row : pDb->listMyTags()) {
+        if (row.parentId == 1 && row.name == QStringLiteral("House")) {
+            houseId = row.id;
+        }
+    }
+    ASSERT_GT(houseId, 4);
+    const QList<DlpContentRef> contents = pDb->listContents();
+    ASSERT_EQ(1, contents.size());
+    const QList<QPair<qint64, qint64>> links{qMakePair(houseId, contents[0].id)};
+    EXPECT_EQ(links, pDb->listMyTagContents());
+}
+// End of AI-generated text.
+
 } // namespace mixxx

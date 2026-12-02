@@ -2783,5 +2783,296 @@ TEST_F(DeviceLibraryPlusExporterTest, HotCueBankListRemovesItsOldArtwork) {
 }
 // End of AI-generated text.
 
+// AI-generated (Hermes implementer subagent). Start of AI-generated text.
+namespace {
+
+/// The My Tag rows of a stick: "sequenceNo|name|attribute|parent" by parent
+/// and sequenceNo. Tag IDs are random on a rekordbox stick, so the categories
+/// show their ID in the parent column of their tags only.
+const QString kMyTagSql = QStringLiteral(
+        "SELECT sequenceNo, name, attribute, myTag_id_parent FROM myTag "
+        "ORDER BY myTag_id_parent, sequenceNo");
+/// The links: "content_id|tag name" by content, then category and place.
+const QString kMyTagLinksSql = QStringLiteral(
+        "SELECT c.content_id, t.name FROM myTag_content c "
+        "JOIN myTag t ON t.myTag_id = c.myTag_id "
+        "ORDER BY c.content_id, t.myTag_id_parent, t.sequenceNo");
+
+DlpExportMyTags twoLevelsThreeTags(TrackId a, TrackId b, TrackId skipped) {
+    DlpExportMyTags tags;
+    tags.levels = {
+            DlpExportTagLevel{QStringLiteral("Genre"),
+                    {QStringLiteral("House"), QStringLiteral("Techno")}},
+            DlpExportTagLevel{QStringLiteral("Components"), {QStringLiteral("Vocal")}},
+    };
+    tags.trackTags.insert(a, {DlpExportTagRef{0, 0}, DlpExportTagRef{1, 0}});
+    tags.trackTags.insert(b, {DlpExportTagRef{0, 1}});
+    if (skipped.isValid()) {
+        tags.trackTags.insert(skipped, {DlpExportTagRef{0, 1}});
+    }
+    return tags;
+}
+
+} // namespace
+
+// A library with 2 levels and 3 tags: two category rows (IDs 1 and 2, as
+// rekordbox), three tag rows under them, links for the exported tracks only.
+// A second export with other tags replaces the links and adds no rows.
+TEST_F(DeviceLibraryPlusExporterTest, MyTagWritesCategoriesTagsAndLinks) {
+    TrackPointer pA = makeTrack(toComputer(QStringLiteral("artist.mp3"), "a"), 1);
+    TrackPointer pB = makeTrack(toComputer(QStringLiteral("all.mp3"), "b"), 2);
+    const DlpExportTrack skippedItem = oggItem(toComputer(kOggFile, "c"), 3);
+    QList<DlpTrackResult> results;
+    {
+        auto pDb = newDb();
+        ASSERT_TRUE(pDb);
+        DeviceLibraryPlusExporter exporter(pDb.get(), options());
+        QString error;
+        ASSERT_TRUE(exporter.prepare(&error)) << qPrintable(error);
+        results.append(exporter.exportTrack(itemFor(pA)));
+        results.append(exporter.exportTrack(itemFor(pB)));
+        results.append(exporter.exportTrack(skippedItem));
+        ASSERT_TRUE(exporter.exportMyTags(
+                twoLevelsThreeTags(pA->getId(), pB->getId(), skippedItem.pTrack->getId()),
+                &error))
+                << qPrintable(error);
+        ASSERT_TRUE(exporter.finish(&error)) << qPrintable(error);
+    }
+    ASSERT_TRUE(results[0].contentId);
+    ASSERT_TRUE(results[1].contentId);
+    ASSERT_FALSE(results[2].contentId);
+    const QString idA = QString::number(*results[0].contentId);
+    const QString idB = QString::number(*results[1].contentId);
+    {
+        StickLibrary library(stickRoot());
+        ASSERT_TRUE(library.isValid()) << qPrintable(library.error());
+        EXPECT_EQ((QStringList{
+                          QStringLiteral("0|Genre|1|0"),
+                          QStringLiteral("1|Components|1|0"),
+                          QStringLiteral("0|House|0|1"),
+                          QStringLiteral("1|Techno|0|1"),
+                          QStringLiteral("0|Vocal|0|2"),
+                  }),
+                library.rows(kMyTagSql));
+        EXPECT_EQ((QStringList{QStringLiteral("1"), QStringLiteral("2")}),
+                library.rows(QStringLiteral(
+                        "SELECT myTag_id FROM myTag WHERE myTag_id_parent = 0 "
+                        "ORDER BY myTag_id")));
+        // Tag IDs never meet the category IDs 1-4.
+        EXPECT_EQ(QStringLiteral("0"),
+                library.value(QStringLiteral(
+                        "SELECT count(*) FROM myTag WHERE myTag_id_parent <> 0 "
+                        "AND myTag_id <= 4")));
+        EXPECT_EQ((QStringList{
+                          QStringLiteral("%1|House").arg(idA),
+                          QStringLiteral("%1|Vocal").arg(idA),
+                          QStringLiteral("%1|Techno").arg(idB),
+                  }),
+                library.rows(kMyTagLinksSql));
+        // The export does not change the My Tag master DB ID.
+        EXPECT_EQ(QString::number(kMasterDbId),
+                library.value(QStringLiteral("SELECT myTagMasterDBID FROM property")));
+    }
+
+    // Second export: track A only, now with Techno. B keeps its link.
+    {
+        auto pDb = openDb();
+        ASSERT_TRUE(pDb);
+        DeviceLibraryPlusExporter exporter(pDb.get(), options());
+        QString error;
+        ASSERT_TRUE(exporter.prepare(&error)) << qPrintable(error);
+        ASSERT_TRUE(exporter.exportTrack(itemFor(pA)).contentId);
+        DlpExportMyTags tags = twoLevelsThreeTags(pA->getId(), pB->getId(), TrackId());
+        tags.trackTags.insert(pA->getId(), {DlpExportTagRef{0, 1}});
+        ASSERT_TRUE(exporter.exportMyTags(tags, &error)) << qPrintable(error);
+        ASSERT_TRUE(exporter.finish(&error)) << qPrintable(error);
+    }
+    StickLibrary library(stickRoot());
+    ASSERT_TRUE(library.isValid()) << qPrintable(library.error());
+    EXPECT_EQ(QStringLiteral("5"), library.value(QStringLiteral("SELECT count(*) FROM myTag")));
+    EXPECT_EQ((QStringList{
+                      QStringLiteral("%1|Techno").arg(idA),
+                      QStringLiteral("%1|Techno").arg(idB),
+              }),
+            library.rows(kMyTagLinksSql));
+}
+
+// A stick that rekordbox wrote has its own My Tag rows (values as rekordbox
+// writes them: categories 1-4 with attribute 1, tags with random IDs, some
+// above INT_MAX). The export merges by name in a category: a tag of the same
+// name keeps its row and ID, the library's names and order win, rekordbox's
+// other tags stay after them, and the links of tracks that the export does
+// not bring stay.
+TEST_F(DeviceLibraryPlusExporterTest, MyTagMergesWithRekordboxRowsByName) {
+    qint64 theirContentId = 0;
+    {
+        auto pDb = newDb(kOtherMasterDbId);
+        ASSERT_TRUE(pDb);
+        DlpContent other;
+        other.title = QStringLiteral("Their Track");
+        other.path = QStringLiteral("/Contents/theirs.mp3");
+        other.fileName = QStringLiteral("theirs.mp3");
+        other.fileSize = 5;
+        other.fileType = 1;
+        other.masterDbId = kOtherMasterDbId;
+        other.masterContentId = 77;
+        theirContentId = pDb->addContent(other);
+        ASSERT_GT(theirContentId, 0);
+        const QList<DlpMyTag> rows{
+                DlpMyTag{1, 0, 0, QStringLiteral("Genre"), 1},
+                DlpMyTag{2, 0, 1, QStringLiteral("Components"), 1},
+                DlpMyTag{3, 0, 2, QStringLiteral("Situation"), 1},
+                DlpMyTag{4, 0, 3, QStringLiteral("Untitled Column"), 1},
+                DlpMyTag{3029741607, 1, 0, QStringLiteral("Acid House"), 0},
+                DlpMyTag{166412561, 1, 1, QStringLiteral("Techno"), 0},
+                DlpMyTag{747317176, 2, 0, QStringLiteral("Vocal"), 0},
+                DlpMyTag{2700525531, 3, 0, QStringLiteral("Peak Time"), 0},
+        };
+        for (const DlpMyTag& row : rows) {
+            ASSERT_EQ(row.id, pDb->addMyTag(row)) << qPrintable(row.name);
+        }
+        pDb->setMyTagContents(theirContentId, {3029741607, 2700525531});
+        QString error;
+        ASSERT_TRUE(pDb->save(&error)) << qPrintable(error);
+    }
+    TrackPointer pA = makeTrack(toComputer(QStringLiteral("artist.mp3"), "a"), 1);
+    std::optional<qint64> idA;
+    {
+        auto pDb = openDb();
+        ASSERT_TRUE(pDb);
+        DeviceLibraryPlusExporter exporter(pDb.get(), options());
+        QString error;
+        ASSERT_TRUE(exporter.prepare(&error)) << qPrintable(error);
+        idA = exporter.exportTrack(itemFor(pA)).contentId;
+        ASSERT_TRUE(idA);
+        DlpExportMyTags tags;
+        tags.levels = {
+                DlpExportTagLevel{QStringLiteral("Genre"),
+                        {QStringLiteral("Techno"), QStringLiteral("House")}},
+                // Mix Two calls level 2 "Parts": the category gets the name.
+                // "VOCAL" matches the stick's "Vocal", which keeps its spelling.
+                DlpExportTagLevel{QStringLiteral("Parts"), {QStringLiteral("VOCAL")}},
+        };
+        tags.trackTags.insert(pA->getId(), {DlpExportTagRef{0, 0}, DlpExportTagRef{1, 0}});
+        ASSERT_TRUE(exporter.exportMyTags(tags, &error)) << qPrintable(error);
+        ASSERT_TRUE(exporter.finish(&error)) << qPrintable(error);
+    }
+    StickLibrary library(stickRoot());
+    ASSERT_TRUE(library.isValid()) << qPrintable(library.error());
+    EXPECT_EQ((QStringList{
+                      QStringLiteral("0|Genre|1|0"),
+                      QStringLiteral("1|Parts|1|0"),
+                      QStringLiteral("2|Situation|1|0"),
+                      QStringLiteral("3|Untitled Column|1|0"),
+                      QStringLiteral("0|Techno|0|1"),
+                      QStringLiteral("1|House|0|1"),
+                      QStringLiteral("2|Acid House|0|1"),
+                      QStringLiteral("0|Vocal|0|2"),
+                      QStringLiteral("0|Peak Time|0|3"),
+              }),
+            library.rows(kMyTagSql));
+    // Same name, same row: the IDs of rekordbox stay.
+    EXPECT_EQ(QStringLiteral("166412561"),
+            library.value(QStringLiteral("SELECT myTag_id FROM myTag WHERE name = 'Techno'")));
+    EXPECT_EQ(QStringLiteral("747317176"),
+            library.value(QStringLiteral("SELECT myTag_id FROM myTag WHERE name = 'Vocal'")));
+    // A new tag gets an ID above all IDs on the stick.
+    EXPECT_EQ(QStringLiteral("1"),
+            library.value(QStringLiteral(
+                    "SELECT myTag_id > 3029741607 FROM myTag WHERE name = 'House'")));
+    EXPECT_EQ((QStringList{
+                      QStringLiteral("%1|Acid House").arg(theirContentId),
+                      QStringLiteral("%1|Peak Time").arg(theirContentId),
+                      QStringLiteral("%1|Techno").arg(*idA),
+                      QStringLiteral("%1|Vocal").arg(*idA),
+              }),
+            library.rows(kMyTagLinksSql));
+}
+
+// A library with no levels leaves the My Tag rows of the stick as they are.
+TEST_F(DeviceLibraryPlusExporterTest, MyTagWithNoLevelsKeepsTheRowsOfTheStick) {
+    {
+        auto pDb = newDb(kOtherMasterDbId);
+        ASSERT_TRUE(pDb);
+        ASSERT_EQ(1, pDb->addMyTag(DlpMyTag{1, 0, 0, QStringLiteral("Genre"), 1}));
+        ASSERT_EQ(3029741607,
+                pDb->addMyTag(DlpMyTag{3029741607, 1, 0, QStringLiteral("Acid House"), 0}));
+        QString error;
+        ASSERT_TRUE(pDb->save(&error)) << qPrintable(error);
+    }
+    TrackPointer pA = makeTrack(toComputer(QStringLiteral("artist.mp3"), "a"), 1);
+    {
+        auto pDb = openDb();
+        ASSERT_TRUE(pDb);
+        DeviceLibraryPlusExporter exporter(pDb.get(), options());
+        QString error;
+        ASSERT_TRUE(exporter.prepare(&error)) << qPrintable(error);
+        ASSERT_TRUE(exporter.exportTrack(itemFor(pA)).contentId);
+        ASSERT_TRUE(exporter.exportMyTags(DlpExportMyTags{}, &error)) << qPrintable(error);
+        ASSERT_TRUE(exporter.finish(&error)) << qPrintable(error);
+    }
+    StickLibrary library(stickRoot());
+    ASSERT_TRUE(library.isValid()) << qPrintable(library.error());
+    EXPECT_EQ((QStringList{
+                      QStringLiteral("0|Genre|1|0"),
+                      QStringLiteral("0|Acid House|0|1"),
+              }),
+            library.rows(kMyTagSql));
+}
+
+// The My Tag rows read back, with IDs above INT_MAX.
+TEST_F(DeviceLibraryPlusExporterTest, MyTagRowsReadBack) {
+    auto pDb = newDb();
+    ASSERT_TRUE(pDb);
+    ASSERT_EQ(1, pDb->addMyTag(DlpMyTag{1, 0, 0, QStringLiteral("Genre"), 1}));
+    ASSERT_EQ(4020618460,
+            pDb->addMyTag(DlpMyTag{4020618460, 1, 0, QStringLiteral("Electro House"), 0}));
+    pDb->setMyTagContents(5, {4020618460});
+    const QList<DlpMyTag> rows = pDb->listMyTags();
+    ASSERT_EQ(2, rows.size());
+    EXPECT_EQ(4020618460, rows[1].id);
+    EXPECT_EQ(1, rows[1].parentId);
+    EXPECT_EQ(QStringLiteral("Electro House"), rows[1].name);
+    EXPECT_EQ(1, rows[0].attribute);
+    const QList<QPair<qint64, qint64>> links{qMakePair(qint64{4020618460}, qint64{5})};
+    EXPECT_EQ(links, pDb->listMyTagContents());
+}
+
+// A skipped track that keeps its older row in the playlists also keeps the
+// links of that row: the export does not know the tags of the stick copy.
+TEST_F(DeviceLibraryPlusExporterTest, MyTagSkippedTrackKeepsItsLinks) {
+    TrackPointer pA = makeTrack(toComputer(QStringLiteral("artist.mp3"), "a"), 1);
+    const auto exportA = [&](const DlpExportMyTags& tags) {
+        auto pDb = openDb();
+        ASSERT_TRUE(pDb);
+        DeviceLibraryPlusExporter exporter(pDb.get(), options());
+        QString error;
+        ASSERT_TRUE(exporter.prepare(&error)) << qPrintable(error);
+        exporter.exportTrack(itemFor(pA));
+        ASSERT_TRUE(exporter.exportMyTags(tags, &error)) << qPrintable(error);
+        ASSERT_TRUE(exporter.finish(&error)) << qPrintable(error);
+    };
+    {
+        auto pDb = newDb();
+        ASSERT_TRUE(pDb);
+        QString error;
+        ASSERT_TRUE(pDb->save(&error)) << qPrintable(error);
+    }
+    exportA(twoLevelsThreeTags(pA->getId(), TrackId(), TrackId()));
+    // The music drive is not connected for the second export; Mix Two now
+    // has no tags on the track.
+    ASSERT_TRUE(QFile::remove(pA->getLocation()));
+    DlpExportMyTags tags = twoLevelsThreeTags(pA->getId(), TrackId(), TrackId());
+    tags.trackTags.clear();
+    exportA(tags);
+    StickLibrary library(stickRoot());
+    ASSERT_TRUE(library.isValid()) << qPrintable(library.error());
+    EXPECT_EQ(QStringLiteral("House,Vocal"),
+            library.value(QStringLiteral(
+                    "SELECT group_concat(name) FROM (SELECT t.name FROM myTag_content c "
+                    "JOIN myTag t ON t.myTag_id = c.myTag_id ORDER BY t.myTag_id_parent)")));
+}
+// End of AI-generated text.
+
 } // namespace rekordbox
 } // namespace mixxx

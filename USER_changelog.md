@@ -21,6 +21,18 @@ Writing rules for this file (ASD-STE100):
 
 ## Unreleased (2026-10-27)
 
+<!-- AI-generated (Hermes implementer subagent). Start of AI-generated text. -->
+### My Tag goes to the stick
+
+The export to a Device Library Plus stick now writes your tags as rekordbox
+My Tag. Tag levels 1 to 4 become the four My Tag categories, with all their
+tags. Each exported track gets its tags. A fifth level stays on the computer.
+When the stick has a tag with the same name, Mix Two uses that tag. Capital
+letters do not change the match, and the stick keeps its spelling. Tags that
+only the stick has stay on the stick. A track that the export skips keeps its
+old tags on the stick.
+<!-- End of AI-generated text. -->
+
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Drill-in sidebar: the DDJ-800 BROWSE knob and BACK
 

@@ -107,6 +107,19 @@ struct DlpPlaylistRef {
 };
 // End of AI-generated text.
 
+// AI-generated (Hermes implementer subagent). Start of AI-generated text.
+/// Mix Two: one row of the `myTag` table. rekordbox writes a category with
+/// `myTag_id` 1-4, `parentId` 0 and `attribute` 1, and a tag with the ID of
+/// its category as `parentId` and `attribute` 0. IDs can be above INT_MAX.
+struct DlpMyTag {
+    qint64 id = 0;
+    qint64 parentId = 0;
+    int sequenceNo = 0;
+    QString name;
+    int attribute = 0;
+};
+// End of AI-generated text.
+
 // AI-generated (Claude Code). Start of AI-generated text.
 /// Mix Two: one row of the `cue` table, for a bank of a hot cue bank list.
 /// The columns that it does not name are NULL.
@@ -375,6 +388,23 @@ class DeviceLibraryPlusDb {
     /// then adds a cue row and an entry for each bank. The int is the
     /// sequence number of the entry.
     void setHotCueBankListCues(qint64 listId, const QList<QPair<int, DlpCue>>& cues);
+    // End of AI-generated text.
+
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    /// The rows of `myTag`, by parent, then by `sequenceNo`.
+    QList<DlpMyTag> listMyTags();
+    /// Adds a `myTag` row with the ID of `row`. Returns the ID, or 0 on an
+    /// error (for example when the ID is in use).
+    qint64 addMyTag(const DlpMyTag& row);
+    /// Writes the parent, `sequenceNo`, name and attribute of the row with
+    /// the ID of `row`.
+    void updateMyTag(const DlpMyTag& row);
+    /// The `myTag_content` rows as (myTag_id, content_id), by content, then
+    /// by tag.
+    QList<QPair<qint64, qint64>> listMyTagContents();
+    /// Replaces the `myTag_content` rows of a content row with one row for
+    /// each ID of `myTagIds`.
+    void setMyTagContents(qint64 contentId, const QList<qint64>& myTagIds);
     // End of AI-generated text.
 
   protected:

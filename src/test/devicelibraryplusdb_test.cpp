@@ -16,6 +16,7 @@
 #include <QtEndian>
 #include <functional>
 #include <initializer_list>
+#include <iostream>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -2249,6 +2250,55 @@ TEST_F(DeviceLibraryPlusDbTest, ReferenceStickOpens) {
     EXPECT_EQ(timeBefore, QFileInfo(libraryFile).lastModified());
     EXPECT_EQ(treeBefore, treeOf(libraryFolder));
 }
+
+// AI-generated (Hermes implementer subagent). Start of AI-generated text.
+TEST_F(DeviceLibraryPlusDbTest, ReferenceStickPrintsMyTag) {
+    // Prints the My Tag rows of a stick that rekordbox made, to learn the
+    // values rekordbox writes. The stick is only read (open() copies it):
+    //   MIXTWO_DLP_REFERENCE=<stick root> mixxx-test --gtest_filter=*ReferenceStickPrintsMyTag*
+    const QString referenceRoot = qEnvironmentVariable("MIXTWO_DLP_REFERENCE");
+    if (referenceRoot.isEmpty()) {
+        GTEST_SKIP() << "MIXTWO_DLP_REFERENCE is not set.";
+    }
+    QString error;
+    auto pDb = DeviceLibraryPlusDb::open(referenceRoot, &error);
+    ASSERT_TRUE(pDb) << qPrintable(error);
+    sqlite3* pHandle = handleOf(*pDb);
+    const char* const queries[] = {
+            "SELECT myTag_id || '|' || ifnull(sequenceNo,'NULL') || '|' || "
+            "ifnull(name,'NULL') || '|' || ifnull(attribute,'NULL') || '|' || "
+            "ifnull(myTag_id_parent,'NULL') FROM myTag ORDER BY myTag_id_parent, sequenceNo",
+            "SELECT myTag_id || '|' || content_id FROM myTag_content ORDER BY content_id",
+            "SELECT ifnull(myTagMasterDBID,'NULL') || '|' || ifnull(deviceName,'') || '|' || "
+            "ifnull(dbVersion,'') FROM property",
+            "SELECT * FROM menuItem",
+            "SELECT * FROM category",
+            "SELECT * FROM sort",
+            "SELECT sql FROM sqlite_master WHERE name IN ('menuItem','category','sort')",
+            "SELECT COUNT(*) FROM content",
+            "SELECT content_id || '|' || ifnull(masterDbId,'') || '|' || "
+            "ifnull(masterContentId,'') || '|' || ifnull(title,'') FROM content LIMIT 20",
+    };
+    for (const char* sql : queries) {
+        std::cout << "== " << sql << "\n";
+        sqlite3_stmt* pStatement = nullptr;
+        if (sqlite3_prepare_v2(pHandle, sql, -1, &pStatement, nullptr) != SQLITE_OK) {
+            std::cout << "  error: " << sqlite3_errmsg(pHandle) << "\n";
+            continue;
+        }
+        while (sqlite3_step(pStatement) == SQLITE_ROW) {
+            std::cout << " ";
+            for (int i = 0; i < sqlite3_column_count(pStatement); ++i) {
+                const unsigned char* pText = sqlite3_column_text(pStatement, i);
+                std::cout << " " << sqlite3_column_name(pStatement, i) << "="
+                          << (pText ? reinterpret_cast<const char*>(pText) : "NULL");
+            }
+            std::cout << "\n";
+        }
+        sqlite3_finalize(pStatement);
+    }
+}
+// End of AI-generated text.
 
 // AI-generated (Claude Code). Start of AI-generated text.
 TEST_F(DeviceLibraryPlusDbTest, SaveWritesTheFileThatOpenRead) {

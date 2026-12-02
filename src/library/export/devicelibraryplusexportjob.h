@@ -179,6 +179,10 @@ class DeviceLibraryPlusExportJob : public QThread {
     /// The hot cue bank lists of the library, with their banks and artwork.
     QList<rekordbox::DlpExportHotCueBankList> m_hotCueBankLists;
     // End of AI-generated text.
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    /// The tag levels and the tags of the tracks of the export, for My Tag.
+    rekordbox::DlpExportMyTags m_myTags;
+    // End of AI-generated text.
     /// The reason that loadIds() could not read the library, else empty.
     QString m_loadError;
 

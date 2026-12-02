@@ -412,6 +412,7 @@ DlpTrackResult DeviceLibraryPlusExporter::commitTrack(
         if (item.pTrack && item.pTrack->getId().isValid()) {
             if (const std::optional<qint64> rowId = olderRowOf(*item.pTrack)) {
                 m_exportedContentIds.insert(item.pTrack->getId(), *rowId);
+                m_skippedTracksWithOlderRow.insert(item.pTrack->getId());
                 result.warnings.append(olderCopyMessage());
             }
         }
@@ -588,6 +589,9 @@ DlpTrackResult DeviceLibraryPlusExporter::commitTrack(
     row.imageId = content.imageId;
     remember(row);
     m_exportedContentIds.insert(track.getId(), contentId);
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    m_skippedTracksWithOlderRow.remove(track.getId());
+    // End of AI-generated text.
     // AI-generated (Claude Code). Start of AI-generated text.
     m_hotCuesOfTracks.insert(track.getId(),
             TrackHotCues{prepared.hotCues, prepared.timingOffsetMs.value_or(0)});
@@ -639,6 +643,132 @@ bool DeviceLibraryPlusExporter::exportHotCueBankLists(
     }
     return true;
 }
+
+// AI-generated (Hermes implementer subagent). Start of AI-generated text.
+bool DeviceLibraryPlusExporter::exportMyTags(
+        const DlpExportMyTags& tags, QString* pErrorMessage) {
+    if (!m_pDb->lastErrorMessage().isEmpty()) {
+        return failWithDbError(pErrorMessage);
+    }
+    // The stick has four categories, with the IDs 1-4.
+    constexpr int kCategoryCount = 4;
+    const QList<DlpMyTag> stickRows = m_pDb->listMyTags();
+    if (!m_pDb->lastErrorMessage().isEmpty()) {
+        return failWithDbError(pErrorMessage);
+    }
+    // A new tag gets an ID above all IDs of the stick, so it never meets a
+    // category ID or a random ID of rekordbox.
+    qint64 maxId = kCategoryCount;
+    QSet<qint64> categoryIds;
+    for (const DlpMyTag& row : stickRows) {
+        maxId = std::max(maxId, row.id);
+        if (row.parentId == 0) {
+            categoryIds.insert(row.id);
+        }
+    }
+
+    const int levelCount = std::min(static_cast<int>(tags.levels.size()), kCategoryCount);
+    // The `myTag_id` of each tag of each level.
+    QList<QList<qint64>> tagIds;
+    for (int level = 0; level < levelCount; ++level) {
+        const DlpExportTagLevel& exported = tags.levels[level];
+        const qint64 categoryId = level + 1;
+        // The name of the level wins.
+        const DlpMyTag category{categoryId, 0, level, exported.name, 1};
+        if (categoryIds.contains(categoryId)) {
+            m_pDb->updateMyTag(category);
+        } else if (m_pDb->addMyTag(category) != categoryId) {
+            return failWithDbError(pErrorMessage);
+        }
+        if (!m_pDb->lastErrorMessage().isEmpty()) {
+            return failWithDbError(pErrorMessage);
+        }
+
+        // The tags of the stick in this category, in their order. A name
+        // matches without regard to case; the stick keeps its spelling.
+        QList<DlpMyTag> stickTags;
+        QHash<QString, int> stickTagByName;
+        for (const DlpMyTag& row : stickRows) {
+            if (row.parentId == categoryId && row.id != categoryId) {
+                const QString key = row.name.toCaseFolded();
+                if (!stickTagByName.contains(key)) {
+                    stickTagByName.insert(key, static_cast<int>(stickTags.size()));
+                }
+                stickTags.append(row);
+            }
+        }
+        QSet<qint64> matchedIds;
+        QHash<QString, qint64> idsOfThisExport;
+        QList<qint64> idsOfLevel;
+        int sequenceNo = 0;
+        for (const QString& name : exported.tagNames) {
+            const QString key = name.toCaseFolded();
+            // Two tags of one level with the same name share one row.
+            const auto doneIt = idsOfThisExport.constFind(key);
+            if (doneIt != idsOfThisExport.constEnd()) {
+                idsOfLevel.append(doneIt.value());
+                continue;
+            }
+            const auto stickIt = stickTagByName.constFind(key);
+            if (stickIt != stickTagByName.constEnd()) {
+                DlpMyTag row = stickTags[stickIt.value()];
+                row.sequenceNo = sequenceNo++;
+                row.attribute = 0;
+                m_pDb->updateMyTag(row);
+                matchedIds.insert(row.id);
+                idsOfThisExport.insert(key, row.id);
+                idsOfLevel.append(row.id);
+            } else {
+                const qint64 id = ++maxId;
+                if (m_pDb->addMyTag(DlpMyTag{id, categoryId, sequenceNo++, name, 0}) != id) {
+                    return failWithDbError(pErrorMessage);
+                }
+                idsOfThisExport.insert(key, id);
+                idsOfLevel.append(id);
+            }
+            if (!m_pDb->lastErrorMessage().isEmpty()) {
+                return failWithDbError(pErrorMessage);
+            }
+        }
+        // The other tags of the stick stay, after the tags of the library.
+        for (DlpMyTag row : std::as_const(stickTags)) {
+            if (matchedIds.contains(row.id)) {
+                continue;
+            }
+            row.sequenceNo = sequenceNo++;
+            m_pDb->updateMyTag(row);
+            if (!m_pDb->lastErrorMessage().isEmpty()) {
+                return failWithDbError(pErrorMessage);
+            }
+        }
+        tagIds.append(idsOfLevel);
+    }
+
+    // The links of the tracks that this export wrote. A skipped track keeps
+    // the links of its older row.
+    for (auto it = m_exportedContentIds.constBegin(); it != m_exportedContentIds.constEnd(); ++it) {
+        if (m_skippedTracksWithOlderRow.contains(it.key())) {
+            continue;
+        }
+        QList<qint64> ids;
+        for (const DlpExportTagRef& ref : tags.trackTags.value(it.key())) {
+            if (ref.level < 0 || ref.level >= tagIds.size() || ref.tag < 0 ||
+                    ref.tag >= tagIds[ref.level].size()) {
+                continue;
+            }
+            const qint64 id = tagIds[ref.level][ref.tag];
+            if (!ids.contains(id)) {
+                ids.append(id);
+            }
+        }
+        m_pDb->setMyTagContents(it.value(), ids);
+        if (!m_pDb->lastErrorMessage().isEmpty()) {
+            return failWithDbError(pErrorMessage);
+        }
+    }
+    return true;
+}
+// End of AI-generated text.
 
 bool DeviceLibraryPlusExporter::writeHotCueBankList(
         const DlpExportHotCueBankList& list, qint64 parentId) {

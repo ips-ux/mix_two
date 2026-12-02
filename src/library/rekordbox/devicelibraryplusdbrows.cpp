@@ -930,5 +930,110 @@ void DeviceLibraryPlusDb::setHotCueBankListCues(
 }
 // End of AI-generated text.
 
+// AI-generated (Hermes implementer subagent). Start of AI-generated text.
+QList<DlpMyTag> DeviceLibraryPlusDb::listMyTags() {
+    NamedStatement select(m_pDb,
+            "SELECT myTag_id, myTag_id_parent, sequenceNo, name, attribute FROM myTag "
+            "ORDER BY myTag_id_parent, sequenceNo, myTag_id");
+    QList<DlpMyTag> rows;
+    while (true) {
+        switch (select.step()) {
+        case NamedStatement::Result::Row: {
+            DlpMyTag row;
+            row.id = select.columnInt(0);
+            row.parentId = select.columnIsNull(1) ? 0 : select.columnInt(1);
+            row.sequenceNo = select.columnIsNull(2) ? 0 : static_cast<int>(select.columnInt(2));
+            row.name = select.columnIsNull(3) ? QString() : select.columnText(3);
+            row.attribute = select.columnIsNull(4) ? 0 : static_cast<int>(select.columnInt(4));
+            rows.append(row);
+            break;
+        }
+        case NamedStatement::Result::Done:
+            return rows;
+        case NamedStatement::Result::Error:
+            failChange(select.error());
+            return {};
+        }
+    }
+}
+
+qint64 DeviceLibraryPlusDb::addMyTag(const DlpMyTag& row) {
+    NamedStatement add(m_pDb,
+            "INSERT INTO myTag(myTag_id, sequenceNo, name, attribute, myTag_id_parent) "
+            "VALUES (:id, :sequenceNo, :name, :attribute, :parent)");
+    add.bindInt(":id", row.id);
+    add.bindInt(":sequenceNo", row.sequenceNo);
+    add.bindText(":name", row.name);
+    add.bindInt(":attribute", row.attribute);
+    add.bindInt(":parent", row.parentId);
+    if (add.step() != NamedStatement::Result::Done) {
+        failChange(add.error());
+        return 0;
+    }
+    return row.id;
+}
+
+void DeviceLibraryPlusDb::updateMyTag(const DlpMyTag& row) {
+    NamedStatement update(m_pDb,
+            "UPDATE myTag SET sequenceNo = :sequenceNo, name = :name, "
+            "attribute = :attribute, myTag_id_parent = :parent WHERE myTag_id = :id");
+    update.bindInt(":id", row.id);
+    update.bindInt(":sequenceNo", row.sequenceNo);
+    update.bindText(":name", row.name);
+    update.bindInt(":attribute", row.attribute);
+    update.bindInt(":parent", row.parentId);
+    if (update.step() != NamedStatement::Result::Done) {
+        failChange(update.error());
+    }
+}
+
+QList<QPair<qint64, qint64>> DeviceLibraryPlusDb::listMyTagContents() {
+    NamedStatement select(m_pDb,
+            "SELECT myTag_id, content_id FROM myTag_content ORDER BY content_id, myTag_id");
+    QList<QPair<qint64, qint64>> rows;
+    while (true) {
+        switch (select.step()) {
+        case NamedStatement::Result::Row:
+            rows.append(qMakePair(select.columnInt(0), select.columnInt(1)));
+            break;
+        case NamedStatement::Result::Done:
+            return rows;
+        case NamedStatement::Result::Error:
+            failChange(select.error());
+            return {};
+        }
+    }
+}
+
+void DeviceLibraryPlusDb::setMyTagContents(qint64 contentId, const QList<qint64>& myTagIds) {
+    Savepoint savepoint(m_pDb);
+    if (!savepoint.isOpen()) {
+        failChange(savepoint.error());
+        return;
+    }
+    {
+        NamedStatement remove(m_pDb, "DELETE FROM myTag_content WHERE content_id = :id");
+        remove.bindInt(":id", contentId);
+        if (remove.step() != NamedStatement::Result::Done) {
+            failChange(remove.error());
+            return;
+        }
+    }
+    for (const qint64 myTagId : myTagIds) {
+        NamedStatement add(m_pDb,
+                "INSERT INTO myTag_content(myTag_id, content_id) VALUES (:tag, :content)");
+        add.bindInt(":tag", myTagId);
+        add.bindInt(":content", contentId);
+        if (add.step() != NamedStatement::Result::Done) {
+            failChange(add.error());
+            return;
+        }
+    }
+    if (!savepoint.release()) {
+        failChange(savepoint.error());
+    }
+}
+// End of AI-generated text.
+
 } // namespace rekordbox
 } // namespace mixxx

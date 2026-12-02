@@ -72,6 +72,36 @@ struct DlpExportHotCueBankList {
 };
 // End of AI-generated text.
 
+// AI-generated (Hermes implementer subagent). Start of AI-generated text.
+/// Mix Two: one tag level to export as a My Tag category. The level at place
+/// N (0-based) is the category with `myTag_id` N + 1.
+struct DlpExportTagLevel {
+    QString name;
+    /// The names of the tags of the level, in their order.
+    QStringList tagNames;
+};
+
+/// Mix Two: one tag of a track: the place of its level in
+/// DlpExportMyTags::levels and the place of the tag in that level.
+struct DlpExportTagRef {
+    int level = 0;
+    int tag = 0;
+    bool operator==(const DlpExportTagRef& other) const {
+        return level == other.level && tag == other.tag;
+    }
+};
+
+/// Mix Two: the tags of the library for the My Tag tables of the stick. It
+/// holds only values: the export job makes it on the main thread.
+struct DlpExportMyTags {
+    /// At most four levels (the stick has four My Tag categories).
+    QList<DlpExportTagLevel> levels;
+    /// The tags of each track of the export. A track that is not in the hash
+    /// has no tags.
+    QHash<TrackId, QList<DlpExportTagRef>> trackTags;
+};
+// End of AI-generated text.
+
 /// Mix Two: a track for the estimate of bytesToCopy(). The data is what the
 /// export job reads from the Mix Two library; it needs no loaded track.
 struct DlpCopyCandidate {
@@ -269,6 +299,26 @@ class DeviceLibraryPlusExporter {
     bool exportHotCueBankLists(const QList<DlpExportHotCueBankList>& lists,
             QString* pErrorMessage);
     // End of AI-generated text.
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    /// Writes the My Tag tables (`myTag`, `myTag_content`). Level N (0-based)
+    /// is the category row with `myTag_id` N + 1, `sequenceNo` N, `attribute`
+    /// 1 and `myTag_id_parent` 0 (as rekordbox writes it); its name becomes
+    /// the name of the level. Each tag is a row with `attribute` 0, the
+    /// `myTag_id` of its category as parent and its place as `sequenceNo`. A
+    /// tag row on the stick with the same name in the same category (without
+    /// regard to case) is the same tag: it keeps its `myTag_id` and spelling
+    /// and gets the new place. A new tag gets
+    /// a new ID above all IDs on the stick. Tag rows of the stick that the
+    /// library does not have stay, after the tags of the library. The tags of
+    /// each track that exportTrack() exported replace the `myTag_content`
+    /// rows of its row; the rows of other tracks, and of a skipped track that
+    /// keeps its older row, do not change. With no
+    /// levels, the My Tag rows of the stick stay and only the links of the
+    /// exported tracks are removed. `property.myTagMasterDBID` does not
+    /// change. Returns false and sets *pErrorMessage (if it is not null) on an
+    /// error of the database.
+    bool exportMyTags(const DlpExportMyTags& tags, QString* pErrorMessage);
+    // End of AI-generated text.
 
     /// Sets the number of tracks, commits the batch and writes the library to
     /// the stick. After a good save it removes the replaced files that no row
@@ -435,6 +485,11 @@ class DeviceLibraryPlusExporter {
     int m_nextImageNumber = 1;
     /// The rows of the tracks of this export.
     QHash<TrackId, qint64> m_exportedContentIds;
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    /// The skipped tracks in m_exportedContentIds: the playlists keep their
+    /// older row, but exportMyTags() does not change its links.
+    QSet<TrackId> m_skippedTracksWithOlderRow;
+    // End of AI-generated text.
     /// The number of exportTrack() calls.
     int m_offeredTrackCount = 0;
     /// The files that this export replaced; finish() removes them.

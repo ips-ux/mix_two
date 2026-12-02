@@ -1466,6 +1466,7 @@ add_library(
   src/library/dao/tagdao.cpp
   src/library/tags/tagcells.cpp
   src/library/tags/tageditormodel.cpp
+  src/library/tags/tagexport.cpp
   src/library/tags/tagsfeature.cpp
   src/library/tags/wtageditor.cpp
   src/library/tags/dlgcratestotags.cpp
@@ -3200,6 +3201,7 @@ if(BUILD_TESTING)
     src/test/taglibtest.cpp
     src/test/tagdao_test.cpp
     src/test/tageditor_test.cpp
+    src/test/tagexport_test.cpp
     src/test/overviewslipline_test.cpp
     src/test/bitdepth_test.cpp
     src/test/trackdao_test.cpp
