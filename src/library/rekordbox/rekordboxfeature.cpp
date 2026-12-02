@@ -2268,9 +2268,14 @@ QString RekordboxFeature::updateFromStickRoot(const QModelIndex& index) const {
         // Not the item of a stick.
         return {};
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The second value tells only if the stick is read (IS_RECORDBOX_DEVICE
+    // before the read, IS_NOT_RECORDBOX_DEVICE after it). A stick offers the
+    // update in both states.
+    // End of AI-generated text.
     const auto data = item->getData().toList();
     const QString root = data.value(0).toString();
-    if (data.value(1).toString() != IS_RECORDBOX_DEVICE || root.isEmpty()) {
+    if (root.isEmpty()) {
         return {};
     }
     const auto formats = m_formats.value(root);
@@ -2423,13 +2428,9 @@ void RekordboxFeature::continueStickUpdate(const QString& root,
     QList<StickUpdateItem> items = stickUpdateItems(scan.diff, scan.histories);
     if (items.isEmpty()) {
         m_stickUpdateBusy = false;
-        QString message = tr("The stick has no changes that are not in your library.");
-        if (!scan.diff.unreadable.isEmpty()) {
-            message += QLatin1Char('\n') +
-                    tr("Mix Two cannot read the analysis of %n track(s) on the stick.",
-                            nullptr,
-                            static_cast<int>(scan.diff.unreadable.size()));
-        }
+        // AI-generated (Claude Code). Start of AI-generated text.
+        const QString message = stickUpdateSummaryText(label, scan.diff, scan.histories);
+        // End of AI-generated text.
         // The library has what the stick has: no warning at the next export.
         recordStickUpdate(scan, StickUpdateChoice());
         QMessageBox::information(m_pLibraryWidget, tr("Update from stick"), message);
@@ -2459,6 +2460,14 @@ void RekordboxFeature::continueStickUpdate(const QString& root,
     }
     // The tracks to add: the same copy and import as the delete from a stick.
     QStringList toCopy;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    for (int index : choice.addStickTracks) {
+        const QString& stickPath = scan.diff.notInLibrary.at(index).stickPath;
+        if (!toCopy.contains(stickPath)) {
+            toCopy.append(stickPath);
+        }
+    }
+    // End of AI-generated text.
     for (int index : choice.addTracksOfHistories) {
         for (const StickHistoryTrack& track : scan.histories[index].tracks) {
             if (!track.libraryTrackId && !toCopy.contains(track.stickPath)) {
@@ -2567,6 +2576,14 @@ void RekordboxFeature::takeStickUpdate(const QString& label,
     QString message = tr("Mix Two changed %n track(s)", nullptr, tracksChanged) +
             QStringLiteral(" ") +
             tr("and imported %n history list(s) as playlists.", nullptr, historiesImported);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    if (!added.isEmpty()) {
+        message += QLatin1Char('\n') +
+                tr("Mix Two added %n track(s) from the stick to your library.",
+                        nullptr,
+                        static_cast<int>(added.size()));
+    }
+    // End of AI-generated text.
     if (gridsRefused > 0) {
         message += QLatin1Char('\n') +
                 tr("%n beat grid(s) are locked. Unlock them to take the grid from the stick.",

@@ -139,6 +139,10 @@ TEST(StickUpdateDiffTest, TrackNotInLibraryIsSkipped) {
     EXPECT_EQ(diff.tracksCompared, 0);
     EXPECT_EQ(diff.tracksNotInLibrary, 2);
     EXPECT_TRUE(diff.changes.isEmpty());
+    // The dialog lists them.
+    ASSERT_EQ(diff.notInLibrary.size(), 2);
+    EXPECT_EQ(diff.notInLibrary[0].contentId, 1);
+    EXPECT_EQ(diff.notInLibrary[1].contentId, 2);
 }
 
 TEST(StickUpdateDiffTest, MovedHotCueIsOnlyAHotCueChange) {
@@ -747,6 +751,42 @@ TEST(StickUpdateDialogTest, RowsAndTicksGiveTheChoice) {
     const auto noHistory = stickUpdateChoice(items, {false, false, false, true});
     EXPECT_TRUE(noHistory.isEmpty());
     EXPECT_TRUE(noHistory.addTracksOfHistories.isEmpty());
+}
+
+TEST(StickUpdateDialogTest, TracksNotInTheLibraryGetAnAddRow) {
+    StickTrackDiff diff;
+    diff.notInLibrary = {stickTrack(1, kOtherDbId, 0), stickTrack(2, kOtherDbId, 0)};
+    diff.tracksNotInLibrary = 2;
+    const auto items = stickUpdateItems(diff, {});
+    ASSERT_EQ(items.size(), 2);
+    EXPECT_EQ(items[0].kind, StickUpdateItemKind::AddStickTrack);
+    EXPECT_EQ(items[1].index, 1);
+    EXPECT_FALSE(items[0].tickedAtStart);
+    EXPECT_TRUE(items[1].text.contains(QStringLiteral("Track 2"))) << qPrintable(items[1].text);
+
+    const auto choice = stickUpdateChoice(items, {false, true});
+    EXPECT_FALSE(choice.isEmpty());
+    EXPECT_EQ(choice.addStickTracks, QList<int>{1});
+    EXPECT_TRUE(stickUpdateChoice(items, {false, false}).isEmpty());
+}
+
+TEST(StickUpdateDialogTest, TheSummaryNamesTheTracksThatAreNotInTheLibrary) {
+    StickTrackDiff diff;
+    for (int i = 1; i <= 11; ++i) {
+        diff.notInLibrary.append(stickTrack(i, kOtherDbId, 0));
+    }
+    diff.tracksNotInLibrary = 11;
+    diff.tracksCompared = 1;
+    const QString summary = stickUpdateSummaryText(QStringLiteral("STICK"), diff, {});
+    EXPECT_FALSE(summary.contains(QStringLiteral("no changes"))) << qPrintable(summary);
+    EXPECT_TRUE(summary.contains(QStringLiteral("11"))) << qPrintable(summary);
+    EXPECT_TRUE(summary.contains(QStringLiteral("not in your library"))) << qPrintable(summary);
+
+    // A stick with nothing new still says so.
+    StickTrackDiff same;
+    same.tracksCompared = 12;
+    EXPECT_TRUE(stickUpdateSummaryText(QStringLiteral("STICK"), same, {})
+                    .contains(QStringLiteral("no changes")));
 }
 
 TEST(StickUpdateDialogTest, AUsedPlaylistNameGetsANumber) {

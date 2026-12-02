@@ -164,6 +164,13 @@ Tick "Add the tracks" to copy these tracks to the "From stick" folder and add
 them. Mix Two does not write to the stick.
 
 ### Faster USB export
+Mix Two compares only the stick tracks that are in your library. The dialog
+also shows the stick tracks that are not in your library, in grey, under
+"Not in your library". Tick a track to copy it to the "From stick" folder and
+add it. The text at the top tells you how many tracks are not in your
+library. "Update from stick..." stays in the menu of the stick after you open
+the stick.
+
 
 The USB export prepares the next tracks in other threads while it writes a
 track to the stick. On a fast drive, the export of 200 tracks takes about a

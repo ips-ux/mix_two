@@ -470,6 +470,7 @@ StickTrackDiff compareStickWithLibrary(const QList<StickTrackRef>& stickTracks,
         }
         if (!libraryTrackId) {
             ++diff.tracksNotInLibrary;
+            diff.notInLibrary.append(track);
             continue;
         }
         // The library first: its file gives the MP3 timing offset that the
@@ -771,6 +772,18 @@ QList<StickUpdateItem> stickUpdateItems(
                     text("Comment on the stick: \"%1\"").arg(onStick.comment));
         }
     }
+    // The tracks that are not in the library: the DJ can add each one, as
+    // the tracks of a history.
+    for (int i = 0; i < diff.notInLibrary.size(); ++i) {
+        const StickTrackRef& track = diff.notInLibrary[i];
+        const QString name = track.artist.isEmpty()
+                ? track.title
+                : track.artist + QStringLiteral(" - ") + track.title;
+        items.append(StickUpdateItem{StickUpdateItemKind::AddStickTrack,
+                i,
+                text("Add to your library: %1").arg(name),
+                false});
+    }
     for (int i = 0; i < histories.size(); ++i) {
         const StickHistory& history = histories[i];
         const int count = static_cast<int>(history.tracks.size());
@@ -790,6 +803,38 @@ QList<StickUpdateItem> stickUpdateItems(
         }
     }
     return items;
+}
+
+QString stickUpdateSummaryText(const QString& stickLabel,
+        const StickTrackDiff& diff,
+        const QList<StickHistory>& histories) {
+    const int notInLibrary = static_cast<int>(diff.notInLibrary.size());
+    QString summary;
+    if (!diff.changes.isEmpty() || !histories.isEmpty()) {
+        summary = text("Mix Two found these changes on the stick \"%1\". "
+                       "Select the changes to put into your library.")
+                          .arg(stickLabel);
+    } else if (notInLibrary > 0) {
+        summary = diff.tracksCompared > 0
+                ? text("The tracks of your library on the stick \"%1\" are the "
+                       "same as in your library.")
+                          .arg(stickLabel)
+                : text("No track on the stick \"%1\" is in your library.").arg(stickLabel);
+    } else {
+        summary = text("The stick has no changes that are not in your library.");
+    }
+    if (notInLibrary > 0) {
+        summary += QLatin1Char('\n') +
+                text("%n track(s) on the stick are not in your library. Mix Two does "
+                     "not compare them. Select a track to copy it into your library.",
+                        notInLibrary);
+    }
+    if (!diff.unreadable.isEmpty()) {
+        summary += QLatin1Char('\n') +
+                text("Mix Two cannot read the analysis of %n track(s) on the stick.",
+                        static_cast<int>(diff.unreadable.size()));
+    }
+    return summary;
 }
 
 StickUpdateChoice stickUpdateChoice(
@@ -833,6 +878,11 @@ StickUpdateChoice stickUpdateChoice(
             break;
         case StickUpdateItemKind::AddHistoryTracks:
             addTracks.append(item.index);
+            break;
+        case StickUpdateItemKind::AddStickTrack:
+            if (!choice.addStickTracks.contains(item.index)) {
+                choice.addStickTracks.append(item.index);
+            }
             break;
         }
     }

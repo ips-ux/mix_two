@@ -117,6 +117,9 @@ struct StickTrackDiff {
     int tracksCompared = 0;
     /// The tracks that are not in the library. The compare skips them.
     int tracksNotInLibrary = 0;
+    /// The tracks that are not in the library, in the order of the stick.
+    /// The dialog lists them, and the DJ can add them to the library.
+    QList<StickTrackRef> notInLibrary;
     /// The stick paths of tracks in the library whose analysis on the stick
     /// cannot be read.
     QStringList unreadable;
@@ -245,6 +248,9 @@ enum class StickUpdateItemKind {
     History,
     /// Add the tracks of the history that are not in the library.
     AddHistoryTracks,
+    /// Add a stick track that is not in the library (the index is in
+    /// StickTrackDiff::notInLibrary).
+    AddStickTrack,
 };
 
 /// A row with a tick box in the dialog.
@@ -258,10 +264,18 @@ struct StickUpdateItem {
 };
 
 /// The rows of the dialog: for each change, one row for each part that
-/// changed; for each history, one row, and one more row ("add") when
-/// tracks of the history are not in the library.
+/// changed; for each track that is not in the library, one "add" row with
+/// no tick at the start; for each history, one row, and one more row
+/// ("add") when tracks of the history are not in the library.
 QList<StickUpdateItem> stickUpdateItems(
         const StickTrackDiff& diff, const QList<StickHistory>& histories);
+
+/// The text above the rows of the dialog, and the text of the message when
+/// there are no rows (ASD-STE100). It names the tracks that are not in the
+/// library: the compare skips them, so they are not "no changes".
+QString stickUpdateSummaryText(const QString& stickLabel,
+        const StickTrackDiff& diff,
+        const QList<StickHistory>& histories);
 
 /// What the DJ chose in the dialog.
 struct StickUpdateChoice {
@@ -272,8 +286,10 @@ struct StickUpdateChoice {
     /// The indexes of the imported histories whose missing tracks the DJ
     /// adds to the library.
     QList<int> addTracksOfHistories;
+    /// The indexes in StickTrackDiff::notInLibrary of the tracks to add.
+    QList<int> addStickTracks;
     bool isEmpty() const {
-        return tracks.isEmpty() && histories.isEmpty();
+        return tracks.isEmpty() && histories.isEmpty() && addStickTracks.isEmpty();
     }
 };
 

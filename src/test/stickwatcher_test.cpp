@@ -395,6 +395,10 @@ class StickWatcherFeature : public MixxxTest {
         return feature->deleteFromStickMenuState(index);
     }
 
+    static QString updateFromStickRoot(RekordboxFeature* feature, const QModelIndex& index) {
+        return feature->updateFromStickRoot(index);
+    }
+
     /// The child of `parent` with this label.
     static QModelIndex childIndex(
             RekordboxFeature* feature, const QModelIndex& parent, const QString& label) {
@@ -842,6 +846,25 @@ TEST_F(StickWatcherFeature, DeleteFromStickIsOnTheListsOfADeviceLibraryPlusStick
     EXPECT_TRUE(folderState.visible);
     EXPECT_FALSE(folderState.enabled);
     EXPECT_FALSE(folderState.toolTip.isEmpty());
+}
+
+TEST_F(StickWatcherFeature, UpdateFromStickStaysOnTheStickAfterTheRead) {
+    QTemporaryDir stick;
+    ASSERT_TRUE(stick.isValid());
+    const QDir root(stick.path());
+    ASSERT_TRUE(writePlusLibrary(root, threePlusTracks(), true));
+    auto* feature = this->feature();
+    ASSERT_NE(feature, nullptr);
+    ASSERT_NE(openStick(feature, root), nullptr);
+    const auto device = deviceIndex(feature, root);
+    ASSERT_TRUE(device.isValid());
+    // The stick is read: the item still offers Update from stick.
+    EXPECT_EQ(QDir(updateFromStickRoot(feature, device)), root);
+    // A playlist of the stick does not.
+    const auto playlist = childIndex(feature, device, QStringLiteral("Top list"));
+    ASSERT_TRUE(playlist.isValid());
+    EXPECT_TRUE(updateFromStickRoot(feature, playlist).isEmpty());
+    EXPECT_TRUE(deleteMenuState(feature, playlist).enabled);
 }
 
 TEST_F(StickWatcherFeature, DeleteFromStickIsDisabledOnALegacyOnlyStick) {

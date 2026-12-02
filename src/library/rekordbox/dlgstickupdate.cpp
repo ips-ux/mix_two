@@ -37,16 +37,7 @@ DlgStickUpdate::DlgStickUpdate(QWidget* pParent,
           m_pTree(new QTreeWidget(this)) {
     setWindowTitle(tr("Update from stick"));
     auto* pLayout = new QVBoxLayout(this);
-    QString intro = tr("Mix Two found these changes on the stick \"%1\". "
-                       "Select the changes to put into your library.")
-                            .arg(stickLabel);
-    if (!diff.unreadable.isEmpty()) {
-        intro += QLatin1Char('\n') +
-                tr("Mix Two cannot read the analysis of %n track(s) on the stick.",
-                        nullptr,
-                        static_cast<int>(diff.unreadable.size()));
-    }
-    auto* pIntro = new QLabel(intro, this);
+    auto* pIntro = new QLabel(stickUpdateSummaryText(stickLabel, diff, histories), this);
     pIntro->setWordWrap(true);
     pLayout->addWidget(pIntro);
 
@@ -55,11 +46,24 @@ DlgStickUpdate::DlgStickUpdate(QWidget* pParent,
     pLayout->addWidget(m_pTree);
 
     QTreeWidgetItem* pTracks = nullptr;
+    QTreeWidgetItem* pNotInLibrary = nullptr;
     QTreeWidgetItem* pHistories = nullptr;
     QHash<int, QTreeWidgetItem*> trackRows;
     QHash<int, QTreeWidgetItem*> historyRows;
     m_rows.reserve(items.size());
     for (const StickUpdateItem& item : items) {
+        if (item.kind == StickUpdateItemKind::AddStickTrack) {
+            if (!pNotInLibrary) {
+                pNotInLibrary =
+                        new QTreeWidgetItem(m_pTree, QStringList{tr("Not in your library")});
+            }
+            // In grey, as the tracks of a history that are not in the
+            // library; the tick box adds the track.
+            QTreeWidgetItem* pRow = tickRow(pNotInLibrary, item);
+            pRow->setForeground(0, palette().brush(QPalette::Disabled, QPalette::Text));
+            m_rows.append(pRow);
+            continue;
+        }
         const bool isHistory = item.kind == StickUpdateItemKind::History ||
                 item.kind == StickUpdateItemKind::AddHistoryTracks;
         if (!isHistory) {
