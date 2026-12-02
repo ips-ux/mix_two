@@ -39,6 +39,9 @@ using mixxx::rekordbox::DlpStickInfo;
 using mixxx::rekordbox::dlpRemoveAnlzLeftovers;
 using mixxx::rekordbox::dlpRemoveOldWorkingCopies;
 using mixxx::rekordbox::dlpStickInfo;
+// AI-generated (Claude Code). Start of AI-generated text.
+using mixxx::rekordbox::dlpStickFilePath;
+// End of AI-generated text.
 using mixxx::rekordbox::fatSafeName;
 
 bool writeFile(const QString& path, const QByteArray& content) {
@@ -116,6 +119,27 @@ class WorkingFolderGuard {
     const QString m_previous;
     const bool m_changed;
 };
+
+TEST_F(DeviceLibraryPlusStickTest, StickPathJoinGivesOneSlash) {
+    const QString expected = QStringLiteral("E:/Music/a.mp3");
+    EXPECT_EQ(dlpStickFilePath(QStringLiteral("E:/"), QStringLiteral("/Music/a.mp3")), expected);
+    EXPECT_EQ(dlpStickFilePath(QStringLiteral("E:"), QStringLiteral("/Music/a.mp3")), expected);
+    EXPECT_EQ(dlpStickFilePath(QStringLiteral("E:/"), QStringLiteral("Music/a.mp3")), expected);
+    EXPECT_EQ(dlpStickFilePath(QStringLiteral("E:\\"), QStringLiteral("/Music/a.mp3")), expected);
+    EXPECT_EQ(dlpStickFilePath(QStringLiteral("C:/sticks/one"), QStringLiteral("/PIONEER/x.DAT")),
+            QStringLiteral("C:/sticks/one/PIONEER/x.DAT"));
+    EXPECT_EQ(dlpStickFilePath(QStringLiteral("/media/STICK/"), QStringLiteral("/a.mp3")),
+            QStringLiteral("/media/STICK/a.mp3"));
+    // A file of the stick is found with both forms of the root.
+    QTemporaryDir stick;
+    ASSERT_TRUE(stick.isValid());
+    ASSERT_TRUE(writeFile(stick.path() + QStringLiteral("/a.txt"), "a"));
+    for (const QString& root : QStringList{stick.path(), stick.path() + QLatin1Char('/')}) {
+        const QString file = dlpStickFilePath(root, QStringLiteral("/a.txt"));
+        EXPECT_EQ(file, stick.path() + QStringLiteral("/a.txt"));
+        EXPECT_TRUE(QFileInfo::exists(file));
+    }
+}
 
 TEST_F(DeviceLibraryPlusStickTest, FileSystemTypes) {
     for (const char* type : {"vfat", "msdos", "fat32", "fat"}) {

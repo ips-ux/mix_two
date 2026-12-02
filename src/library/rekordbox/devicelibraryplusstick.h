@@ -29,6 +29,14 @@ QString dlpFindPathNoCase(const QString& root, const QString& relativePath);
 // End of AI-generated text.
 
 // AI-generated (Claude Code). Start of AI-generated text.
+/// The path of a file of the stick: `root` (with or without a trailing
+/// slash or backslash, for example `E:/` or `E:`) and `pathFromRoot` (with or without a
+/// leading `/`), with one `/` between them. Every reader of a stick joins
+/// its paths with this function, so that a path has no `//`.
+QString dlpStickFilePath(const QString& root, const QString& pathFromRoot);
+// End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
 /// The path of `relativePath` below `root` for a read or a write: each name
 /// that is on the disk with a different letter case gets the case of the
 /// disk, and each name that is not on the disk keeps the case of

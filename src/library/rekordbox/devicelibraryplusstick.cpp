@@ -236,6 +236,23 @@ QString dlpStickPathNoCase(const QString& root, const QString& relativePath) {
 }
 // End of AI-generated text.
 
+// AI-generated (Claude Code). Start of AI-generated text.
+QString dlpStickFilePath(const QString& root, const QString& pathFromRoot) {
+    QString head = QDir::fromNativeSeparators(root);
+    while (head.endsWith(QLatin1Char('/'))) {
+        head.chop(1);
+    }
+    QString tail = QDir::fromNativeSeparators(pathFromRoot);
+    while (tail.startsWith(QLatin1Char('/'))) {
+        tail.remove(0, 1);
+    }
+    if (tail.isEmpty()) {
+        return head.isEmpty() ? QStringLiteral("/") : head;
+    }
+    return head + QLatin1Char('/') + tail;
+}
+// End of AI-generated text.
+
 DlpStickInfo dlpStickInfo(const QString& root) {
     DlpStickInfo info;
     info.root = root;
