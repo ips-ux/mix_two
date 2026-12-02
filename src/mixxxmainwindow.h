@@ -163,6 +163,20 @@ class MixxxMainWindow : public QMainWindow {
 
     mixxx::preferences::Tooltips m_toolTipsCfg;
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// True when initialize() is complete. Before that, the window can get a
+    /// close request while the start-up runs a nested event loop (the launch
+    /// image progress, the music folder dialog), and the services that
+    /// closeEvent() uses can be missing.
+    bool m_initialized = false;
+    /// A close request came before initialize() was complete. The window
+    /// closes when initialize() is complete.
+    bool m_closeRequestedDuringStartup = false;
+    /// The start-up waits in the event loop for the first OpenGL widget, and
+    /// runs no code that uses this window: a close is safe then.
+    bool m_waitingForOpenGL = false;
+    // End of AI-generated text.
+
     mixxx::preferences::ScreenSaver m_inhibitScreensaver;
 
     QSet<ControlObject*> m_skinCreatedControls;

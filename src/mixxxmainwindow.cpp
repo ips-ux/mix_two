@@ -5,6 +5,7 @@
 #include <QDebug>
 #include <QFileDialog>
 #include <QOpenGLContext>
+#include <QTimer>
 #include <QUrl>
 
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
@@ -170,6 +171,8 @@ void MixxxMainWindow::initializeQOpenGL() {
             // with the actual initialization
             connect(pWidget, &WInitialGLWidget::onInitialized, this, &MixxxMainWindow::initialize);
             pWidget->show();
+            // AI-generated (Claude Code): see closeEvent().
+            m_waitingForOpenGL = true;
             return;
         }
         qDebug() << "QOpenGLContext::create() failed";
@@ -180,6 +183,8 @@ void MixxxMainWindow::initializeQOpenGL() {
 #endif
 
 void MixxxMainWindow::initialize() {
+    // AI-generated (Claude Code): see closeEvent().
+    m_waitingForOpenGL = false;
     m_pCoreServices->getControlIndicatorTimer()->setLegacyVsyncEnabled(true);
 
     UserSettingsPointer pConfig = m_pCoreServices->getSettings();
@@ -508,6 +513,15 @@ void MixxxMainWindow::initialize() {
         // AutoDj is second from the top by default, all features collapsed).
         pLibrary->showAutoDJ();
     }
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    m_initialized = true;
+    if (m_closeRequestedDuringStartup) {
+        qInfo() << "Start-up is complete: doing the close request of the start-up";
+        // Not in this call: initialize() can run before the event loop starts.
+        QTimer::singleShot(0, this, [this]() { close(); });
+    }
+    // End of AI-generated text.
 }
 
 MixxxMainWindow::~MixxxMainWindow() {
@@ -1611,6 +1625,21 @@ void MixxxMainWindow::closeEvent(QCloseEvent *event) {
     // WARNING: We can receive a CloseEvent while only partially
     // initialized. This is because we call QApplication::processEvents to
     // render LaunchImage progress in the constructor.
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // A close during the start-up stopped the app with 0xC000041D: the
+    // request comes in a nested event loop of CoreServices::initialize() (the
+    // launch image progress or the music folder dialog), when the player
+    // manager can be missing and the start-up still uses this window. So the
+    // window stays open, and closes when initialize() is complete. While the
+    // start-up only waits in the event loop for OpenGL, a close is done now.
+    if (!m_initialized && !m_waitingForOpenGL) {
+        qInfo() << "Close request during the start-up: the window closes"
+                << "when the start-up is complete";
+        m_closeRequestedDuringStartup = true;
+        event->ignore();
+        return;
+    }
+    // End of AI-generated text.
     if (!confirmExit()) {
         event->ignore();
         return;
@@ -1656,8 +1685,9 @@ bool MixxxMainWindow::confirmExit() {
     bool playing(false);
     bool playingSampler(false);
     auto pPlayerManager = m_pCoreServices->getPlayerManager();
-    int deckCount = pPlayerManager->numberOfDecks();
-    int samplerCount = pPlayerManager->numberOfSamplers();
+    // AI-generated (Claude Code): no player manager before the start-up made it.
+    int deckCount = pPlayerManager ? pPlayerManager->numberOfDecks() : 0;
+    int samplerCount = pPlayerManager ? pPlayerManager->numberOfSamplers() : 0;
     for (int i = 0; i < deckCount; ++i) {
         if (ControlObject::toBool(
                     ConfigKey(PlayerManager::groupForDeck(i), "play"))) {
