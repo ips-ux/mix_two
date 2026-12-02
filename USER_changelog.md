@@ -1628,6 +1628,7 @@ To support the Mixxx team, open Preferences > Contributions, then click
 
 <!-- End of AI-generated document. -->
 
+
 <!-- AI-generated (Claude Code, 2026-10-27). Review before relying on it. -->
 
 # USER_changelog: Mix Two
