@@ -7,6 +7,7 @@
 #include <QWidgetAction>
 #include <QSqlQuery>
 #include <string>
+#include <utility>
 
 #include "database/mixxxdb.h"
 #include "database/schemamanager.h"
@@ -376,6 +377,40 @@ TEST_F(TagEditorTest, EachTagLevelIsASubmenuWithItsName) {
     EXPECT_EQ(menu.actions().size(), 2);
     EXPECT_EQ(menu.findChildren<QMenu*>(QString(), Qt::FindDirectChildrenOnly).size(), 2);
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// Enter on a tag row triggers its action (a click toggles the box itself):
+// the box toggles and the tag applies with the new state.
+TEST(TagEditorTrackMenu, EnterOnATagRowTicksOrUnticksIt) {
+    const QList<TagLevel> levels{TagLevel{1, 0, QStringLiteral("Genre")}};
+    const QHash<int, QList<Tag>> tags{
+            {1, {Tag{10, 1, 0, QStringLiteral("House")}, Tag{11, 1, 1, QStringLiteral("Techno")}}}};
+    QMenu menu;
+    QList<std::pair<int, Qt::CheckState>> applied;
+    WTrackMenu::fillTagMenu(&menu,
+            levels,
+            [&](int levelId) { return tags.value(levelId); },
+            QHash<int, int>{{10, 1}},
+            1,
+            false,
+            [&](QCheckBox* pBox) {
+                applied.append({pBox->property("tagId").toInt(), pBox->checkState()});
+            },
+            [](int) {});
+    const QList<QAction*> genre = menu.actions().at(0)->menu()->actions();
+    ASSERT_EQ(genre.size(), 3);
+
+    genre[1]->trigger();
+    ASSERT_EQ(1, applied.size());
+    EXPECT_EQ(11, applied[0].first);
+    EXPECT_EQ(Qt::Checked, applied[0].second);
+
+    genre[0]->trigger();
+    ASSERT_EQ(2, applied.size());
+    EXPECT_EQ(10, applied[1].first);
+    EXPECT_EQ(Qt::Unchecked, applied[1].second);
+}
+// End of AI-generated text.
 
 TEST(TagEditorTrackMenu, TheDeckTrackMenuHasTags) {
     EXPECT_TRUE(WTrackMenu::kDeckTrackMenuFeatures.testFlag(WTrackMenu::Feature::Tags));

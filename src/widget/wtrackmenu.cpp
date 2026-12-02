@@ -2220,9 +2220,16 @@ void WTrackMenu::fillTagMenu(QMenu* pMenu,
             }
             pLevelMenu->addAction(pAction.get());
             QCheckBox* pBox = pCheckBox.get();
-            connect(pAction.get(), &QAction::triggered, pLevelMenu, [onTagClicked, pBox] {
-                onTagClicked(pBox);
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // The row triggers only from the keyboard (Enter); a click toggles
+            // the box itself (WMenuCheckBox). Toggle the box as a click does:
+            // its state change applies the tag.
+            connect(pAction.get(), &QAction::triggered, pLevelMenu, [pBox] {
+                if (pBox->isEnabled()) {
+                    pBox->toggle();
+                }
             });
+            // End of AI-generated text.
 #if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
             connect(pBox, &QCheckBox::checkStateChanged, pLevelMenu, [onTagClicked, pBox] {
                 onTagClicked(pBox);
