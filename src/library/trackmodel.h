@@ -127,6 +127,22 @@ class TrackModel {
     // Gets the track ID of the track at the given QModelIndex
     virtual TrackId getTrackId(const QModelIndex& index) const = 0;
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The track of a row for a selection only (the cover art, the track
+    // info, the selection that a new search or sort keeps). The default is
+    // getTrack(). A model whose getTrack() adds the track to the library
+    // gives only a track that the library has already, and does not
+    // change it.
+    virtual TrackPointer getTrackForSelection(const QModelIndex& index) const {
+        return getTrack(index);
+    }
+    // The track ID of a row for a selection only; see
+    // getTrackForSelection().
+    virtual TrackId getTrackIdForSelection(const QModelIndex& index) const {
+        return getTrackId(index);
+    }
+    // End of AI-generated text.
+
     virtual CoverInfo getCoverInfo(const QModelIndex& index) const = 0;
 
     // Gets the rows of the track in the current result set. Returns an

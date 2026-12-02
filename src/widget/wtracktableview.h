@@ -68,9 +68,18 @@ class WTrackTableView : public WLibraryTableView {
     void assignPreviousTrackColor() override;
     void trackRatingChangeRequestRelative(int change);
     TrackModel::SortColumnId getColumnIdFromCurrentIndex() override;
-    QList<TrackId> getSelectedTrackIds() const;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // `selectionOnly`: the IDs only keep the selection (after a search or a
+    // sort); a row that is not in the library has none, and nothing is
+    // added to the library. See TrackModel::getTrackForSelection().
+    // End of AI-generated text.
+    QList<TrackId> getSelectedTrackIds(bool selectionOnly = false) const;
     bool isTrackInCurrentView(const TrackId& trackId);
     void setSelectedTracks(const QList<TrackId>& tracks);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The ID of the current row for a selection only (see
+    // getSelectedTrackIds()).
+    // End of AI-generated text.
     TrackId getCurrentTrackId() const;
     bool setCurrentTrackId(const TrackId& trackId, int column = 0, bool scrollToTrack = false);
 

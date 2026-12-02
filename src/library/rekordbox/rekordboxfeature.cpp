@@ -1504,6 +1504,22 @@ TrackPointer RekordboxPlaylistModel::getTrack(const QModelIndex& index) const {
     return track;
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+TrackPointer RekordboxPlaylistModel::getTrackForSelection(const QModelIndex& index) const {
+    const QString location = getTrackLocation(index);
+    if (location.isEmpty()) {
+        return {};
+    }
+    // A look-up only: getTrackByRef() adds nothing to the library.
+    return m_pTrackCollectionManager->getTrackByRef(TrackRef::fromFilePath(location));
+}
+
+TrackId RekordboxPlaylistModel::getTrackIdForSelection(const QModelIndex& index) const {
+    const TrackPointer pTrack = getTrackForSelection(index);
+    return pTrack ? pTrack->getId() : TrackId();
+}
+// End of AI-generated text.
+
 bool RekordboxPlaylistModel::isColumnHiddenByDefault(int column) {
     if (column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_BITRATE)) {
         return true;

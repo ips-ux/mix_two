@@ -73,6 +73,18 @@ TrackPointer ProxyTrackModel::getTrack(const QModelIndex& index) const {
     return m_pTrackModel ? m_pTrackModel->getTrack(indexSource) : TrackPointer();
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+TrackPointer ProxyTrackModel::getTrackForSelection(const QModelIndex& index) const {
+    QModelIndex indexSource = mapToSource(index);
+    return m_pTrackModel ? m_pTrackModel->getTrackForSelection(indexSource) : TrackPointer();
+}
+
+TrackId ProxyTrackModel::getTrackIdForSelection(const QModelIndex& index) const {
+    QModelIndex indexSource = mapToSource(index);
+    return m_pTrackModel ? m_pTrackModel->getTrackIdForSelection(indexSource) : TrackId();
+}
+// End of AI-generated text.
+
 TrackPointer ProxyTrackModel::getTrackByRef(const TrackRef& trackRef) const {
     return m_pTrackModel ? m_pTrackModel->getTrackByRef(trackRef) : TrackPointer();
 }

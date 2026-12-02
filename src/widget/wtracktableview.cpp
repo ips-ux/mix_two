@@ -219,7 +219,11 @@ void WTrackTableView::slotGuiTick50ms(double /*unused*/) {
                 // A single track has been selected
                 TrackModel* pTrackModel = getTrackModel();
                 if (pTrackModel) {
-                    TrackPointer pTrack = pTrackModel->getTrack(indices.first());
+                    // AI-generated (Claude Code). Start of AI-generated text.
+                    // A selection only: it must not add a track to the
+                    // library (a stick's list, for example).
+                    TrackPointer pTrack = pTrackModel->getTrackForSelection(indices.first());
+                    // End of AI-generated text.
                     if (pTrack) {
                         emit trackSelected(pTrack);
                     }
@@ -793,7 +797,7 @@ void WTrackTableView::onSearch(const QString& text) {
     saveCurrentViewState();
     bool queryIsLessSpecific = SearchQueryParser::queryIsLessSpecific(
             pTrackModel->currentSearch(), text);
-    QList<TrackId> selectedTracks = getSelectedTrackIds();
+    QList<TrackId> selectedTracks = getSelectedTrackIds(true);
     TrackId prevTrack = getCurrentTrackId();
     saveCurrentIndex();
     pTrackModel->search(text);
@@ -2039,7 +2043,7 @@ void WTrackTableView::loadSelectedTrackToGroup(const QString& group,
     }
 }
 
-QList<TrackId> WTrackTableView::getSelectedTrackIds() const {
+QList<TrackId> WTrackTableView::getSelectedTrackIds(bool selectionOnly) const {
     TrackModel* pTrackModel = getTrackModel();
     VERIFY_OR_DEBUG_ASSERT(pTrackModel != nullptr) {
         qWarning() << "No track model available";
@@ -2050,7 +2054,9 @@ QList<TrackId> WTrackTableView::getSelectedTrackIds() const {
     QList<TrackId> trackIds;
     trackIds.reserve(rows.size());
     for (const QModelIndex& row: rows) {
-        const TrackId trackId = pTrackModel->getTrackId(row);
+        const TrackId trackId = selectionOnly
+                ? pTrackModel->getTrackIdForSelection(row)
+                : pTrackModel->getTrackId(row);
         if (trackId.isValid()) {
             trackIds.append(trackId);
         } else {
@@ -2078,7 +2084,7 @@ TrackId WTrackTableView::getCurrentTrackId() const {
 
     const QModelIndex current = pSelectionModel->currentIndex();
     if (current.isValid()) {
-        return pTrackModel->getTrackId(current);
+        return pTrackModel->getTrackIdForSelection(current);
     }
     return {};
 }
@@ -2264,7 +2270,7 @@ void WTrackTableView::doSortByColumn(int headerSection, Qt::SortOrder sortOrder)
         const QModelIndexList indices = selectionModel()->selectedRows();
         selectedTrackPositions = pTrackModel->getSelectedPositions(indices);
     } else {
-        selectedTrackIds = getSelectedTrackIds();
+        selectedTrackIds = getSelectedTrackIds(true);
     }
 
     int savedHScrollBarPos = horizontalScrollBar()->value();

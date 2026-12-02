@@ -9,6 +9,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QMap>
 #include <QSqlQuery>
 #include <QTemporaryDir>
@@ -939,6 +940,61 @@ TEST_F(StickWatcherFeature, UpdateFromStickStaysOnTheStickAfterTheRead) {
     EXPECT_TRUE(updateFromStickRoot(feature, playlist).isEmpty());
     EXPECT_TRUE(deleteMenuState(feature, playlist).enabled);
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// Selecting rows of a stick list only shows them: the library gets no
+// track. A load to a deck adds the track, as before.
+TEST_F(StickWatcherFeature, SelectingTracksOfAStickAddsNothingToTheLibrary) {
+    QTemporaryDir stick;
+    ASSERT_TRUE(stick.isValid());
+    const QDir root(stick.path());
+    const auto tracks = threePlusTracks();
+    ASSERT_TRUE(writePlusLibrary(root, tracks, true));
+    // The audio files exist, so that a load can add them.
+    const QString audio = getTestDir().filePath(QStringLiteral("id3-test-data/all.mp3"));
+    for (const auto& track : tracks) {
+        const QString path = root.path() + track.path;
+        ASSERT_TRUE(QDir().mkpath(QFileInfo(path).path()));
+        ASSERT_TRUE(QFile::copy(audio, path)) << path.toStdString();
+    }
+    auto* feature = this->feature();
+    ASSERT_NE(feature, nullptr);
+    auto* shown = openStick(feature, root);
+    ASSERT_NE(shown, nullptr);
+    ASSERT_EQ(shown->rowCount(), 3);
+    const auto libraryCount = [&]() {
+        QSqlQuery query(appDatabase());
+        if (!query.exec(QStringLiteral("SELECT COUNT(*) FROM library")) || !query.next()) {
+            return -1;
+        }
+        return query.value(0).toInt();
+    };
+    const int before = libraryCount();
+    ASSERT_GE(before, 0);
+
+    int mp3Row = -1;
+    for (int row = 0; row < shown->rowCount(); ++row) {
+        const auto index = shown->index(row, 0);
+        EXPECT_EQ(shown->getTrackForSelection(index), nullptr);
+        EXPECT_FALSE(shown->getTrackIdForSelection(index).isValid());
+        if (shown->getTrackLocation(index).endsWith(QStringLiteral(".mp3"))) {
+            mp3Row = row;
+        }
+    }
+    EXPECT_EQ(libraryCount(), before);
+
+    // A load to a deck adds the track.
+    ASSERT_GE(mp3Row, 0);
+    const auto index = shown->index(mp3Row, 0);
+    const auto loaded = shown->getTrack(index);
+    ASSERT_NE(loaded, nullptr);
+    EXPECT_EQ(libraryCount(), before + 1);
+    // Then a selection shows the library's track.
+    EXPECT_EQ(shown->getTrackForSelection(index), loaded);
+    EXPECT_EQ(shown->getTrackIdForSelection(index), loaded->getId());
+    EXPECT_EQ(libraryCount(), before + 1);
+}
+// End of AI-generated text.
 
 TEST_F(StickWatcherFeature, DeleteFromStickIsDisabledOnALegacyOnlyStick) {
     QTemporaryDir stick;

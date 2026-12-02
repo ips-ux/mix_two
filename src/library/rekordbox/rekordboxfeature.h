@@ -54,6 +54,13 @@ class RekordboxPlaylistModel : public BaseExternalPlaylistModel {
             TrackCollectionManager* pTrackCollectionManager,
             QSharedPointer<BaseTrackCache> trackSource);
     TrackPointer getTrack(const QModelIndex& index) const override;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // A selection of a stick row does not add the track to the library
+    // and does not change a library track: only a track that the
+    // library has already, unchanged, or none. A load (getTrack()) adds.
+    TrackPointer getTrackForSelection(const QModelIndex& index) const override;
+    TrackId getTrackIdForSelection(const QModelIndex& index) const override;
+    // End of AI-generated text.
     bool isColumnHiddenByDefault(int column) override;
     bool isColumnInternal(int column) override;
     // AI-generated (Hermes implementer subagent). Start of AI-generated text.

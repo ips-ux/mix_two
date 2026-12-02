@@ -31,6 +31,10 @@ class ProxyTrackModel : public QSortFilterProxyModel, public TrackModel {
     QUrl getTrackUrl(const QModelIndex& index) const final;
     QString getTrackLocation(const QModelIndex& index) const final;
     TrackId getTrackId(const QModelIndex& index) const final;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    TrackPointer getTrackForSelection(const QModelIndex& index) const final;
+    TrackId getTrackIdForSelection(const QModelIndex& index) const final;
+    // End of AI-generated text.
     CoverInfo getCoverInfo(const QModelIndex& index) const final;
     const QVector<int> getTrackRows(TrackId trackId) const final;
     void search(const QString& searchText) final;
