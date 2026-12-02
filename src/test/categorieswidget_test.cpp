@@ -319,4 +319,9 @@ TEST_F(CategoriesWidgetTest, BackToLibraryWithNoListShowsTracks) {
     EXPECT_EQ(QStringList({QStringLiteral("Tracks")}), m_pTracks->m_activated);
 }
 
+TEST_F(CategoriesWidgetTest, TheCategoriesIconIsInTheResources) {
+    const QString path = QStringLiteral(":/images/library/ic_library_categories.svg");
+    EXPECT_TRUE(QFile::exists(path));
+}
+
 // End of AI-generated text.

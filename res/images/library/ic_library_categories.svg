@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
+<!-- Mix Two: the sidebar icon of the Categories page, three sorted lists. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <rect x="4" y="5" width="6" height="6" rx="1" fill="#d2d2d2"/>
+  <rect x="4" y="13" width="6" height="6" rx="1" fill="#d2d2d2"/>
+  <rect x="4" y="21" width="6" height="6" rx="1" fill="#d2d2d2"/>
+  <path d="M14 8 L28 8 M14 16 L28 16 M14 24 L28 24" fill="none" stroke="#d2d2d2" stroke-width="2.4" stroke-linecap="round"/>
+</svg>
+<!-- End of AI-generated text. -->

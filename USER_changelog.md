@@ -33,6 +33,9 @@ them with the mouse.
 When you go back to the Library page, the list that you selected last
 shows again with its tracks. If there is no such list, Tracks shows.
 
+The Categories page has its icon. The log does not show a message about a
+missing icon file.
+
 ### Warning before an export: My Tag changes
 
 The warning before an export now also finds My Tag changes on the stick.

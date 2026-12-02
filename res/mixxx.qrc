@@ -7,6 +7,7 @@
         <file>images/library/ic_library_locked.svg</file>
         <file>images/library/ic_library_tag_warning.svg</file>
         <file>images/library/ic_library_tags.svg</file>
+        <file>images/library/ic_library_categories.svg</file>
         <file>images/library/ic_library_unlocked.svg</file>
       <!-- lock icon for crates, playlists & history -->
         <file>images/library/ic_library_locked_tracklist.svg</file>
