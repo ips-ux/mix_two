@@ -36,6 +36,9 @@ row also with the drill-in sidebar.
 
 Preferences > Deck Settings: a different choice in "Settings for" is not a
 change. Close does not ask you to apply when you changed no setting.
+
+The Hot Cue Banks view has a dark list area in the LateNight skin. Its texts
+are light and you can read them.
 <!-- End of AI-generated text. -->
 
 <!-- AI-generated (Hermes implementer subagent). Start of AI-generated text. -->

@@ -114,6 +114,9 @@ WHotCueBanks::WHotCueBanks(QWidget* pParent, Library* pLibrary)
     nameFont.setPointSizeF(nameFont.pointSizeF() * 1.3);
     m_pListName->setFont(nameFont);
     m_pHint->setWordWrap(true);
+    // The skins style the view by these names, as the other library views.
+    m_pListName->setObjectName(QStringLiteral("HotCueBankListName"));
+    m_pHint->setObjectName(QStringLiteral("HotCueBankHint"));
 
     auto* pHeaderLayout = new QHBoxLayout();
     pHeaderLayout->addWidget(m_pArtwork);

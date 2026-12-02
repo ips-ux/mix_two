@@ -1,10 +1,13 @@
 // AI-generated (Claude Code). Start of AI-generated text.
 #include <gtest/gtest.h>
 
+#include <QFile>
 #include <QImage>
+#include <QLabel>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QTemporaryDir>
+#include <QTreeWidget>
 
 #include "database/mixxxdb.h"
 #include "database/schemamanager.h"
@@ -235,6 +238,33 @@ TEST_F(HotCueBankViewModelTest, HidesBanksOfDeletedTracks) {
     addHotCue(other, 0, QString(), qRgb(255, 0, 0));
     EXPECT_TRUE(m_pModel->assignTrack(list, 1, other));
     EXPECT_EQ(other, m_pModel->pads(list)[1].trackId);
+}
+
+// The Hot Cue Banks view in the dark LateNight skin: the list area is dark as
+// the other library lists, and the hint text is light.
+class HotCueBankSkinTest : public MixxxTest {};
+
+TEST_F(HotCueBankSkinTest, LateNightGivesTheBankListADarkBackgroundAndTheHintLightText) {
+    QFile file(config()->getResourcePath() + QStringLiteral("skins/LateNight/style.qss"));
+    ASSERT_TRUE(file.open(QIODevice::ReadOnly | QIODevice::Text));
+    QWidget view;
+    view.setObjectName(QStringLiteral("HotCueBanks"));
+    auto* pLists = new QTreeWidget(&view);
+    pLists->setObjectName(QStringLiteral("HotCueBankLists"));
+    auto* pName = new QLabel(QStringLiteral("List"), &view);
+    pName->setObjectName(QStringLiteral("HotCueBankListName"));
+    auto* pHint = new QLabel(QStringLiteral("Hint"), &view);
+    pHint->setObjectName(QStringLiteral("HotCueBankHint"));
+    view.setStyleSheet(QString::fromUtf8(file.readAll()));
+    view.ensurePolished();
+    pLists->ensurePolished();
+    pName->ensurePolished();
+    pHint->ensurePolished();
+
+    EXPECT_LT(pLists->palette().color(QPalette::Base).lightness(), 64);
+    EXPECT_GT(pLists->palette().color(QPalette::Text).lightness(), 128);
+    EXPECT_GT(pName->palette().color(QPalette::WindowText).lightness(), 128);
+    EXPECT_GT(pHint->palette().color(QPalette::WindowText).lightness(), 128);
 }
 
 } // namespace

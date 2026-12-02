@@ -1196,4 +1196,23 @@ WLibrarySidebar {
 #HotCueBanksButton[pressed="true"] {
   background-color: #444;
 }
+/* The Hot Cue Banks view: the list area is dark as the other library lists,
+   the texts are light. */
+#HotCueBankLists {
+  border: 1px solid #0a0a0a;
+  background-color: #0f0f0f;
+  alternate-background-color: #1a1a1a;
+  color: #ccc;
+  selection-color: #fff;
+  selection-background-color: #444;
+}
+#HotCueBankLists:focus {
+  border: 1px solid #666;
+}
+#HotCueBankListName {
+  color: #eee;
+}
+#HotCueBankHint {
+  color: #aaa;
+}
 /* End of AI-generated text. */
