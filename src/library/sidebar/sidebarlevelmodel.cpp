@@ -141,6 +141,9 @@ QVariant SidebarLevelModel::data(const QModelIndex& index, int role) const {
     if (!index.isValid() || index.row() >= rowCount()) {
         return QVariant();
     }
+    if (role == IsKnobRole) {
+        return index.row() == m_knobRow;
+    }
     if (isMoreRow(index.row())) {
         switch (role) {
         case Qt::DisplayRole:
@@ -308,6 +311,28 @@ void SidebarLevelModel::slotLayoutChanged() {
         beginResetModel();
         endResetModel();
     }
+}
+
+void SidebarLevelModel::setKnobRow(int row) {
+    if (row < 0 || row >= rowCount()) {
+        row = -1;
+    }
+    if (row == m_knobRow) {
+        return;
+    }
+    const int oldRow = m_knobRow;
+    m_knobRow = row;
+    const QList<int> roles = {IsKnobRole};
+    if (oldRow >= 0 && oldRow < rowCount()) {
+        emit dataChanged(index(oldRow, 0), index(oldRow, 0), roles);
+    }
+    if (m_knobRow >= 0) {
+        emit dataChanged(index(m_knobRow, 0), index(m_knobRow, 0), roles);
+    }
+}
+
+int SidebarLevelModel::knobRow() const {
+    return m_knobRow;
 }
 
 // End of AI-generated text.

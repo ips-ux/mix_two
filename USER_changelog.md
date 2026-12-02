@@ -22,6 +22,22 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Drill-in sidebar: the DDJ-800 BROWSE knob and BACK
+
+With the drill-in sidebar, turn the BROWSE knob to move a highlight
+through the section headers and the items of the open level. The
+highlight has its own colour and goes away 10 seconds after the last turn
+or when you click. The highlight stops at the first and the last item.
+Push BROWSE to open the highlighted header, folder or "More" line. On a
+playlist, push BROWSE to show its tracks. Push BACK to go up one step.
+At the top of a section, BACK goes to the list of all sections. On the
+track list, BACK goes to the sidebar first. With the tree sidebar, BACK
+operates as before. Other controllers can use the new "Go back one level"
+control.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
+
 ### Tags editor and tag search
 
 The library sidebar has a "Tags" item. Click it to open the tags editor. The

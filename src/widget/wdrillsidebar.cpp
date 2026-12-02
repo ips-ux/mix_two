@@ -10,13 +10,17 @@
 #include <QLabel>
 #include <QListView>
 #include <QMimeData>
+#include <QPainter>
 #include <QParallelAnimationGroup>
 #include <QPropertyAnimation>
 #include <QStyle>
+#include <QStyledItemDelegate>
+#include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 
 #include "library/sidebar/sidebarbreadcrumb.h"
+#include "library/sidebar/sidebarknob.h"
 #include "library/sidebar/sidebarlevelmodel.h"
 #include "library/sidebar/sidebarpath.h"
 #include "library/sidebar/sidebarsections.h"
@@ -63,6 +67,39 @@ class WSidebarSection {
     QLabel* pReading = nullptr;
 };
 
+// Paints a row as usual, then the knob highlight (an outline and a light
+// fill in the knob colour) on the row of the knob cursor.
+class WDrillSidebarItemDelegate : public QStyledItemDelegate {
+  public:
+    WDrillSidebarItemDelegate(WDrillSidebar* pSidebar, QObject* pParent)
+            : QStyledItemDelegate(pParent),
+              m_pSidebar(pSidebar) {
+    }
+
+    void paint(QPainter* pPainter,
+            const QStyleOptionViewItem& option,
+            const QModelIndex& index) const override {
+        QStyledItemDelegate::paint(pPainter, option, index);
+        if (!index.data(SidebarLevelModel::IsKnobRole).toBool()) {
+            return;
+        }
+        QColor color = m_pSidebar->knobColor();
+        pPainter->save();
+        QColor fill = color;
+        fill.setAlpha(48);
+        pPainter->fillRect(option.rect, fill);
+        QPen pen(color);
+        pen.setWidth(2);
+        pPainter->setPen(pen);
+        pPainter->setBrush(Qt::NoBrush);
+        pPainter->drawRect(option.rect.adjusted(1, 1, -1, -1));
+        pPainter->restore();
+    }
+
+  private:
+    WDrillSidebar* m_pSidebar;
+};
+
 // The list of the open level of one section. It turns keys, the context menu
 // and drops into calls of the sidebar.
 class WDrillSidebarListView : public QListView {
@@ -96,13 +133,13 @@ class WDrillSidebarListView : public QListView {
             return;
         case Qt::Key_Return:
         case Qt::Key_Enter:
-            m_pSidebar->activateCursor();
+            m_pSidebar->activateListRow(m_pSection);
             return;
         case Qt::Key_Right:
             if (m_pSidebar->isLeafAtCursor()) {
                 emit m_pSidebar->setLibraryFocus(FocusWidget::TracksTable);
             } else {
-                m_pSidebar->activateCursor();
+                m_pSidebar->activateListRow(m_pSection);
             }
             return;
         case Qt::Key_F2:
@@ -124,6 +161,10 @@ class WDrillSidebarListView : public QListView {
             const QModelIndex moved = m_pSidebar->cursorSourceIndex(m_pSection);
             if (moved.isValid()) {
                 selectionModel()->select(currentIndex(), QItemSelectionModel::ClearAndSelect);
+                // The next knob turn goes on from here.
+                if (m_pSidebar->m_pKnob) {
+                    m_pSidebar->m_pKnob->syncToMouse(moved);
+                }
                 emit m_pSidebar->pressed(moved);
             }
             return;
@@ -239,8 +280,26 @@ void WDrillSidebar::setSidebarModel(SidebarModel* pModel) {
                     slotLevelChanged(pSection);
                 }
             });
+    m_pKnob = new SidebarKnob(m_pSections, SidebarKnob::Clock(), this);
+    m_pKnob->setActivateHook([this](const QModelIndex& index) {
+        activateSource(index);
+    });
+    m_pKnobTimer = new QTimer(this);
+    m_pKnobTimer->setSingleShot(true);
+    connect(m_pKnobTimer, &QTimer::timeout, this, &WDrillSidebar::updateKnobHighlight);
+    connect(m_pKnob, &SidebarKnob::changed, this, [this]() {
+        moveListCursorToKnob();
+        updateKnobHighlight();
+    });
     slotSectionsChanged();
     slotOpenSectionChanged();
+}
+
+void WDrillSidebar::setKnobColor(const QColor& color) {
+    m_knobColor = color;
+    for (auto* pSection : std::as_const(m_sectionWidgets)) {
+        pSection->pList->viewport()->update();
+    }
 }
 
 void WDrillSidebar::setSlideDurationMs(int durationMs) {
@@ -335,6 +394,8 @@ void WDrillSidebar::slotSectionsChanged() {
             }
             pSection->pLevel = new SidebarLevelModel(m_pModel, pSection->pList);
             pSection->pList->setModel(pSection->pLevel);
+            pSection->pList->setItemDelegate(
+                    new WDrillSidebarItemDelegate(this, pSection->pList));
             pSection->pReading = new QLabel(tr("Reading the stick..."), pSection->pBody);
             pSection->pReading->setObjectName(QStringLiteral("SidebarSectionReading"));
             pSection->pReading->setAlignment(Qt::AlignLeft | Qt::AlignTop);
@@ -347,12 +408,22 @@ void WDrillSidebar::slotSectionsChanged() {
             pSection->pBody->hide();
 
             connect(pSection->pHeader, &QToolButton::clicked, this, [this, pSection]() {
+                // A mouse click hides the knob highlight; the next turn
+                // starts from the clicked item.
+                if (m_pKnob) {
+                    m_pKnob->syncToMouse(pSection->isLibrary
+                                    ? QModelIndex()
+                                    : pSection->pBreadcrumb->rootIndex());
+                }
                 activateHeader(pSection);
             });
             connect(pSection->pList,
                     &QListView::clicked,
                     this,
                     [this, pSection](const QModelIndex& index) {
+                        if (m_pKnob) {
+                            m_pKnob->syncToMouse(sourceIndexAtRow(pSection, index.row()));
+                        }
                         activateRow(pSection, index.row());
                     });
             connect(pBreadcrumb, &SidebarBreadcrumb::changed, pSection->pBody, [this, pSection]() {
@@ -370,12 +441,14 @@ void WDrillSidebar::slotSectionsChanged() {
                     pSection->pBody,
                     [this, pSection]() {
                         updateReadingLine(pSection);
+                        updateKnobHighlight();
                     });
             connect(pSection->pLevel,
                     &QAbstractItemModel::rowsRemoved,
                     pSection->pBody,
                     [this, pSection]() {
                         updateReadingLine(pSection);
+                        updateKnobHighlight();
                     });
             connect(m_pModel,
                     &QAbstractItemModel::dataChanged,
@@ -429,6 +502,7 @@ void WDrillSidebar::slotOpenSectionChanged() {
     }
     setFocusProxy(pActive->pList);
     slideSections();
+    updateKnobHighlight();
 }
 
 void WDrillSidebar::slideSections() {
@@ -547,19 +621,25 @@ void WDrillSidebar::activateRow(WSidebarSection* pSection, int row) {
 }
 
 void WDrillSidebar::moveCursor(int steps) {
-    WSidebarSection* pSection = activeSection();
-    if (steps == 0 || !pSection) {
+    if (steps == 0 || !m_pKnob) {
         return;
     }
-    const auto key = steps < 0 ? Qt::Key_Up : Qt::Key_Down;
-    for (int i = 0; i < std::abs(steps); ++i) {
-        QKeyEvent event(QEvent::KeyPress, key, Qt::NoModifier);
-        QApplication::sendEvent(pSection->pList, &event);
-    }
+    m_pKnob->move(steps);
 }
 
 void WDrillSidebar::activateCursor() {
-    WSidebarSection* pSection = activeSection();
+    if (!m_pKnob || !m_pModel) {
+        return;
+    }
+    const SidebarKnobItem pressed = m_pKnob->press();
+    if (pressed.kind == SidebarKnobItem::Kind::Row && pressed.source.isValid() &&
+            !m_pModel->hasChildren(pressed.source)) {
+        // A list: its tracks get the focus, as a double click does.
+        emit setLibraryFocus(FocusWidget::TracksTable);
+    }
+}
+
+void WDrillSidebar::activateListRow(WSidebarSection* pSection) {
     if (!pSection) {
         return;
     }
@@ -567,36 +647,106 @@ void WDrillSidebar::activateCursor() {
     if (!current.isValid()) {
         return;
     }
-    const bool leaf = isLeafAtCursor();
+    const bool leaf = !current.data(SidebarLevelModel::HasChildrenRole).toBool();
+    if (m_pKnob) {
+        m_pKnob->syncToMouse(sourceIndexAtRow(pSection, current.row()));
+    }
     activateRow(pSection, current.row());
     if (leaf) {
         emit setLibraryFocus(FocusWidget::TracksTable);
     }
 }
 
-bool WDrillSidebar::goBack() {
-    WSidebarSection* pSection = activeSection();
-    if (!pSection) {
-        return false;
+void WDrillSidebar::activateSource(const QModelIndex& source) {
+    if (!m_pModel || !m_pSections || !source.isValid()) {
+        return;
     }
-    SidebarBreadcrumb* pBreadcrumb = pSection->pBreadcrumb;
-    const QPersistentModelIndex from(pBreadcrumb->levelParent());
-    const bool wasInMore = pBreadcrumb->isInMore();
-    if (!pBreadcrumb->pop()) {
-        // At a stick root: back to the overview.
-        if (!pSection->isLibrary && m_pSections->openSection() >= 0) {
-            m_pSections->closeToOverview();
-            return true;
+    // The feature shows the tracks of the item, as a click does.
+    emit clicked(source);
+    for (int i = 0; i < m_pSections->count(); ++i) {
+        if (m_pSections->rootIndex(i) == source) {
+            // A stick header: the knob opens the section.
+            return;
         }
-        return false;
     }
-    if (wasInMore) {
-        const int moreRow = pSection->pLevel->rowCount() - 1;
-        pSection->pList->setCurrentIndex(pSection->pLevel->index(moreRow, 0));
-    } else {
-        selectSourceIndex(pSection, from);
+    if (!m_pModel->hasChildren(source)) {
+        // A leaf stays in its level; it is the selected item.
+        m_pSections->selectIndex(source);
+        return;
     }
-    return true;
+    if (m_pModel->rowCount(source) == 0) {
+        // Lazy children (for example Computer) load when the item opens.
+        emit expanded(source);
+    }
+}
+
+bool WDrillSidebar::goBack() {
+    return m_pKnob && m_pKnob->back();
+}
+
+void WDrillSidebar::enterFromTracks() {
+    if (m_pKnob) {
+        m_pKnob->enterFromTracks();
+    }
+}
+
+void WDrillSidebar::moveListCursorToKnob() {
+    if (!m_pKnob) {
+        return;
+    }
+    const SidebarKnobItem cursor = m_pKnob->cursor();
+    if (cursor.section < 0 || cursor.section >= m_sectionWidgets.size()) {
+        return;
+    }
+    WSidebarSection* pSection = m_sectionWidgets[cursor.section];
+    int row = -1;
+    if (cursor.kind == SidebarKnobItem::Kind::Row) {
+        row = pSection->pLevel->rowOfSource(cursor.source);
+    } else if (cursor.kind == SidebarKnobItem::Kind::MoreRow) {
+        row = pSection->pLevel->rowCount() - 1;
+    }
+    if (row >= 0 && pSection->pList->currentIndex().row() != row) {
+        // Keyboard keys go on from the knob cursor; the mouse selection
+        // stays.
+        pSection->pList->selectionModel()->setCurrentIndex(
+                pSection->pLevel->index(row, 0), QItemSelectionModel::NoUpdate);
+    }
+}
+
+void WDrillSidebar::updateKnobHighlight() {
+    if (!m_pKnob) {
+        return;
+    }
+    const SidebarKnobItem item = m_pKnob->highlighted();
+    for (int i = 0; i < m_sectionWidgets.size(); ++i) {
+        WSidebarSection* pSection = m_sectionWidgets[i];
+        int row = -1;
+        if (item.section == i) {
+            if (item.kind == SidebarKnobItem::Kind::Row) {
+                row = pSection->pLevel->rowOfSource(item.source);
+            } else if (item.kind == SidebarKnobItem::Kind::MoreRow) {
+                const int last = pSection->pLevel->rowCount() - 1;
+                row = pSection->pLevel->isMoreRow(last) ? last : -1;
+            }
+        }
+        pSection->pLevel->setKnobRow(row);
+        if (row >= 0) {
+            pSection->pList->scrollTo(pSection->pLevel->index(row, 0));
+        }
+        const bool knobHeader =
+                item.kind == SidebarKnobItem::Kind::SectionHeader && item.section == i;
+        QToolButton* pHeader = pSection->pHeader;
+        if (pHeader->property("knob").toBool() != knobHeader) {
+            pHeader->setProperty("knob", knobHeader);
+            pHeader->style()->unpolish(pHeader);
+            pHeader->style()->polish(pHeader);
+        }
+    }
+    m_pKnobTimer->stop();
+    const int msUntilHide = m_pKnob->msUntilHide();
+    if (msUntilHide > 0) {
+        m_pKnobTimer->start(msUntilHide);
+    }
 }
 
 void WDrillSidebar::renameCursorItem() {
@@ -624,16 +774,6 @@ void WDrillSidebar::selectIndex(const QModelIndex& index, bool scrollToIndex) {
     // A feature selects an item from code (a new playlist, the start): the
     // section and the level that show it open, and the item is selected.
     m_pSections->selectIndex(index);
-}
-
-void WDrillSidebar::selectSourceIndex(WSidebarSection* pSection, const QModelIndex& sourceIndex) {
-    const int row = pSection->pLevel->rowOfSource(sourceIndex);
-    if (row < 0) {
-        return;
-    }
-    const QModelIndex index = pSection->pLevel->index(row, 0);
-    pSection->pList->setCurrentIndex(index);
-    pSection->pList->scrollTo(index);
 }
 
 void WDrillSidebar::slotSetFont(const QFont& font) {
@@ -664,6 +804,7 @@ void WDrillSidebar::slotLevelChanged(WSidebarSection* pSection) {
     }
     updateReadingLine(pSection);
     rebuildBreadcrumbBar(pSection);
+    updateKnobHighlight();
 }
 
 void WDrillSidebar::updateReadingLine(WSidebarSection* pSection) {

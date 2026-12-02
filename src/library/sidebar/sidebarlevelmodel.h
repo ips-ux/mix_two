@@ -20,6 +20,9 @@ class SidebarLevelModel : public QAbstractListModel {
         HasChildrenRole = Qt::UserRole + 64,
         // bool: the row is the "More" line.
         IsMoreRole,
+        // bool: the knob cursor is on the row (the delegate draws the knob
+        // highlight, a style role apart from the mouse selection).
+        IsKnobRole,
     };
 
     explicit SidebarLevelModel(QAbstractItemModel* pSource, QObject* pParent = nullptr);
@@ -36,6 +39,10 @@ class SidebarLevelModel : public QAbstractListModel {
     // The row of `sourceIndex` in this level, or -1.
     int rowOfSource(const QModelIndex& sourceIndex) const;
     bool isMoreRow(int row) const;
+    // The row that shows the knob highlight; -1 = none. Emits dataChanged
+    // for the old and the new row.
+    void setKnobRow(int row);
+    int knobRow() const;
 
     int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
@@ -74,6 +81,7 @@ class SidebarLevelModel : public QAbstractListModel {
     bool m_inserting = false;
     bool m_removing = false;
     bool m_lostByReset = false;
+    int m_knobRow = -1;
 };
 
 // End of AI-generated text.

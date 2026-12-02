@@ -520,9 +520,18 @@ PioneerDDJ800.initBrowser = function() {
     };
     PioneerDDJ800.bindButton(S.globalNote, 0x41, browsePress);
     PioneerDDJ800.bindButton(S.globalNote, 0x42, browsePress);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // BACK: with the drill-in sidebar it goes up one breadcrumb step (from
+    // the track list it goes to the sidebar first); with the tree sidebar it
+    // moves the focus back, as before. SHIFT + BACK moves the focus forward.
     PioneerDDJ800.bindButton(S.globalNote, 0x65, function() {
+        if (engine.getValue("[Library]", "sidebar_drillin") > 0) {
+            engine.setValue("[Library]", "GoBack", 1);
+            return;
+        }
         engine.setValue("[Library]", "MoveFocusBackward", 1);
     });
+    // End of AI-generated text.
     PioneerDDJ800.bindButton(S.globalNote, 0x66, function() {
         engine.setValue("[Library]", "MoveFocusForward", 1);
     });

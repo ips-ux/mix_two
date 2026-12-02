@@ -304,6 +304,23 @@ LibraryControl::LibraryControl(Library* pLibrary)
                 &LibraryControl::slotGoToItem);
     }
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Up one level in the drill-in sidebar; with the tree sidebar the same
+    // as MoveFocusBackward.
+    m_pGoBack = std::make_unique<ControlPushButton>(ConfigKey("[Library]", "GoBack"));
+    m_pSidebarDrillIn = std::make_unique<ControlObject>(ConfigKey("[Library]", "sidebar_drillin"));
+    m_pSidebarDrillIn->setReadOnly();
+#ifdef MIXXX_USE_QML
+    if (!CmdlineArgs::Instance().isQml())
+#endif
+    {
+        connect(m_pGoBack.get(),
+                &ControlPushButton::valueChanged,
+                this,
+                &LibraryControl::slotGoBack);
+    }
+    // End of AI-generated text.
+
     // Auto DJ controls
     m_pAutoDjAddTop = std::make_unique<ControlPushButton>(ConfigKey("[Library]", "AutoDjAddTop"));
     m_pAutoDjAddTop->addAlias(ConfigKey(
@@ -658,7 +675,42 @@ void LibraryControl::bindSidebarWidget(WLibrarySidebar* pSidebarWidget) {
 
 // AI-generated (Claude Code). Start of AI-generated text.
 void LibraryControl::bindSidebarWidget(WDrillSidebar* pDrillSidebar) {
+    if (m_pDrillSidebar) {
+        disconnect(m_pDrillSidebar, nullptr, this, nullptr);
+    }
     m_pDrillSidebar = pDrillSidebar;
+    m_pSidebarDrillIn->forceSet(m_pDrillSidebar ? 1.0 : 0.0);
+    if (m_pDrillSidebar) {
+        connect(m_pDrillSidebar, &QObject::destroyed, this, [this]() {
+            m_pSidebarDrillIn->forceSet(0.0);
+        });
+    }
+}
+
+void LibraryControl::slotGoBack(double v) {
+    if (v <= 0) {
+        return;
+    }
+    if (!m_pDrillSidebar) {
+        // The tree sidebar: the same as MoveFocusBackward.
+        slotMoveFocus(-1);
+        return;
+    }
+    switch (m_focusedWidget) {
+    case FocusWidget::Sidebar:
+        // One breadcrumb step up; at a section root the section overview;
+        // in the overview nothing.
+        m_pDrillSidebar->goBack();
+        return;
+    case FocusWidget::Dialog:
+        return;
+    default:
+        // From the track list (or the search box): the sidebar first, with
+        // the knob cursor on the open list.
+        setLibraryFocus(FocusWidget::Sidebar);
+        m_pDrillSidebar->enterFromTracks();
+        return;
+    }
 }
 // End of AI-generated text.
 

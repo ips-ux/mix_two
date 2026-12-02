@@ -965,6 +965,54 @@ check("instant double checks leave both sides at 0", values["[Skin],left_deck_al
 }
 // End of AI-generated text.
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// Browser with the drill-in sidebar ([Library],sidebar_drillin = 1): BACK
+// goes up one breadcrumb (GoBack; from the track list it goes to the
+// sidebar first), SHIFT + BACK still moves the focus forward, the knob and
+// its press keep MoveVertical / GoToItem. With the tree sidebar (0) BACK
+// keeps MoveFocusBackward.
+{
+    const lib = "[Library]";
+    values[key(lib, "sidebar_drillin")] = 0;
+    n = sets.length;
+    send(0x96, 0x65, 0x7F);
+    check("tree sidebar: BACK -> MoveFocusBackward", did(n, lib, "MoveFocusBackward", 1) && !did(n, lib, "GoBack"));
+
+    values[key(lib, "sidebar_drillin")] = 1;
+    values[key(lib, "focused_widget")] = 2; // the sidebar
+    n = sets.length;
+    send(0x96, 0x65, 0x7F);
+    check("drill-in sidebar: BACK -> GoBack", did(n, lib, "GoBack", 1) && !did(n, lib, "MoveFocusBackward"));
+    n = sets.length;
+    send(0x96, 0x65, 0x00);
+    check("drill-in sidebar: BACK release sets nothing", setsSince(n).length === 0);
+    values[key(lib, "focused_widget")] = P.FOCUS_TRACKS_TABLE;
+    n = sets.length;
+    send(0x96, 0x65, 0x7F);
+    check("drill-in sidebar: BACK on the track list -> GoBack", did(n, lib, "GoBack", 1) && !did(n, lib, "MoveFocusBackward"));
+    values[key(lib, "focused_widget")] = 2;
+    n = sets.length;
+    send(0x96, 0x66, 0x7F);
+    check("drill-in sidebar: SHIFT + BACK -> MoveFocusForward", did(n, lib, "MoveFocusForward", 1) && !did(n, lib, "GoBack"));
+    n = sets.length;
+    send(0xB6, 0x40, 0x01);
+    send(0xB6, 0x40, 0x7F);
+    check("drill-in sidebar: knob turns -> MoveVertical +1 then -1",
+        did(n, lib, "MoveVertical", P.relative(0x01)) && did(n, lib, "MoveVertical", P.relative(0x7F))
+        && P.relative(0x01) === 1 && P.relative(0x7F) === -1);
+    n = sets.length;
+    send(0x96, 0x41, 0x7F);
+    check("drill-in sidebar: BROWSE press on the sidebar -> GoToItem", did(n, lib, "GoToItem", 1) && !did(n, lib, "load_prompt_push"));
+    values[key(lib, "load_prompt")] = 1;
+    n = sets.length;
+    send(0xB6, 0x40, 0x01);
+    check("drill-in sidebar: knob with the load prompt open picks the deck", did(n, lib, "load_prompt_select") && !did(n, lib, "MoveVertical"));
+    values[key(lib, "load_prompt")] = 0;
+    values[key(lib, "sidebar_drillin")] = 0;
+    values[key(lib, "focused_widget")] = 0;
+}
+// End of AI-generated text.
+
 // Every bound handler runs without throwing (press and release).
 let thrown = 0;
 for (const k of Object.keys(handlers)) {

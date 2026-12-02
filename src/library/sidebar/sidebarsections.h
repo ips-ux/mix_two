@@ -46,6 +46,10 @@ class SidebarSections : public QObject {
     SidebarBreadcrumb* breadcrumb(int section) const;
     // The section that shows `index`; -1 when no section shows it.
     int sectionOf(const QModelIndex& index) const;
+    // The key function that finds items again after a model reset.
+    const SidebarPath::KeyFunction& keyFunction() const {
+        return m_keyFunction;
+    }
 
     // The open section; -1 = overview (no section open).
     int openSection() const;

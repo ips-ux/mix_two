@@ -3632,4 +3632,12 @@ WPushButton#HudDeckBadgeOff:hover {
   color: #808080;
   background-color: #0f0f0f;
 }
+/* The knob cursor (browse knob of a controller): an outline in its own
+   colour, apart from the mouse selection. */
+#DrillSidebar {
+  qproperty-knobColor: #4fc3f7;
+}
+#SidebarSectionHeader[knob="true"] {
+  border: 2px solid #4fc3f7;
+}
 /* End of AI-generated text. */

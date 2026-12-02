@@ -936,6 +936,15 @@ ControlPickerMenu::ControlPickerMenu(QWidget* pParent)
                "equivalent to clicking on its header"),
             pNavigationMenu);
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    addLibraryControl("GoBack",
+            tr("Go back one level"),
+            tr("In the drill-in sidebar, go up one level. From the track list, "
+               "go to the sidebar. With the tree sidebar, move the focus to the "
+               "left pane"),
+            pNavigationMenu);
+    // End of AI-generated text.
+
     pLibraryMenu->addSeparator();
     addLibraryControl("GoToItem",
             tr("Go to the currently selected item"),

@@ -1565,6 +1565,7 @@ add_library(
   src/library/serato/seratofeature.cpp
   src/library/serato/seratoplaylistmodel.cpp
   src/library/sidebar/sidebarbreadcrumb.cpp
+  src/library/sidebar/sidebarknob.cpp
   src/library/sidebar/sidebarlevelmodel.cpp
   src/library/sidebar/sidebarpath.cpp
   src/library/sidebar/sidebarsections.cpp

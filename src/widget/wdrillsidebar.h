@@ -9,7 +9,12 @@
 // also opens its level. Backspace or Esc goes up one level. The skin shows it
 // in place of the tree when the preference [Library],sidebar_style is
 // "drillin".
+//
+// A controller's browse knob moves a knob cursor through the headers and
+// the rows (see SidebarKnob); the cursor shows as an outline in the colour
+// of the property knobColor (QSS: qproperty-knobColor).
 
+#include <QColor>
 #include <QList>
 #include <QModelIndex>
 #include <QPointer>
@@ -21,13 +26,16 @@
 class QListView;
 class QParallelAnimationGroup;
 class QVBoxLayout;
+class QTimer;
 class SidebarBreadcrumb;
+class SidebarKnob;
 class SidebarModel;
 class SidebarSections;
 class WSidebarSection;
 
 class WDrillSidebar : public QWidget, public WBaseWidget {
     Q_OBJECT
+    Q_PROPERTY(QColor knobColor READ knobColor WRITE setKnobColor)
   public:
     explicit WDrillSidebar(QWidget* pParent = nullptr);
     ~WDrillSidebar() override;
@@ -44,13 +52,24 @@ class WDrillSidebar : public QWidget, public WBaseWidget {
     static QString keyOfIndex(const QModelIndex& index);
 
     // Used by the library controls (keyboard and controller). They act on
-    // the open section (on the Library section in the overview).
-    // Moves the cursor in the open level by `steps` rows.
+    // the knob cursor (see SidebarKnob).
+    // Moves the knob cursor by `steps` items; it stops at both ends.
     void moveCursor(int steps);
-    // Activates the item at the cursor, as a click does.
+    // Activates the item at the knob cursor, as a click does. A list moves
+    // the focus to the tracks.
     void activateCursor();
-    // Goes up one level. Returns false at the top level.
+    // Goes up one breadcrumb step; at a section root to the overview.
+    // Returns false in the overview.
     bool goBack();
+    // BACK from the track list: the knob cursor goes to the open list.
+    void enterFromTracks();
+    SidebarKnob* knob() const {
+        return m_pKnob;
+    }
+    QColor knobColor() const {
+        return m_knobColor;
+    }
+    void setKnobColor(const QColor& color);
     // Asks the feature to rename the item at the cursor.
     void renameCursorItem();
     // True when the item at the cursor has no children.
@@ -90,8 +109,16 @@ class WDrillSidebar : public QWidget, public WBaseWidget {
     QModelIndex sourceIndexAtRow(const WSidebarSection* pSection, int row) const;
     QModelIndex cursorSourceIndex(const WSidebarSection* pSection) const;
     void activateRow(WSidebarSection* pSection, int row);
+    // Enter / Right on the list: activates the row of the list cursor.
+    void activateListRow(WSidebarSection* pSection);
+    // The knob's activate hook: the feature shows the item (and loads lazy
+    // children) before the knob opens it.
+    void activateSource(const QModelIndex& source);
+    // Shows the knob highlight on the item of the knob cursor (or none).
+    void updateKnobHighlight();
+    // Moves the list cursor of the knob's section to the knob cursor.
+    void moveListCursorToKnob();
     void activateHeader(WSidebarSection* pSection);
-    void selectSourceIndex(WSidebarSection* pSection, const QModelIndex& sourceIndex);
     void rebuildBreadcrumbBar(WSidebarSection* pSection);
     void slotLevelChanged(WSidebarSection* pSection);
     void updateReadingLine(WSidebarSection* pSection);
@@ -106,6 +133,9 @@ class WDrillSidebar : public QWidget, public WBaseWidget {
     QParallelAnimationGroup* m_pSlide = nullptr;
     int m_slideDurationMs = 150;
     QList<QPointer<QObject>> m_listEventFilters;
+    SidebarKnob* m_pKnob = nullptr;
+    QTimer* m_pKnobTimer = nullptr;
+    QColor m_knobColor = QColor(0x4f, 0xc3, 0xf7);
 };
 
 // End of AI-generated text.

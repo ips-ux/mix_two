@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "library/sidebar/sidebarbreadcrumb.h"
+#include "library/sidebar/sidebarknob.h"
 #include "library/sidebar/sidebarlevelmodel.h"
 #include "library/rekordbox/sticklabel.h"
 #include "library/sidebar/sidebarpath.h"
@@ -724,6 +725,326 @@ TEST_F(DrillInSidebarSectionsTest, AnItemOfNoSectionIsNotSelected) {
     EXPECT_EQ(-1, m_pSections->openSection());
     EXPECT_FALSE(m_pSections->selectedIndex().isValid());
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// The knob cursor: the order the browse knob moves through, press, BACK and
+// the highlight time (the clock is a test variable).
+class DrillInSidebarKnobTest : public DrillInSidebarSectionsTest {
+  protected:
+    void SetUp() override {
+        DrillInSidebarSectionsTest::SetUp();
+        m_pKnob = std::make_unique<SidebarKnob>(m_pSections.get(), [this]() {
+            return m_now;
+        });
+        m_pKnob->setActivateHook([this](const QModelIndex& index) {
+            m_activated.append(QPersistentModelIndex(index));
+        });
+    }
+
+    static QStringList knobLabels(const QList<SidebarKnobItem>& items) {
+        QStringList labels;
+        for (const auto& item : items) {
+            labels.append(item.label);
+        }
+        return labels;
+    }
+
+    QStringList orderLabels() const {
+        return knobLabels(m_pKnob->order());
+    }
+
+    // Moves the cursor to the first item of the order with `label`.
+    void moveTo(const QString& label) {
+        const int target = orderLabels().indexOf(label);
+        ASSERT_GE(target, 0) << label.toStdString();
+        m_pKnob->move(target - m_pKnob->position());
+        ASSERT_EQ(label, m_pKnob->cursor().label);
+    }
+
+    qint64 m_now = 1000;
+    std::unique_ptr<SidebarKnob> m_pKnob;
+    QList<QPersistentModelIndex> m_activated;
+};
+
+TEST_F(DrillInSidebarKnobTest, OverviewOrderIsTheLibraryHeaderItsFirstLevelThenEachStickHeader) {
+    ASSERT_EQ(-1, m_pSections->openSection());
+    const QList<SidebarKnobItem> order = m_pKnob->order();
+
+    EXPECT_EQ(QStringList({"Library", "Collection", "Playlists", "Queued", "History",
+                      "More", "STICK_A"}),
+            knobLabels(order));
+    ASSERT_EQ(7, order.size());
+    EXPECT_EQ(SidebarKnobItem::Kind::SectionHeader, order[0].kind);
+    EXPECT_EQ(0, order[0].section);
+    EXPECT_EQ(SidebarKnobItem::Kind::Row, order[1].kind);
+    EXPECT_EQ(find({"Collection"}), QModelIndex(order[1].source));
+    EXPECT_EQ(SidebarKnobItem::Kind::MoreRow, order[5].kind);
+    EXPECT_EQ(SidebarKnobItem::Kind::SectionHeader, order[6].kind);
+    EXPECT_EQ(1, order[6].section);
+    EXPECT_EQ(find({"Rekordbox", "STICK_A"}), QModelIndex(order[6].source));
+}
+
+TEST_F(DrillInSidebarKnobTest, TopSelectionsAndPinsComeBeforeTheLibraryHeader) {
+    m_pKnob->setTopSelections({QStringLiteral("Library"), QStringLiteral("Categories")});
+    m_pKnob->setPins({QStringLiteral("Warmup")});
+    const QList<SidebarKnobItem> order = m_pKnob->order();
+
+    ASSERT_GE(order.size(), 4);
+    EXPECT_EQ(QStringList({"Library", "Categories", "Warmup", "Library"}),
+            knobLabels(order.mid(0, 4)));
+    EXPECT_EQ(SidebarKnobItem::Kind::TopSelection, order[0].kind);
+    EXPECT_EQ(SidebarKnobItem::Kind::TopSelection, order[1].kind);
+    EXPECT_EQ(1, order[1].row);
+    EXPECT_EQ(SidebarKnobItem::Kind::Pin, order[2].kind);
+    EXPECT_EQ(SidebarKnobItem::Kind::SectionHeader, order[3].kind);
+}
+
+TEST_F(DrillInSidebarKnobTest, AnOpenStickShowsItsLevelAndEveryOtherSectionOnlyItsHeader) {
+    addStick(QStringLiteral("STICK_B"), QStringLiteral("F:/"));
+    m_pSections->open(1);
+    ASSERT_TRUE(m_pSections->breadcrumb(1)->push(find({"Rekordbox", "STICK_A", "Lists"})));
+
+    EXPECT_EQ(QStringList({"Library", "STICK_A", "Set 1", "Set 2", "STICK_B"}), orderLabels());
+}
+
+TEST_F(DrillInSidebarKnobTest, TheCursorStartsOnTheLibraryHeader) {
+    EXPECT_EQ(0, m_pKnob->position());
+    EXPECT_EQ(SidebarKnobItem::Kind::SectionHeader, m_pKnob->cursor().kind);
+    EXPECT_EQ(QStringLiteral("Library"), m_pKnob->cursor().label);
+}
+
+TEST_F(DrillInSidebarKnobTest, ATurnStopsAtTheFirstAndTheLastItem) {
+    EXPECT_EQ(0, m_pKnob->move(-3));
+    EXPECT_EQ(6, m_pKnob->move(100));
+    EXPECT_EQ(QStringLiteral("STICK_A"), m_pKnob->cursor().label);
+    EXPECT_EQ(6, m_pKnob->move(1));
+    EXPECT_EQ(5, m_pKnob->move(-1));
+}
+
+TEST_F(DrillInSidebarKnobTest, ATurnCrossesFromTheLibraryLevelIntoTheStickHeaders) {
+    moveTo(QStringLiteral("History"));
+    m_pKnob->move(1);
+    EXPECT_EQ(SidebarKnobItem::Kind::MoreRow, m_pKnob->cursor().kind);
+    m_pKnob->move(1);
+    EXPECT_EQ(SidebarKnobItem::Kind::SectionHeader, m_pKnob->cursor().kind);
+    EXPECT_EQ(QStringLiteral("STICK_A"), m_pKnob->cursor().label);
+}
+
+TEST_F(DrillInSidebarKnobTest, PressOnAStickHeaderOpensItAndPutsTheCursorOnItsFirstRow) {
+    moveTo(QStringLiteral("STICK_A"));
+
+    const SidebarKnobItem pressed = m_pKnob->press();
+
+    EXPECT_EQ(SidebarKnobItem::Kind::SectionHeader, pressed.kind);
+    EXPECT_EQ(1, m_pSections->openSection());
+    EXPECT_EQ(QStringLiteral("Lists"), m_pKnob->cursor().label);
+    EXPECT_EQ(SidebarKnobItem::Kind::Row, m_pKnob->cursor().kind);
+    ASSERT_EQ(1, m_activated.size());
+    EXPECT_EQ(find({"Rekordbox", "STICK_A"}), QModelIndex(m_activated[0]));
+}
+
+TEST_F(DrillInSidebarKnobTest, PressOnAFolderGoesOneLevelIn) {
+    moveTo(QStringLiteral("Playlists"));
+
+    const SidebarKnobItem pressed = m_pKnob->press();
+
+    EXPECT_EQ(QStringLiteral("Playlists"), pressed.label);
+    EXPECT_EQ(0, m_pSections->openSection());
+    EXPECT_EQ(QStringList({"Library", "Playlists"}), m_pSections->breadcrumb(0)->labels());
+    EXPECT_EQ(QStringLiteral("Folder A"), m_pKnob->cursor().label);
+    ASSERT_EQ(1, m_activated.size());
+    EXPECT_EQ(find({"Playlists"}), QModelIndex(m_activated[0]));
+    EXPECT_EQ(QStringList({"Library", "Folder A", "Warmup", "STICK_A"}), orderLabels());
+}
+
+TEST_F(DrillInSidebarKnobTest, PressOnAListKeepsTheLevelAndTheCursor) {
+    moveTo(QStringLiteral("Playlists"));
+    m_pKnob->press();
+    moveTo(QStringLiteral("Warmup"));
+    m_activated.clear();
+
+    const SidebarKnobItem pressed = m_pKnob->press();
+
+    EXPECT_EQ(SidebarKnobItem::Kind::Row, pressed.kind);
+    EXPECT_EQ(find({"Playlists", "Warmup"}), QModelIndex(pressed.source));
+    EXPECT_EQ(1, m_pSections->breadcrumb(0)->depth());
+    EXPECT_EQ(QStringLiteral("Warmup"), m_pKnob->cursor().label);
+    ASSERT_EQ(1, m_activated.size());
+    EXPECT_EQ(find({"Playlists", "Warmup"}), QModelIndex(m_activated[0]));
+}
+
+TEST_F(DrillInSidebarKnobTest, PressOnMoreOpensTheMoreLevel) {
+    moveTo(QStringLiteral("More"));
+
+    m_pKnob->press();
+
+    EXPECT_TRUE(m_pSections->breadcrumb(0)->isInMore());
+    EXPECT_EQ(QStringLiteral("Crates"), m_pKnob->cursor().label);
+}
+
+TEST_F(DrillInSidebarKnobTest, BackGoesUpOneStepWithTheCursorOnTheFolderItCameFrom) {
+    moveTo(QStringLiteral("Playlists"));
+    m_pKnob->press();
+    m_pKnob->press(); // Folder A
+    ASSERT_EQ(QStringList({"Library", "Playlists", "Folder A"}),
+            m_pSections->breadcrumb(0)->labels());
+
+    EXPECT_TRUE(m_pKnob->back());
+
+    EXPECT_EQ(QStringList({"Library", "Playlists"}), m_pSections->breadcrumb(0)->labels());
+    EXPECT_EQ(QStringLiteral("Folder A"), m_pKnob->cursor().label);
+}
+
+TEST_F(DrillInSidebarKnobTest, BackFromTheMoreLevelPutsTheCursorOnTheMoreLine) {
+    moveTo(QStringLiteral("More"));
+    m_pKnob->press();
+
+    EXPECT_TRUE(m_pKnob->back());
+
+    EXPECT_FALSE(m_pSections->breadcrumb(0)->isInMore());
+    EXPECT_EQ(SidebarKnobItem::Kind::MoreRow, m_pKnob->cursor().kind);
+}
+
+TEST_F(DrillInSidebarKnobTest, BackAtTheRootOfAStickGoesToTheOverviewOnItsHeader) {
+    moveTo(QStringLiteral("STICK_A"));
+    m_pKnob->press();
+    ASSERT_EQ(1, m_pSections->openSection());
+
+    EXPECT_TRUE(m_pKnob->back());
+
+    EXPECT_EQ(-1, m_pSections->openSection());
+    EXPECT_EQ(SidebarKnobItem::Kind::SectionHeader, m_pKnob->cursor().kind);
+    EXPECT_EQ(QStringLiteral("STICK_A"), m_pKnob->cursor().label);
+}
+
+TEST_F(DrillInSidebarKnobTest, BackAtTheRootOfTheOpenLibraryGoesToTheOverview) {
+    m_pSections->open(0);
+
+    EXPECT_TRUE(m_pKnob->back());
+
+    EXPECT_EQ(-1, m_pSections->openSection());
+    EXPECT_EQ(QStringLiteral("Library"), m_pKnob->cursor().label);
+}
+
+TEST_F(DrillInSidebarKnobTest, BackInTheOverviewDoesNothing) {
+    moveTo(QStringLiteral("Queued"));
+    const QStringList before = orderLabels();
+
+    EXPECT_FALSE(m_pKnob->back());
+
+    EXPECT_EQ(before, orderLabels());
+    EXPECT_EQ(QStringLiteral("Queued"), m_pKnob->cursor().label);
+}
+
+TEST_F(DrillInSidebarKnobTest, TheHighlightHidesTenSecondsAfterTheLastKnobAction) {
+    EXPECT_FALSE(m_pKnob->isHighlightVisible());
+    EXPECT_FALSE(m_pKnob->highlighted().isValid());
+
+    m_pKnob->move(1);
+    EXPECT_TRUE(m_pKnob->isHighlightVisible());
+    EXPECT_EQ(QStringLiteral("Collection"), m_pKnob->highlighted().label);
+    EXPECT_EQ(SidebarKnob::kHighlightMs, m_pKnob->msUntilHide());
+
+    m_now += SidebarKnob::kHighlightMs - 1;
+    EXPECT_TRUE(m_pKnob->isHighlightVisible());
+    m_pKnob->move(1); // a new turn starts the time again
+    m_now += SidebarKnob::kHighlightMs - 1;
+    EXPECT_TRUE(m_pKnob->isHighlightVisible());
+    EXPECT_EQ(1, m_pKnob->msUntilHide());
+
+    m_now += 1;
+    EXPECT_FALSE(m_pKnob->isHighlightVisible());
+    EXPECT_FALSE(m_pKnob->highlighted().isValid());
+    EXPECT_EQ(0, m_pKnob->msUntilHide());
+    // The cursor stays where it was; the next turn goes on from there.
+    EXPECT_EQ(QStringLiteral("Playlists"), m_pKnob->cursor().label);
+    m_pKnob->move(1);
+    EXPECT_EQ(QStringLiteral("Queued"), m_pKnob->highlighted().label);
+}
+
+TEST_F(DrillInSidebarKnobTest, AMouseClickHidesTheHighlightAndTheNextTurnStartsThere) {
+    m_pKnob->move(1);
+    ASSERT_TRUE(m_pKnob->isHighlightVisible());
+
+    m_pKnob->syncToMouse(find({"History"}));
+
+    EXPECT_FALSE(m_pKnob->isHighlightVisible());
+    EXPECT_EQ(QStringLiteral("History"), m_pKnob->cursor().label);
+    m_pKnob->move(1);
+    EXPECT_EQ(SidebarKnobItem::Kind::MoreRow, m_pKnob->highlighted().kind);
+}
+
+TEST_F(DrillInSidebarKnobTest, BackFromTheTracksPutsTheCursorOnTheOpenList) {
+    ASSERT_TRUE(m_pSections->selectIndex(find({"Rekordbox", "STICK_A", "Lists", "Set 2"})));
+
+    m_pKnob->enterFromTracks();
+
+    EXPECT_TRUE(m_pKnob->isHighlightVisible());
+    EXPECT_EQ(SidebarKnobItem::Kind::Row, m_pKnob->cursor().kind);
+    EXPECT_EQ(1, m_pKnob->cursor().section);
+    EXPECT_EQ(QStringLiteral("Set 2"), m_pKnob->cursor().label);
+}
+
+TEST_F(DrillInSidebarKnobTest, TheCursorStaysOnItsItemWhenTheTreeIsRebuilt) {
+    moveTo(QStringLiteral("Playlists"));
+    m_pKnob->press();
+    moveTo(QStringLiteral("Warmup"));
+    ASSERT_EQ(QStringList({"Library", "Folder A", "Warmup", "STICK_A"}), orderLabels());
+
+    m_pModel->setRootItem(buildSticksTree(true)); // Warmup first now
+
+    EXPECT_EQ(QStringList({"Library", "Warmup", "Folder A", "STICK_A"}), orderLabels());
+    EXPECT_EQ(QStringLiteral("Warmup"), m_pKnob->cursor().label);
+    EXPECT_EQ(1, m_pKnob->position());
+}
+
+TEST_F(DrillInSidebarKnobTest, TheCursorGoesToTheLibraryHeaderWhenItsStickIsRemoved) {
+    moveTo(QStringLiteral("STICK_A"));
+    m_pKnob->press();
+    m_pKnob->press(); // Lists
+    moveTo(QStringLiteral("Set 2"));
+
+    removeStick(QStringLiteral("STICK_A"));
+
+    EXPECT_EQ(-1, m_pSections->openSection());
+    EXPECT_EQ(SidebarKnobItem::Kind::SectionHeader, m_pKnob->cursor().kind);
+    EXPECT_EQ(QStringLiteral("Library"), m_pKnob->cursor().label);
+}
+
+TEST_F(DrillInSidebarKnobTest, ATurnEmitsChanged) {
+    QSignalSpy changed(m_pKnob.get(), &SidebarKnob::changed);
+
+    m_pKnob->move(1);
+
+    EXPECT_GE(changed.count(), 1);
+}
+
+TEST_F(DrillInSidebarKnobTest, TheLevelModelMarksExactlyTheKnobRow) {
+    auto pCrumb = libraryBreadcrumb();
+    SidebarLevelModel level(m_pModel.get());
+    level.showLevel(*pCrumb);
+    ASSERT_GE(level.rowCount(), 3);
+    const auto knobRows = [&level]() {
+        QList<int> rows;
+        for (int row = 0; row < level.rowCount(); ++row) {
+            if (level.index(row, 0).data(SidebarLevelModel::IsKnobRole).toBool()) {
+                rows.append(row);
+            }
+        }
+        return rows;
+    };
+    QSignalSpy dataChanged(&level, &QAbstractItemModel::dataChanged);
+
+    level.setKnobRow(2);
+    EXPECT_EQ(QList<int>({2}), knobRows());
+    EXPECT_EQ(2, level.knobRow());
+    EXPECT_GE(dataChanged.count(), 1);
+
+    level.setKnobRow(-1);
+    EXPECT_EQ(QList<int>(), knobRows());
+}
+
+// End of AI-generated text.
 
 TEST_F(DrillInSidebarTest, AnItemRootedBreadcrumbFindsItsRootAgainAfterTheTreeIsRebuilt) {
     SidebarBreadcrumb crumb(m_pModel.get(), QStringLiteral("STICK"), testKey);

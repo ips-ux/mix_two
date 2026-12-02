@@ -113,6 +113,9 @@ class LibraryControl : public QObject {
     void slotMoveTrack(double);
     void slotEditItem(double);
     void slotGoToItem(double v);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    void slotGoBack(double v);
+    // End of AI-generated text.
 
     void slotToggleBpmLock(double v);
 
@@ -187,6 +190,12 @@ class LibraryControl : public QObject {
 
     // Control to choose the currently selected item in focused widget (double click)
     std::unique_ptr<ControlObject> m_pGoToItem;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Up one level in the drill-in sidebar (BACK), and 1 while the drill-in
+    // sidebar is in use (read only; mappings choose BACK's control by it).
+    std::unique_ptr<ControlPushButton> m_pGoBack;
+    std::unique_ptr<ControlObject> m_pSidebarDrillIn;
+    // End of AI-generated text.
 
     // Add to Auto-Dj Queue
     std::unique_ptr<ControlObject> m_pAutoDjAddTop;

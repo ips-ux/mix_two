@@ -935,6 +935,11 @@ WLibrarySidebar {
   padding: 3px 6px;
   font-style: italic;
 }
+/* The knob cursor on a header: the border takes the place of the padding,
+   so the header keeps its height. The colour is in the colour files. */
+#SidebarSectionHeader[knob="true"] {
+  padding: 1px 2px;
+}
 /* End of AI-generated text. */
 /************** Library *******************************************************/
 
