@@ -22,6 +22,14 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
+### Drill-in sidebar: a deleted list behind the Categories page
+
+You closed Mix Two on the Categories page, and the saved list of the Library
+page is gone. When you go to the Library page, it now shows the nearest
+level of that list, for example Playlists. Before, it showed Tracks.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
 ### Stick export: folders in lower case and kept files
 
 The export now uses the folders that are on the stick, in their letter

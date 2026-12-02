@@ -1226,6 +1226,19 @@ void WDrillSidebar::showPageSections(bool categories) {
         // The last selected list shows again (found by its path when the
         // feature made its rows again); without one, the Tracks item.
         QModelIndex selected = m_pSections->selectedIndex();
+        // No list is selected in an open level (the saved list is gone, and
+        // the place was restored behind the Categories page): the level
+        // stays, and the track list shows its item, not the Tracks item.
+        const int openSection = m_pSections->openSection();
+        const SidebarBreadcrumb* pOpenLevel =
+                openSection >= 0 ? m_pSections->breadcrumb(openSection) : nullptr;
+        if (!selected.isValid() && pOpenLevel && pOpenLevel->depth() > 0) {
+            const QModelIndex open = pOpenLevel->levelParent();
+            if (open.isValid()) {
+                emit clicked(open);
+            }
+            return;
+        }
         if (!selected.isValid() && m_pModel) {
             for (int row = 0; row < m_pModel->rowCount(); ++row) {
                 const QModelIndex top = m_pModel->index(row, 0);

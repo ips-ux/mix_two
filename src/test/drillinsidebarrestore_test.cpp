@@ -431,6 +431,42 @@ TEST_F(DrillInSidebarRestoreTest, TheCategoriesPathIsNeitherSavedNorRestored) {
     EXPECT_EQ(saved, m_pStateConfig->getValueString(kSidebarPathConfigKey));
 }
 
+// The saved list is gone and the app starts on the Categories page: the
+// Library page shows the nearest step of the saved place (as a start on the
+// Library page does), not the Tracks level of the start selection.
+TEST_F(DrillInSidebarRestoreTest, ADeletedListBehindTheCategoriesPageOpensItsFolder) {
+    leaveOnList2();
+    SidebarPages(m_pStateConfig).setPage(SidebarPages::Page::Categories);
+
+    Start second(m_pStateConfig, Layout{true, false});
+    QSignalSpy clicked(&second.sidebar(), &WDrillSidebar::clicked);
+    second.selectStartView();
+    second.sidebar().restoreSavedState();
+    Start::settle();
+    clicked.clear();
+
+    QToolButton* pLibraryButton = nullptr;
+    for (QToolButton* pButton : second.sidebar().findChildren<QToolButton*>(
+                 QStringLiteral("SidebarPageButton"))) {
+        if (pButton->text() == QStringLiteral("Library")) {
+            pLibraryButton = pButton;
+        }
+    }
+    ASSERT_NE(nullptr, pLibraryButton);
+    QTest::mouseClick(pLibraryButton, Qt::LeftButton);
+    Start::settle();
+    SidebarPages* pPages = second.sidebar().findChild<SidebarPages*>();
+    ASSERT_NE(nullptr, pPages);
+    ASSERT_EQ(SidebarPages::Page::Library, pPages->page());
+
+    EXPECT_EQ(0, second.sections().openSection());
+    EXPECT_EQ(QStringList({"Library", "Playlists", "Folder A"}),
+            second.sections().breadcrumb(0)->labels());
+    EXPECT_EQ(-1, second.sections().selectedRow());
+    // The track list shows the open folder, not the Tracks item.
+    EXPECT_EQ(QStringList({"Folder A"}), clickedLabels(clicked));
+}
+
 // A mouse click on the Categories page button, then a mouse click on Artist
 // (a drill-in): the focus is on the list and a knob press acts on the open
 // level, as after a drill-in by the knob; the Library page does not open.
