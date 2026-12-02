@@ -1,4 +1,5 @@
 #include "library/export/trackexportdlg.h"
+#include "library/librarydialogs.h"
 
 #include <QCheckBox>
 #include <QMessageBox>
@@ -65,12 +66,13 @@ void TrackExportDlg::slotProgress(const QString& filename, int progress, int cou
 void TrackExportDlg::slotAskOverwriteMode(
         const QString& filename,
         std::promise<TrackExportWorker::OverwriteAnswer>* promise) {
-    QMessageBox question_box(
+    const auto pQuestion_boxOwner = librarydialogs::makeMessageBox(
             QMessageBox::Warning,
             tr("Replace Existing File?"),
             tr("\"%1\" already exists, replace?").arg(filename),
             QMessageBox::Cancel,
             this);
+    QMessageBox& question_box = *pQuestion_boxOwner;
 
     QPushButton* pSkip = question_box.addButton(
             tr("&Skip"), QMessageBox::NoRole);
@@ -106,7 +108,7 @@ void TrackExportDlg::finish() {
     m_worker->stop();
     m_worker->wait();
     if (!m_worker->errorMessage().isEmpty()) {
-        QMessageBox::warning(
+        librarydialogs::warning(
                 nullptr,
                 tr("Export Error"),
                 m_worker->errorMessage(),

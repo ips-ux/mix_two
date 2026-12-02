@@ -1,4 +1,5 @@
 #include "library/export/libraryexporter.h"
+#include "library/librarydialogs.h"
 
 #include <QProgressDialog>
 
@@ -55,7 +56,7 @@ void LibraryExporter::beginEnginePrimeExport(
             &EnginePrimeExportJob::completed,
             this,
             [](int numTracks, int numCrates, int numPlaylists) {
-                QMessageBox::information(nullptr,
+                librarydialogs::information(nullptr,
                         tr("Export Completed"),
                         QString{tr("Exported %1 track(s), %2 crate(s), and %3 playlist(s).")}
                                 .arg(numTracks)
@@ -66,7 +67,7 @@ void LibraryExporter::beginEnginePrimeExport(
             &EnginePrimeExportJob::failed,
             this,
             [](const QString& message) {
-                QMessageBox::critical(nullptr, tr("Export Failed"), message);
+                librarydialogs::critical(nullptr, tr("Export Failed"), message);
             });
 
     // Construct a dialog to monitor job progress and offer cancellation.

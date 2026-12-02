@@ -1,4 +1,5 @@
 #include "library/autodj/dlgautodj.h"
+#include "library/librarydialogs.h"
 
 #include <QKeyEvent>
 #include <QLineEdit>
@@ -279,19 +280,19 @@ void DlgAutoDJ::toggleAutoDJButton(bool enable) {
 void DlgAutoDJ::autoDJError(AutoDJProcessor::AutoDJError error) {
     switch (error) {
     case AutoDJProcessor::ADJ_NOT_TWO_DECKS:
-        QMessageBox::warning(nullptr,
+        librarydialogs::warning(nullptr,
                 tr("Auto DJ"),
                 tr("Auto DJ requires two decks assigned to opposite sides of the crossfader."),
                 QMessageBox::Ok);
         break;
     case AutoDJProcessor::ADJ_BOTH_DECKS_PLAYING:
-        QMessageBox::warning(nullptr,
+        librarydialogs::warning(nullptr,
                 tr("Auto DJ"),
                 tr("One deck must be stopped to enable Auto DJ mode."),
                 QMessageBox::Ok);
         break;
     case AutoDJProcessor::ADJ_UNUSED_DECK_PLAYING:
-        QMessageBox::warning(nullptr,
+        librarydialogs::warning(nullptr,
                 tr("Auto DJ"),
                 tr("Decks not used for Auto DJ must be stopped to enable Auto DJ mode."),
                 QMessageBox::Ok);

@@ -1,4 +1,5 @@
 #include "library/trackset/crate/cratefeaturehelper.h"
+#include "library/librarydialogs.h"
 
 #include <QInputDialog>
 #include <QLineEdit>
@@ -40,7 +41,7 @@ CrateId CrateFeatureHelper::createEmptyCrate() {
     for (;;) {
         bool ok = false;
         auto newName =
-                QInputDialog::getText(
+                librarydialogs::getText(
                         nullptr,
                         tr("Create New Crate"),
                         tr("Enter name for new crate:"),
@@ -52,14 +53,14 @@ CrateId CrateFeatureHelper::createEmptyCrate() {
             return CrateId();
         }
         if (newName.isEmpty()) {
-            QMessageBox::warning(
+            librarydialogs::warning(
                     nullptr,
                     tr("Creating Crate Failed"),
                     tr("A crate cannot have a blank name."));
             continue;
         }
         if (m_pTrackCollection->crates().readCrateByName(newName)) {
-            QMessageBox::warning(
+            librarydialogs::warning(
                     nullptr,
                     tr("Creating Crate Failed"),
                     tr("A crate by that name already exists."));
@@ -79,7 +80,7 @@ CrateId CrateFeatureHelper::createEmptyCrate() {
         DEBUG_ASSERT(!newCrateId.isValid());
         qWarning() << "Failed to create new crate"
                    << "->" << newCrate.getName();
-        QMessageBox::warning(
+        librarydialogs::warning(
                 nullptr,
                 tr("Creating Crate Failed"),
                 tr("An unknown error occurred while creating crate: ") + newCrate.getName());
@@ -96,7 +97,7 @@ CrateId CrateFeatureHelper::duplicateCrate(const Crate& oldCrate) {
     for (;;) {
         bool ok = false;
         auto newName =
-                QInputDialog::getText(
+                librarydialogs::getText(
                         nullptr,
                         tr("Duplicate Crate"),
                         tr("Enter name for new crate:"),
@@ -108,14 +109,14 @@ CrateId CrateFeatureHelper::duplicateCrate(const Crate& oldCrate) {
             return CrateId();
         }
         if (newName.isEmpty()) {
-            QMessageBox::warning(
+            librarydialogs::warning(
                     nullptr,
                     tr("Duplicating Crate Failed"),
                     tr("A crate cannot have a blank name."));
             continue;
         }
         if (m_pTrackCollection->crates().readCrateByName(newName)) {
-            QMessageBox::warning(
+            librarydialogs::warning(
                     nullptr,
                     tr("Duplicating Crate Failed"),
                     tr("A crate by that name already exists."));
@@ -151,7 +152,7 @@ CrateId CrateFeatureHelper::duplicateCrate(const Crate& oldCrate) {
     } else {
         qWarning() << "Failed to duplicate crate"
                    << oldCrate << "->" << newCrate.getName();
-        QMessageBox::warning(
+        librarydialogs::warning(
                 nullptr,
                 tr("Duplicating Crate Failed"),
                 tr("An unknown error occurred while creating crate: ") + newCrate.getName());

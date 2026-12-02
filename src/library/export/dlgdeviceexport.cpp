@@ -1,4 +1,5 @@
 #include "library/export/dlgdeviceexport.h"
+#include "library/librarydialogs.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -374,7 +375,7 @@ void DlgDeviceExport::updateModeAndFormat() {
 void DlgDeviceExport::exportRequested() {
     const QString root = currentStickRoot();
     if (root.isEmpty()) {
-        QMessageBox::warning(this,
+        librarydialogs::warning(this,
                 tr("Export to a USB stick"),
                 tr("Choose a stick."));
         return;
@@ -383,7 +384,7 @@ void DlgDeviceExport::exportRequested() {
     const bool selectionMode = m_pCratesAndPlaylistsRadio->isChecked();
     if (selectionMode && m_pCratesList->selectedItems().isEmpty() &&
             m_pPlaylistsList->selectedItems().isEmpty()) {
-        QMessageBox::warning(this,
+        librarydialogs::warning(this,
                 tr("Export to a USB stick"),
                 tr("Select one or more crates or playlists."));
         return;
@@ -430,12 +431,13 @@ void DlgDeviceExport::exportRequested() {
         }
         // AI-generated (Claude Code). Start of AI-generated text.
         // A file system that players cannot read gets the warning icon.
-        QMessageBox box(fileSystemText.isEmpty() ? QMessageBox::Question : QMessageBox::Warning,
+        const auto pBoxOwner = librarydialogs::makeMessageBox(fileSystemText.isEmpty() ? QMessageBox::Question : QMessageBox::Warning,
         // End of AI-generated text.
                 tr("Export to a USB stick"),
                 question,
                 QMessageBox::Yes | QMessageBox::No,
                 this);
+        QMessageBox& box = *pBoxOwner;
         box.setDefaultButton(QMessageBox::No);
         if (box.exec() != QMessageBox::Yes) {
             return;

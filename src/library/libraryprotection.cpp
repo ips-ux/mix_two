@@ -1,5 +1,6 @@
 // AI-generated (Claude Code). Start of AI-generated text.
 #include "library/libraryprotection.h"
+#include "library/librarydialogs.h"
 
 #include <QCoreApplication>
 #include <QMessageBox>
@@ -61,7 +62,7 @@ QString protectionMessageText() {
 }
 
 void showProtectionMessage(QWidget* pParent) {
-    QMessageBox::information(pParent,
+    librarydialogs::information(pParent,
             QCoreApplication::translate("LibraryProtection", "Library Protection"),
             protectionMessageText());
 }

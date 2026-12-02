@@ -1,4 +1,5 @@
 #include "library/autodj/autodjfeature.h"
+#include "library/librarydialogs.h"
 
 #include <QMenu>
 #include <QtDebug>
@@ -226,7 +227,7 @@ void AutoDJFeature::activate() {
 }
 
 void AutoDJFeature::clear() {
-    QMessageBox::StandardButton btn = QMessageBox::question(nullptr,
+    QMessageBox::StandardButton btn = librarydialogs::question(nullptr,
             tr("Confirmation Clear"),
             tr("Do you really want to remove all tracks from the Auto DJ queue?") +
                     tr("This can not be undone."),

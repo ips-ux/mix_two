@@ -1,4 +1,5 @@
 #include "library/trackset/baseplaylistfeature.h"
+#include "library/librarydialogs.h"
 
 #include <QAction>
 #include <QFileDialog>
@@ -426,7 +427,7 @@ void BasePlaylistFeature::slotAddPlaylistArtwork() {
     // The file of the user is only read. The library keeps its own copy.
     const QByteArray stored = mixxx::library::makePlaylistArtworkFromFile(filePath);
     if (stored.isEmpty() || !m_playlistDao.setPlaylistArtwork(playlistId, stored)) {
-        QMessageBox::warning(nullptr,
+        librarydialogs::warning(nullptr,
                 tr("Add Artwork"),
                 tr("Mix Two cannot use this file. Select a JPEG or PNG picture."));
     }
@@ -470,7 +471,7 @@ void BasePlaylistFeature::slotRenamePlaylist() {
 
     while (!validNameGiven) {
         bool ok = false;
-        newName = QInputDialog::getText(nullptr,
+        newName = librarydialogs::getText(menuParent(m_pSidebarWidget),
                 tr("Rename Playlist"),
                 tr("Enter new name for playlist:"),
                 QLineEdit::Normal,
@@ -484,11 +485,11 @@ void BasePlaylistFeature::slotRenamePlaylist() {
         int existingId = m_playlistDao.getPlaylistIdFromName(newName);
 
         if (existingId != kInvalidPlaylistId) {
-            QMessageBox::warning(nullptr,
+            librarydialogs::warning(nullptr,
                     tr("Renaming Playlist Failed"),
                     tr("A playlist by that name already exists."));
         } else if (newName.isEmpty()) {
-            QMessageBox::warning(nullptr,
+            librarydialogs::warning(nullptr,
                     tr("Renaming Playlist Failed"),
                     tr("A playlist cannot have a blank name."));
         } else {
@@ -512,7 +513,7 @@ void BasePlaylistFeature::slotDuplicatePlaylist() {
 
     while (!validNameGiven) {
         bool ok = false;
-        name = QInputDialog::getText(nullptr,
+        name = librarydialogs::getText(menuParent(m_pSidebarWidget),
                 tr("Duplicate Playlist"),
                 tr("Enter name for new playlist:"),
                 QLineEdit::Normal,
@@ -527,11 +528,11 @@ void BasePlaylistFeature::slotDuplicatePlaylist() {
         int existingId = m_playlistDao.getPlaylistIdFromName(name);
 
         if (existingId != kInvalidPlaylistId) {
-            QMessageBox::warning(nullptr,
+            librarydialogs::warning(nullptr,
                     tr("Playlist Creation Failed"),
                     tr("A playlist by that name already exists."));
         } else if (name.isEmpty()) {
-            QMessageBox::warning(nullptr,
+            librarydialogs::warning(nullptr,
                     tr("Playlist Creation Failed"),
                     tr("A playlist cannot have a blank name."));
         } else {
@@ -572,18 +573,18 @@ void BasePlaylistFeature::slotCreatePlaylist() {
     // gives them its colours.
     QWidget* pParent = menuParent(m_pSidebarWidget);
     const auto warn = [pParent](const QString& text) {
-        QMessageBox box(QMessageBox::Warning,
+        const auto pBoxOwner = librarydialogs::makeMessageBox(QMessageBox::Warning,
                 tr("Playlist Creation Failed"),
                 text,
                 QMessageBox::Ok,
                 pParent);
-        box.setObjectName(QStringLiteral("CreatePlaylist"));
+        QMessageBox& box = *pBoxOwner;
         box.exec();
     };
     // End of AI-generated text.
     while (!validNameGiven) {
-        QInputDialog dialog(pParent);
-        dialog.setObjectName(QStringLiteral("CreatePlaylist"));
+        const auto pDialogOwner = librarydialogs::makeInputDialog(pParent);
+        QInputDialog& dialog = *pDialogOwner;
         dialog.setWindowTitle(tr("Create New Playlist"));
         dialog.setLabelText(tr("Enter name for new playlist:"));
         dialog.setTextValue(tr("Untitled Playlist"));
@@ -609,7 +610,7 @@ void BasePlaylistFeature::slotCreatePlaylist() {
     int playlistId = m_playlistDao.createPlaylist(name);
 
     if (playlistId == kInvalidPlaylistId) {
-        QMessageBox::warning(nullptr,
+        librarydialogs::warning(nullptr,
                 tr("Playlist Creation Failed"),
                 tr("An unknown error occurred while creating playlist: ") + name);
         return;
@@ -642,12 +643,13 @@ std::optional<QList<TrackId>> BasePlaylistFeature::askAboutDuplicateTracks(
     }
 
     // Choice: the wording of this question and the button names.
-    QMessageBox box(QMessageBox::Question,
+    const auto pBoxOwner = librarydialogs::makeMessageBox(QMessageBox::Question,
             tr("Tracks are in the playlist"),
             //: %n is the number of tracks that the playlist holds already
             tr("Tracks in this playlist already: %n.", nullptr, duplicateCount),
             QMessageBox::NoButton,
             pParent);
+    QMessageBox& box = *pBoxOwner;
     box.setInformativeText(tr("Add them again or skip them?"));
     QPushButton* pAddButton = box.addButton(tr("Add them"), QMessageBox::AcceptRole);
     QPushButton* pSkipButton = box.addButton(tr("Skip duplicates"), QMessageBox::ActionRole);
@@ -847,7 +849,7 @@ void BasePlaylistFeature::slotCreateImportPlaylist() {
 
         lastPlaylistId = m_playlistDao.createPlaylist(name);
         if (lastPlaylistId == kInvalidPlaylistId) {
-            QMessageBox::warning(nullptr,
+            librarydialogs::warning(nullptr,
                     tr("Playlist Creation Failed"),
                     tr("An unknown error occurred while creating playlist: ") + name);
             return;

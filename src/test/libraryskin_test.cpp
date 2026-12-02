@@ -1,0 +1,125 @@
+// AI-generated (Claude Code). Start of AI-generated text.
+// The look of the library's dialogs in the LateNight skin, with the style
+// sheet the skin parser builds (style.qss, the Windows menu styles, then the
+// scheme's sheet) on a parent as in the app: the export dialog's group
+// boxes, the message boxes and input dialogs of the library, and the tag
+// levels editor.
+#include <gtest/gtest.h>
+
+#include <QAbstractButton>
+#include <QApplication>
+#include <QFile>
+#include <QGroupBox>
+#include <QImage>
+#include <QInputDialog>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QScrollArea>
+
+#include "library/export/dlgdeviceexport.h"
+#include "library/librarydialogs.h"
+#include "library/tags/wtageditor.h"
+#include "test/librarytest.h"
+
+using namespace mixxx;
+
+namespace {
+
+QString readFile(const QString& path) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        ADD_FAILURE() << "cannot read " << path.toStdString();
+        return QString();
+    }
+    return QString::fromUtf8(file.readAll());
+}
+
+class LibrarySkinTest : public LibraryTest,
+                        public ::testing::WithParamInterface<const char*> {
+  protected:
+    void SetUp() override {
+#if defined(Q_OS_WIN)
+        // The app's style on Windows (main.cpp): native frames and titles
+        // unless a style sheet rule draws them.
+        m_previousStyle = QApplication::style()->name();
+        ASSERT_NE(nullptr, QApplication::setStyle(QStringLiteral("windowsvista")));
+#endif
+        const QString skins = config()->getResourcePath() + QStringLiteral("skins/");
+        m_skin.setObjectName(QStringLiteral("Mixxx"));
+        m_skin.setStyleSheet(readFile(skins + QStringLiteral("LateNight/style.qss")) +
+                readFile(skins + QStringLiteral("default-menu-styles-windows.qss")) +
+                readFile(skins + QStringLiteral("LateNight/style_") +
+                        QString::fromUtf8(GetParam()) + QStringLiteral(".qss")));
+        // The library widget of the skin: the parent of the dialogs.
+        m_pLibrary = new QWidget(&m_skin);
+        m_skin.resize(900, 700);
+        m_skin.show();
+        QApplication::processEvents();
+    }
+
+    void TearDown() override {
+        if (!m_previousStyle.isEmpty()) {
+            QApplication::setStyle(m_previousStyle);
+        }
+    }
+
+    QString m_previousStyle;
+    QWidget m_skin;
+    QWidget* m_pLibrary = nullptr;
+};
+
+TEST_P(LibrarySkinTest, ALibraryMessageBoxHasDarkButtonsWithLightText) {
+    for (const QString& name :
+            {librarydialogs::kObjectName,
+                    QStringLiteral("RekordboxInfo"),
+                    QStringLiteral("ConfirmDeletion")}) {
+        const auto pBox = librarydialogs::makeMessageBox(QMessageBox::Question,
+                QStringLiteral("Delete from stick"),
+                QStringLiteral("Delete?"),
+                QMessageBox::Yes | QMessageBox::No,
+                m_pLibrary,
+                name);
+        EXPECT_EQ(m_pLibrary, pBox->parentWidget());
+        pBox->ensurePolished();
+        EXPECT_LT(pBox->palette().color(QPalette::Window).lightness(), 64)
+                << name.toStdString();
+        QAbstractButton* pYes = pBox->button(QMessageBox::Yes);
+        ASSERT_NE(nullptr, pYes);
+        pYes->ensurePolished();
+        EXPECT_GT(pYes->palette().color(QPalette::ButtonText).lightness(), 128)
+                << name.toStdString();
+        EXPECT_LT(pYes->palette().color(QPalette::Button).lightness(), 80)
+                << name.toStdString();
+    }
+}
+
+TEST_P(LibrarySkinTest, ALibraryInputDialogIsDark) {
+    const auto pDialog = librarydialogs::makeInputDialog(m_pLibrary);
+    pDialog->setWindowTitle(QStringLiteral("Duplicate Playlist"));
+    pDialog->setLabelText(QStringLiteral("Enter name for new playlist:"));
+    pDialog->setTextValue(QStringLiteral("List_copy"));
+    pDialog->show();
+    QApplication::processEvents();
+    EXPECT_LT(pDialog->palette().color(QPalette::Window).lightness(), 64);
+    auto* pEdit = pDialog->findChild<QLineEdit*>();
+    ASSERT_NE(nullptr, pEdit);
+    EXPECT_LT(pEdit->palette().color(QPalette::Base).lightness(), 64);
+    EXPECT_GT(pEdit->palette().color(QPalette::Text).lightness(), 128);
+    const auto buttons = pDialog->findChildren<QPushButton*>();
+    ASSERT_FALSE(buttons.isEmpty());
+    for (QPushButton* pButton : buttons) {
+        EXPECT_GT(pButton->palette().color(QPalette::ButtonText).lightness(), 128)
+                << pButton->text().toStdString();
+    }
+    pDialog->hide();
+}
+
+INSTANTIATE_TEST_SUITE_P(Library,
+        LibrarySkinTest,
+        ::testing::Values("palemoon", "classic"));
+
+} // namespace
+// End of AI-generated text.

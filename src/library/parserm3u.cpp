@@ -12,6 +12,7 @@
 //
 
 #include "library/parserm3u.h"
+#include "library/librarydialogs.h"
 
 #include <QDir>
 #include <QMessageBox>
@@ -154,7 +155,7 @@ bool ParserM3u::writeM3UFile(const QString &file_str, const QList<QString> &item
         return false;
     }
     if (urlEncodingUsed) {
-        QMessageBox::information(nullptr,
+        librarydialogs::information(nullptr,
                 QObject::tr("Playlist Export Has Special Characters"),
                 QObject::tr("Some file paths in the playlist have special characters. "
                             "These file paths will be encoded as absolute path URLs. "

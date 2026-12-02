@@ -1,4 +1,5 @@
 #include "library/baseexternallibraryfeature.h"
+#include "library/librarydialogs.h"
 
 #include <QMenu>
 
@@ -131,7 +132,7 @@ void BaseExternalLibraryFeature::slotImportAsMixxxPlaylist() {
     } else {
         // Do not change strings here without also changing strings in
         // src/library/trackset/baseplaylistfeature.cpp
-        QMessageBox::warning(nullptr,
+        librarydialogs::warning(nullptr,
                 tr("Playlist Creation Failed"),
                 tr("An unknown error occurred while creating playlist: ") + playlist);
     }
@@ -155,7 +156,7 @@ void BaseExternalLibraryFeature::slotImportAsMixxxCrate() {
     if (m_pTrackCollection->insertCrate(crate, &crateId)) {
         m_pTrackCollection->addCrateTracks(crateId, trackIds);
     } else {
-        QMessageBox::warning(nullptr,
+        librarydialogs::warning(nullptr,
                 tr("Crate Creation Failed"),
                 tr("Could not create crate, it most likely already exists: ") + playlist);
     }

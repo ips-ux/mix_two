@@ -3732,8 +3732,10 @@ WPushButton#HudDeckBadgeOff:hover {
 #DlgDeviceExport,
 QMessageBox#ConfirmDeletion,
 QInputDialog#CreatePlaylist,
+QInputDialog#LibraryDialog,
 QMessageBox#CreatePlaylist,
-QMessageBox#RekordboxInfo {
+QMessageBox#RekordboxInfo,
+QMessageBox#LibraryDialog {
   background-color: #151517;
   color: #ddd;
 }
@@ -3743,8 +3745,10 @@ QMessageBox#RekordboxInfo {
 #DlgDeviceExport QRadioButton,
 QMessageBox#ConfirmDeletion QLabel,
 QInputDialog#CreatePlaylist QLabel,
+QInputDialog#LibraryDialog QLabel,
 QMessageBox#CreatePlaylist QLabel,
-QMessageBox#RekordboxInfo QLabel {
+QMessageBox#RekordboxInfo QLabel,
+QMessageBox#LibraryDialog QLabel {
   background-color: transparent;
   color: #ddd;
 }
@@ -3770,6 +3774,7 @@ QMessageBox#RekordboxInfo QLabel {
   color: #ddd;
 }
 QInputDialog#CreatePlaylist QLineEdit,
+QInputDialog#LibraryDialog QLineEdit,
 #DlgStickUpdate QTreeWidget,
 #DlgDeviceExport QListWidget,
 #DlgDeviceExport QComboBox,
@@ -3795,8 +3800,10 @@ QInputDialog#CreatePlaylist QLineEdit,
 #DlgDeviceExport QPushButton,
 QMessageBox#ConfirmDeletion QPushButton,
 QInputDialog#CreatePlaylist QPushButton,
+QInputDialog#LibraryDialog QPushButton,
 QMessageBox#CreatePlaylist QPushButton,
-QMessageBox#RekordboxInfo QPushButton {
+QMessageBox#RekordboxInfo QPushButton,
+QMessageBox#LibraryDialog QPushButton {
   background-color: #2a2a2a;
   color: #ddd;
   border: 1px solid #444;
@@ -3808,32 +3815,40 @@ QMessageBox#RekordboxInfo QPushButton {
 #DlgDeviceExport QPushButton:hover,
 QMessageBox#ConfirmDeletion QPushButton:hover,
 QInputDialog#CreatePlaylist QPushButton:hover,
+QInputDialog#LibraryDialog QPushButton:hover,
 QMessageBox#CreatePlaylist QPushButton:hover,
-QMessageBox#RekordboxInfo QPushButton:hover {
+QMessageBox#RekordboxInfo QPushButton:hover,
+QMessageBox#LibraryDialog QPushButton:hover {
   border-color: #8a6a12;
 }
 #DlgStickUpdate QPushButton:pressed,
 #DlgDeviceExport QPushButton:pressed,
 QMessageBox#ConfirmDeletion QPushButton:pressed,
 QInputDialog#CreatePlaylist QPushButton:pressed,
+QInputDialog#LibraryDialog QPushButton:pressed,
 QMessageBox#CreatePlaylist QPushButton:pressed,
-QMessageBox#RekordboxInfo QPushButton:pressed {
+QMessageBox#RekordboxInfo QPushButton:pressed,
+QMessageBox#LibraryDialog QPushButton:pressed {
   background-color: #5E4507;
 }
 #DlgStickUpdate QPushButton:default,
 #DlgDeviceExport QPushButton:default,
 QMessageBox#ConfirmDeletion QPushButton:default,
 QInputDialog#CreatePlaylist QPushButton:default,
+QInputDialog#LibraryDialog QPushButton:default,
 QMessageBox#CreatePlaylist QPushButton:default,
-QMessageBox#RekordboxInfo QPushButton:default {
+QMessageBox#RekordboxInfo QPushButton:default,
+QMessageBox#LibraryDialog QPushButton:default {
   border-color: #8a6a12;
 }
 #DlgStickUpdate QPushButton:disabled,
 #DlgDeviceExport QPushButton:disabled,
 QMessageBox#ConfirmDeletion QPushButton:disabled,
 QInputDialog#CreatePlaylist QPushButton:disabled,
+QInputDialog#LibraryDialog QPushButton:disabled,
 QMessageBox#CreatePlaylist QPushButton:disabled,
-QMessageBox#RekordboxInfo QPushButton:disabled {
+QMessageBox#RekordboxInfo QPushButton:disabled,
+QMessageBox#LibraryDialog QPushButton:disabled {
   color: #666;
   border-color: #333;
 }
@@ -3854,3 +3869,4 @@ QMessageBox#RekordboxInfo QPushButton:disabled {
   color: #fff;
 }
 /* End of AI-generated text. */
+

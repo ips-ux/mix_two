@@ -1,5 +1,6 @@
 // AI-generated (Claude Code). Start of AI-generated text.
 #include "library/tags/dlgcratestotags.h"
+#include "library/librarydialogs.h"
 
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -54,7 +55,7 @@ void DlgCratesToTags::accept() {
         }
     }
     if (crateIds.isEmpty() || m_pLevel->currentIndex() < 0) {
-        QMessageBox::information(this,
+        librarydialogs::information(this,
                 windowTitle(),
                 tr("Select one or more crates and a level."));
         return;
@@ -62,7 +63,7 @@ void DlgCratesToTags::accept() {
     m_conversion = m_pModel->convertCratesToTags(
             crateIds, m_pLevel->currentData().toInt());
     if (!m_conversion.ok) {
-        QMessageBox::warning(this,
+        librarydialogs::warning(this,
                 windowTitle(),
                 tr("The crates did not become tags. The library did not change."));
         return;

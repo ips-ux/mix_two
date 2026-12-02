@@ -1514,6 +1514,7 @@ add_library(
   src/library/librarycontrol.cpp
   src/library/playlistexportcontrols.cpp
   src/library/libraryfeature.cpp
+  src/library/librarydialogs.cpp
   src/library/librarytablemodel.cpp
   src/library/loadprompt.cpp
   src/library/missing_hidden/dlghidden.cpp
@@ -3182,6 +3183,7 @@ if(BUILD_TESTING)
     src/test/categories_test.cpp
     src/test/categorieswidget_test.cpp
     src/test/deviceexportsidebar_test.cpp
+    src/test/libraryskin_test.cpp
     src/test/sidebarlabel_test.cpp
     src/test/portmidicontroller_test.cpp
     src/test/portmidienumeratortest.cpp

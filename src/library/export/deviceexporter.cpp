@@ -1,4 +1,5 @@
 #include "library/export/deviceexporter.h"
+#include "library/librarydialogs.h"
 
 #include <QEventLoop>
 #include <QFileInfo>
@@ -196,17 +197,18 @@ void DeviceExporter::offerEject(const QString& stickRoot,
                     openFiles);
         }
         if (result.ok) {
-            QMessageBox::information(window(),
+            librarydialogs::information(window(),
                     tr("Stick ejected"),
                     tr("You can remove the stick now."));
             return;
         }
         qWarning() << "Device Library Plus export: the eject did not work:" << result.message;
-        QMessageBox box(QMessageBox::Warning,
+        const auto pBoxOwner = librarydialogs::makeMessageBox(QMessageBox::Warning,
                 tr("Eject failed"),
                 result.message,
                 QMessageBox::Retry | QMessageBox::Close,
                 window());
+        QMessageBox& box = *pBoxOwner;
         box.setDefaultButton(QMessageBox::Close);
         if (box.exec() != QMessageBox::Retry) {
             return;
@@ -218,11 +220,12 @@ void DeviceExporter::offerEject(const QString& stickRoot,
 // AI-generated (Claude Code). Start of AI-generated text.
 StickCheckDecision DeviceExporter::askAboutStickChanges(
         const rekordbox::StickChangesNotTaken& changes) {
-    QMessageBox box(QMessageBox::Warning,
+    const auto pBoxOwner = librarydialogs::makeMessageBox(QMessageBox::Warning,
             tr("Changes on the stick"),
             rekordbox::stickChangesNotTakenText(changes),
             QMessageBox::NoButton,
             window());
+    QMessageBox& box = *pBoxOwner;
     box.setDetailedText((changes.changedTracks + changes.newHistories).join(QLatin1Char('\n')));
     QPushButton* pUpdateButton =
             box.addButton(tr("Update from stick..."), QMessageBox::ActionRole);
@@ -428,11 +431,12 @@ void DeviceExporter::startExportJob(
                 // The text has its own function, so that a test can check it.
                 const QString text = mixxx::deviceLibraryPlusCompletionText(summary);
                 // End of AI-generated text.
-                QMessageBox box(QMessageBox::Information,
+                const auto pBoxOwner = librarydialogs::makeMessageBox(QMessageBox::Information,
                         tr("Export completed"),
                         text,
                         QMessageBox::Ok,
                         window());
+                QMessageBox& box = *pBoxOwner;
                 const QStringList details = summary.skipped + summary.warnings;
                 if (!details.isEmpty()) {
                     box.setDetailedText(details.join(QLatin1Char('\n')));
@@ -462,7 +466,7 @@ void DeviceExporter::startExportJob(
                 // backup back: the stick view reads it again.
                 emit stickLibraryChanged(exportedStickRoot);
                 // End of AI-generated text.
-                QMessageBox::critical(window(), tr("Export failed"), message);
+                librarydialogs::critical(window(), tr("Export failed"), message);
             });
 
     pJob->start();

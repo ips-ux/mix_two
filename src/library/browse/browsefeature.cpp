@@ -1,4 +1,5 @@
 #include "library/browse/browsefeature.h"
+#include "library/librarydialogs.h"
 
 #include <QAction>
 #include <QFileInfo>
@@ -207,7 +208,8 @@ void BrowseFeature::slotAddToLibrary() {
 
     // TODO Check if this really added a new directory. Ignore if it's a child
     // of an already watched directory. Notify if it failed for another reason.
-    QMessageBox msgBox;
+    const auto pMsgBoxOwner = librarydialogs::makeMessageBox();
+    QMessageBox& msgBox = *pMsgBoxOwner;
     msgBox.setIcon(QMessageBox::Warning);
     // strings are dupes from DlgPrefLibrary
     msgBox.setWindowTitle(tr("Music Directory Added"));

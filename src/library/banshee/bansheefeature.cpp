@@ -1,4 +1,5 @@
 #include "library/banshee/bansheefeature.h"
+#include "library/librarydialogs.h"
 
 #include <QList>
 #include <QMessageBox>
@@ -66,7 +67,7 @@ void BansheeFeature::activate() {
         }
 
         if (!QFile::exists(m_databaseFile)) {
-            QMessageBox::warning(
+            librarydialogs::warning(
                     nullptr,
                     tr("Error loading Banshee database"),
                     tr("Banshee database file not found at\n") +
@@ -77,7 +78,7 @@ void BansheeFeature::activate() {
         mixxx::FileInfo fileInfo(m_databaseFile);
         if (!Sandbox::askForAccess(&fileInfo) ||
                 !m_connection.open(m_databaseFile)) {
-            QMessageBox::warning(
+            librarydialogs::warning(
                     nullptr,
                     tr("Error loading Banshee database"),
                     tr("There was an error loading your Banshee database at\n") +

@@ -1,4 +1,5 @@
 #include "library/dlgtagfetcher.h"
+#include "library/librarydialogs.h"
 
 #include <QTreeWidget>
 #include <QtDebug>
@@ -757,7 +758,7 @@ void DlgTagFetcher::slotWorkerAskOverwrite(const QString& coverArtAbsolutePath,
     QFileInfo coverArtInfo(coverArtAbsolutePath);
     QString coverArtName = coverArtInfo.completeBaseName();
     QString coverArtFolder = coverArtInfo.absolutePath();
-    QMessageBox overwrite_box(
+    const auto pOverwrite_boxOwner = librarydialogs::makeMessageBox(
             QMessageBox::Warning,
             tr("Cover Art File Already Exists"),
             tr("File: %1\n"
@@ -765,6 +766,7 @@ void DlgTagFetcher::slotWorkerAskOverwrite(const QString& coverArtAbsolutePath,
                "Override existing file?\n"
                "This can not be undone!")
                     .arg(coverArtName, coverArtFolder));
+    QMessageBox& overwrite_box = *pOverwrite_boxOwner;
     overwrite_box.addButton(QMessageBox::Yes);
     overwrite_box.addButton(QMessageBox::No);
 
@@ -779,7 +781,8 @@ void DlgTagFetcher::slotWorkerAskOverwrite(const QString& coverArtAbsolutePath,
 }
 
 void DlgTagFetcher::slotWorkerCoverArtCopyFailed(const QString& errorMessage) {
-    QMessageBox copyFailBox;
+    const auto pCopyFailBoxOwner = librarydialogs::makeMessageBox();
+    QMessageBox& copyFailBox = *pCopyFailBoxOwner;
     copyFailBox.setText(errorMessage);
     copyFailBox.exec();
 }

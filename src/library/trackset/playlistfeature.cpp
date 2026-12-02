@@ -1,4 +1,5 @@
 #include "library/trackset/playlistfeature.h"
+#include "library/librarydialogs.h"
 
 #include <QApplication>
 #include <QInputDialog>
@@ -647,7 +648,7 @@ QMenu* PlaylistFeature::createMoveToFolderMenu(QWidget* pParent, int playlistId,
         if (playlistId != kInvalidPlaylistId) {
             m_playlistDao.setPlaylistFolder(playlistId, targetFolderId);
         } else if (!m_playlistDao.moveFolder(folderId, targetFolderId)) {
-            QMessageBox::warning(nullptr,
+            librarydialogs::warning(nullptr,
                     tr("Moving Folder Failed"),
                     tr("A folder by that name already exists there."));
         }
@@ -701,7 +702,7 @@ void PlaylistFeature::slotCreateFolder() {
     QString name;
     while (true) {
         bool ok = false;
-        name = QInputDialog::getText(nullptr,
+        name = librarydialogs::getText(menuParent(m_pSidebarWidget),
                 tr("Create New Folder"),
                 tr("Enter name for new folder:"),
                 QLineEdit::Normal,
@@ -712,12 +713,12 @@ void PlaylistFeature::slotCreateFolder() {
             return;
         }
         if (name.isEmpty()) {
-            QMessageBox::warning(nullptr,
+            librarydialogs::warning(nullptr,
                     tr("Folder Creation Failed"),
                     tr("A folder cannot have a blank name."));
         } else if (m_playlistDao.getFolderIdFromName(name, parentFolderId) !=
                 kInvalidPlaylistFolderId) {
-            QMessageBox::warning(nullptr,
+            librarydialogs::warning(nullptr,
                     tr("Folder Creation Failed"),
                     tr("A folder by that name already exists here."));
         } else {
@@ -726,7 +727,7 @@ void PlaylistFeature::slotCreateFolder() {
     }
     const int folderId = m_playlistDao.createFolder(name, parentFolderId);
     if (folderId == kInvalidPlaylistFolderId) {
-        QMessageBox::warning(nullptr,
+        librarydialogs::warning(nullptr,
                 tr("Folder Creation Failed"),
                 tr("An unknown error occurred while creating folder: ") + name);
         return;
@@ -758,7 +759,7 @@ void PlaylistFeature::slotRenameFolder() {
     const QString oldName = m_playlistDao.getFolderName(folderId);
     while (true) {
         bool ok = false;
-        const QString newName = QInputDialog::getText(nullptr,
+        const QString newName = librarydialogs::getText(menuParent(m_pSidebarWidget),
                 tr("Rename Folder"),
                 tr("Enter new name for folder:"),
                 QLineEdit::Normal,
@@ -769,11 +770,11 @@ void PlaylistFeature::slotRenameFolder() {
             return;
         }
         if (newName.isEmpty()) {
-            QMessageBox::warning(nullptr,
+            librarydialogs::warning(nullptr,
                     tr("Renaming Folder Failed"),
                     tr("A folder cannot have a blank name."));
         } else if (!m_playlistDao.renameFolder(folderId, newName)) {
-            QMessageBox::warning(nullptr,
+            librarydialogs::warning(nullptr,
                     tr("Renaming Folder Failed"),
                     tr("A folder by that name already exists here."));
         } else {
@@ -800,7 +801,7 @@ void PlaylistFeature::slotDeleteFolder() {
             playlistIds.cend(),
             [this](int playlistId) { return m_playlistDao.isPlaylistLocked(playlistId); });
     if (hasLockedPlaylist) {
-        QMessageBox::warning(nullptr,
+        librarydialogs::warning(nullptr,
                 tr("Deleting Folder Failed"),
                 tr("The folder \"%1\" contains locked playlists. "
                    "Unlock them before deleting the folder.")
@@ -962,7 +963,7 @@ bool PlaylistFeature::dropAccept(const QList<QUrl>& urls, QObject* pSource) {
         }
     }
     for (const QString& name : std::as_const(tooLargeFolders)) {
-        QMessageBox::warning(nullptr,
+        librarydialogs::warning(nullptr,
                 tr("Folder Too Large"),
                 tr("The folder \"%1\" has more than %2 audio files. "
                    "Mix Two does not make a playlist from it. "
@@ -1005,7 +1006,7 @@ bool PlaylistFeature::dropAcceptNode(const QModelIndex& index, const QString& dr
         return playlistdrop::dropPlaylistOnFolder(m_playlistDao, node.id, targetFolderId);
     }
     if (!playlistdrop::dropFolderOnFolder(m_playlistDao, node.id, targetFolderId)) {
-        QMessageBox::warning(nullptr,
+        librarydialogs::warning(nullptr,
                 tr("Moving Folder Failed"),
                 tr("A folder by that name already exists there."));
         return false;
@@ -1038,7 +1039,7 @@ bool PlaylistFeature::renameChildInline(const QModelIndex& index, const QString&
         case playlistdrop::RenameResult::Ok:
             break;
         case playlistdrop::RenameResult::Blank:
-            QMessageBox::warning(nullptr,
+            librarydialogs::warning(nullptr,
                     failedTitle,
                     isFolder ? tr("A folder cannot have a blank name.")
                              : tr("A playlist cannot have a blank name."));
@@ -1050,7 +1051,7 @@ bool PlaylistFeature::renameChildInline(const QModelIndex& index, const QString&
             mixxx::library::showProtectionMessage(nullptr);
             break;
         case playlistdrop::RenameResult::NameTaken:
-            QMessageBox::warning(nullptr,
+            librarydialogs::warning(nullptr,
                     failedTitle,
                     isFolder ? tr("A folder by that name already exists here.")
                              : tr("A playlist by that name already exists."));

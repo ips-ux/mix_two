@@ -1,5 +1,6 @@
 // AI-generated (Claude Code). Start of AI-generated text.
 #include "library/tags/wtageditor.h"
+#include "library/librarydialogs.h"
 
 #include <QDragEnterEvent>
 #include <QDragMoveEvent>
@@ -352,7 +353,7 @@ std::optional<QString> WTagEditor::askName(const QString& title,
     QString name = initial;
     while (true) {
         bool ok = false;
-        name = QInputDialog::getText(this, title, label, QLineEdit::Normal, name, &ok);
+        name = librarydialogs::getText(this, title, label, QLineEdit::Normal, name, &ok);
         if (!ok) {
             return std::nullopt;
         }
@@ -360,7 +361,7 @@ std::optional<QString> WTagEditor::askName(const QString& title,
         if (error.isEmpty()) {
             return name;
         }
-        QMessageBox::warning(this, title, error);
+        librarydialogs::warning(this, title, error);
     }
 }
 
@@ -370,7 +371,7 @@ void WTagEditor::addLevel() {
     }
     const bool needsConfirm = m_pModel->addLevelNeedsConfirm();
     if (needsConfirm &&
-            QMessageBox::question(this,
+            librarydialogs::question(this,
                     tr("Add level"),
                     TagEditorModel::extraLevelWarning() + QStringLiteral(".\n") +
                             tr("Add the level?"),
@@ -405,7 +406,7 @@ void WTagEditor::renameLevel(const TagLevel& level) {
 }
 
 void WTagEditor::deleteLevel(const TagLevel& level) {
-    if (QMessageBox::question(this,
+    if (librarydialogs::question(this,
                 tr("Delete level"),
                 m_pModel->deleteLevelQuestion(level.id),
                 QMessageBox::Yes | QMessageBox::No,
@@ -449,7 +450,7 @@ void WTagEditor::deleteTag(int tagId) {
     if (tagId < 0) {
         return;
     }
-    if (QMessageBox::question(this,
+    if (librarydialogs::question(this,
                 tr("Delete tag"),
                 m_pModel->deleteTagQuestion(tagId),
                 QMessageBox::Yes | QMessageBox::No,
@@ -464,7 +465,7 @@ void WTagEditor::convertCrates() {
         return;
     }
     if (m_pModel->crates().isEmpty()) {
-        QMessageBox::information(this, tr("Convert crates to tags"), tr("There are no crates."));
+        librarydialogs::information(this, tr("Convert crates to tags"), tr("There are no crates."));
         return;
     }
     DlgCratesToTags dialog(this, m_pModel.get());
@@ -474,7 +475,7 @@ void WTagEditor::convertCrates() {
     const CratesToTagsResult& result = dialog.conversion();
     m_pTrackCollection->tagsOfTracksChanged(result.trackIds);
     reload();
-    QMessageBox::information(this,
+    librarydialogs::information(this,
             tr("Convert crates to tags"),
             tr("Crates that became new tags: %1. Crates that joined a tag with "
                "the same name: %2.")

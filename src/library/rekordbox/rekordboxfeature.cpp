@@ -1,4 +1,5 @@
 #include "library/rekordbox/rekordboxfeature.h"
+#include "library/librarydialogs.h"
 
 #include <rekordbox_anlz.h>
 #include <rekordbox_pdb.h>
@@ -72,19 +73,16 @@
 namespace {
 
 // AI-generated (Claude Code). Start of AI-generated text.
-/// The object name of the message boxes of the stick view: the skin gives
-/// them its dark colours, as the other dialogs of the library.
-const QString kStickBoxName = QStringLiteral("RekordboxInfo");
-
-/// A modal message box of the stick view with the object name of the skin.
+/// A modal message box of the stick view, made by the library's dialog
+/// helper (object name before the buttons, parent in the skin).
 QMessageBox::StandardButton stickBox(QWidget* pParent,
         QMessageBox::Icon icon,
         const QString& title,
         const QString& text,
         QMessageBox::StandardButtons buttons = QMessageBox::Ok,
         QMessageBox::StandardButton defaultButton = QMessageBox::NoButton) {
-    QMessageBox box(icon, title, text, buttons, pParent);
-    box.setObjectName(kStickBoxName);
+    const auto pBoxOwner = librarydialogs::makeMessageBox(icon, title, text, buttons, pParent);
+    QMessageBox& box = *pBoxOwner;
     if (defaultButton != QMessageBox::NoButton) {
         box.setDefaultButton(defaultButton);
     }
@@ -2336,9 +2334,8 @@ void RekordboxFeature::continueStickDelete(const StickDeleteRequest& request,
         const QString& label) {
     const auto showResult = [this](QMessageBox::Icon icon, const QString& text) {
         // Not modal: the library stays usable.
-        auto* pBox = new QMessageBox(
-                icon, tr("Delete from stick"), text, QMessageBox::Ok, m_pLibraryWidget);
-        pBox->setObjectName(kStickBoxName);
+        auto* pBox = librarydialogs::makeMessageBox(
+                icon, tr("Delete from stick"), text, QMessageBox::Ok, m_pLibraryWidget).release();
         pBox->setAttribute(Qt::WA_DeleteOnClose);
         pBox->setModal(false);
         pBox->show();
@@ -2361,7 +2358,7 @@ void RekordboxFeature::continueStickDelete(const StickDeleteRequest& request,
     bool addTracks = false;
     if (!notInLibrary.isEmpty()) {
         const int count = static_cast<int>(notInLibrary.size());
-        QMessageBox box(QMessageBox::Question,
+        const auto pBoxOwner = librarydialogs::makeMessageBox(QMessageBox::Question,
                 tr("Delete from stick"),
                 tr("%n track(s) of the playlist are not in the Mix Two library. "
                    "Mix Two deletes them from the stick. Add them to the library first?",
@@ -2369,7 +2366,7 @@ void RekordboxFeature::continueStickDelete(const StickDeleteRequest& request,
                         count),
                 QMessageBox::NoButton,
                 m_pLibraryWidget);
-        box.setObjectName(kStickBoxName);
+        QMessageBox& box = *pBoxOwner;
         QStringList lines = notInLibrary.mid(0, kMaxTracksInQuestion);
         if (count > kMaxTracksInQuestion) {
             lines.append(tr("%n more track(s)", nullptr, count - kMaxTracksInQuestion));
@@ -2834,12 +2831,11 @@ void RekordboxFeature::takeStickUpdate(const QString& label,
                         gridsRefused);
     }
     // Not modal: the library stays usable.
-    auto* pBox = new QMessageBox(QMessageBox::Information,
+    auto* pBox = librarydialogs::makeMessageBox(QMessageBox::Information,
             tr("Update from stick"),
             message,
             QMessageBox::Ok,
-            m_pLibraryWidget);
-    pBox->setObjectName(kStickBoxName);
+            m_pLibraryWidget).release();
     pBox->setAttribute(Qt::WA_DeleteOnClose);
     pBox->setModal(false);
     pBox->show();
@@ -2873,12 +2869,11 @@ void RekordboxFeature::showPlusReadError(const QString& root, const QString& rea
         return;
     }
     // Not modal: the tracks of the stick stay usable.
-    auto* pBox = new QMessageBox(QMessageBox::Warning,
+    auto* pBox = librarydialogs::makeMessageBox(QMessageBox::Warning,
             tr("Rekordbox"),
             text,
             QMessageBox::Ok,
-            m_pLibraryWidget);
-    pBox->setObjectName(kStickBoxName);
+            m_pLibraryWidget).release();
     pBox->setAttribute(Qt::WA_DeleteOnClose);
     pBox->setModal(false);
     pBox->show();
@@ -2898,14 +2893,13 @@ void RekordboxFeature::offerLegacyStickUpdate(const QString& root) {
         return;
     }
     // Not modal: the tracks of the stick stay usable.
-    auto* pBox = new QMessageBox(QMessageBox::Information,
+    auto* pBox = librarydialogs::makeMessageBox(QMessageBox::Information,
             tr("Rekordbox"),
             tr("The stick %1 has only the older device library (export.pdb). Mix Two can "
                "update the stick to Device Library Plus with the same tracks and playlists.")
                     .arg(root),
             QMessageBox::Close,
-            m_pLibraryWidget);
-    pBox->setObjectName(kStickBoxName);
+            m_pLibraryWidget).release();
     QPushButton* pUpdate = pBox->addButton(tr("Update stick..."), QMessageBox::ActionRole);
     pBox->setAttribute(Qt::WA_DeleteOnClose);
     pBox->setModal(false);
@@ -2931,14 +2925,13 @@ void RekordboxFeature::offerDeckSettings(const QString& root) {
         return;
     }
     // Not modal: the tracks of the stick stay usable.
-    auto* pBox = new QMessageBox(QMessageBox::Information,
+    auto* pBox = librarydialogs::makeMessageBox(QMessageBox::Information,
             tr("Deck Settings"),
             tr("The stick %1 has no deck settings. Select the settings that Mix Two "
                "gives to this stick.")
                     .arg(stick.label),
             QMessageBox::Close,
-            m_pLibraryWidget);
-    pBox->setObjectName(kStickBoxName);
+            m_pLibraryWidget).release();
     QPushButton* pGlobal =
             pBox->addButton(tr("Assign Global Deck Settings"), QMessageBox::ActionRole);
     QPushButton* pOwn =
@@ -2983,12 +2976,11 @@ void RekordboxFeature::updateLegacyStick(const QString& root) {
     if (mixxx::legacyStickUpdateStopAsking(m_pConfig) && outcome.lastResult.ok &&
             m_pLibraryWidget) {
         // An update with no question gets a short note.
-        auto* pNote = new QMessageBox(QMessageBox::Information,
+        auto* pNote = librarydialogs::makeMessageBox(QMessageBox::Information,
                 tr("Rekordbox"),
                 tr("Mix Two updated the stick %1 to Device Library Plus.").arg(root),
                 QMessageBox::Ok,
-                m_pLibraryWidget);
-        pNote->setObjectName(kStickBoxName);
+                m_pLibraryWidget).release();
         pNote->setAttribute(Qt::WA_DeleteOnClose);
         pNote->setModal(false);
         pNote->show();

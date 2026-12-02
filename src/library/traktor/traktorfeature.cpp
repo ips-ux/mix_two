@@ -1,4 +1,5 @@
 #include "library/traktor/traktorfeature.h"
+#include "library/librarydialogs.h"
 
 #include <QFileDialog>
 #include <QMap>
@@ -717,7 +718,7 @@ void TraktorFeature::onTrackCollectionLoaded() {
         emit showTrackModel(m_pTraktorTableModel);
         qDebug() << "Traktor library loaded successfully";
     } else {
-        QMessageBox::warning(
+        librarydialogs::warning(
                 nullptr,
                 tr("Error Loading Traktor Library"),
                 tr("There was an error loading your Traktor library. Some of "

@@ -1,4 +1,5 @@
 #include "library/export/dlglibraryexport.h"
+#include "library/librarydialogs.h"
 
 #include <QFileDialog>
 #include <QFormLayout>
@@ -194,7 +195,7 @@ void DlgLibraryExport::browseExportDirectory() {
 void DlgLibraryExport::exportRequested() {
     // Check a base export directory has been chosen
     if (m_pExportDirectoryTextField->text().trimmed().isEmpty()) {
-        QMessageBox::information(this,
+        librarydialogs::information(this,
                 tr("No Export Directory Chosen"),
                 tr("No export directory was chosen. Please choose a directory "
                    "in order to export the music library."),

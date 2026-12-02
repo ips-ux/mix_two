@@ -1,4 +1,5 @@
 #include "library/missing_hidden/dlgmissing.h"
+#include "library/librarydialogs.h"
 
 #include <QItemSelection>
 #include <QDialog>
@@ -124,7 +125,7 @@ void DlgMissing::slotAutoRelocate() {
             m_pConfig->getValue(
                     mixxx::library::prefs::kAutoRelocateFoldersConfigKey, QString()));
     if (folders.isEmpty()) {
-        QMessageBox::information(this,
+        librarydialogs::information(this,
                 tr("Auto Relocate"),
                 tr("There is no search folder. Add a folder in the Library "
                    "preferences."));
@@ -163,7 +164,7 @@ void DlgMissing::slotAutoRelocateSearchFinished() {
     const mixxx::library::RelocatePlan plan =
             pCollection->planAutoRelocate(trackIds, m_searchWatcher.result());
     if (plan.matches.isEmpty()) {
-        QMessageBox::information(this,
+        librarydialogs::information(this,
                 tr("Auto Relocate"),
                 tr("%n track(s) not found in the search folders.", nullptr, plan.notFound));
         return;
@@ -206,7 +207,7 @@ void DlgMissing::slotAutoRelocateSearchFinished() {
     }
     const mixxx::library::RelocateOutcome outcome = pCollection->applyRelocateMatches(accepted);
     m_pMissingTableModel->select();
-    QMessageBox::information(this,
+    librarydialogs::information(this,
             tr("Auto Relocate"),
             tr("%n track(s) relocated.", nullptr, outcome.relocated) +
                     QLatin1Char('\n') +

@@ -1,4 +1,5 @@
 #include "library/parsercsv.h"
+#include "library/librarydialogs.h"
 
 #include <QDir>
 #include <QMessageBox>
@@ -250,7 +251,7 @@ bool ParserCsv::writeReadableTextFile(const QString &file_str, BaseSqlTableModel
 
     QFile file(file_str);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        QMessageBox::warning(nullptr,
+        librarydialogs::warning(nullptr,
                 QObject::tr("Readable text Export Failed"),
                 QObject::tr("Could not create file") + " " + file_str + "\n" + file.errorString());
         return false;

@@ -1,4 +1,5 @@
 #include "library/itunes/itunesfeature.h"
+#include "library/librarydialogs.h"
 
 #include <QAction>
 #include <QFileDialog>
@@ -382,7 +383,7 @@ void ITunesFeature::onTrackCollectionLoaded() {
         emit showTrackModel(m_pITunesTrackModel);
         qDebug() << "Itunes library loaded: success";
     } else {
-        QMessageBox::warning(
+        librarydialogs::warning(
                 nullptr,
                 tr("Error Loading iTunes Library"),
                 tr("There was an error loading your iTunes library. Check the logs for details."));

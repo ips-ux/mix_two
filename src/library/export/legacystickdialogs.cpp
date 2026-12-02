@@ -1,6 +1,7 @@
 // AI-generated (Claude Code). Start of AI-generated text.
 
 #include "library/export/legacystickdialogs.h"
+#include "library/librarydialogs.h"
 
 #include <QCheckBox>
 #include <QDateTime>
@@ -44,7 +45,7 @@ class MessageBoxUi : public LegacyStickUi {
     }
 
     bool askUpdate(bool* pStopAsking) override {
-        QMessageBox box(QMessageBox::Question,
+        const auto pBoxOwner = librarydialogs::makeMessageBox(QMessageBox::Question,
                 title(),
                 QObject::tr("The stick %1 has only the older device library (export.pdb). "
                             "Mix Two can add a Device Library Plus with the same tracks and "
@@ -52,6 +53,7 @@ class MessageBoxUi : public LegacyStickUi {
                         .arg(QDir::toNativeSeparators(m_stickRoot)),
                 QMessageBox::NoButton,
                 m_pParent);
+        QMessageBox& box = *pBoxOwner;
         QPushButton* pUpdate = box.addButton(QObject::tr("Update"), QMessageBox::AcceptRole);
         box.addButton(QObject::tr("Not now"), QMessageBox::RejectRole);
         box.setDefaultButton(pUpdate);
@@ -73,7 +75,8 @@ class MessageBoxUi : public LegacyStickUi {
                     QObject::tr("If you remove it, the stick loses the My Tag data of "
                                 "exportExt.pdb. The backup on this computer keeps a copy.");
         }
-        QMessageBox box(QMessageBox::Question, title(), text, QMessageBox::NoButton, m_pParent);
+        const auto pBoxOwner = librarydialogs::makeMessageBox(QMessageBox::Question, title(), text, QMessageBox::NoButton, m_pParent);
+        QMessageBox& box = *pBoxOwner;
         QPushButton* pKeep = box.addButton(QObject::tr("Keep"), QMessageBox::AcceptRole);
         QPushButton* pRemove = box.addButton(QObject::tr("Remove"), QMessageBox::DestructiveRole);
         box.setDefaultButton(initial ? pKeep : pRemove);
@@ -104,11 +107,12 @@ class MessageBoxUi : public LegacyStickUi {
             text += QStringLiteral("\n\n") +
                     QObject::tr("Backup: %1").arg(QDir::toNativeSeparators(result.backupFolder));
         }
-        QMessageBox box(result.ok ? QMessageBox::Information : QMessageBox::Warning,
+        const auto pBoxOwner = librarydialogs::makeMessageBox(result.ok ? QMessageBox::Information : QMessageBox::Warning,
                 title(),
                 text,
                 QMessageBox::NoButton,
                 m_pParent);
+        QMessageBox& box = *pBoxOwner;
         QPushButton* pBack = box.addButton(QObject::tr("Back"), QMessageBox::ActionRole);
         QPushButton* pDone = box.addButton(QObject::tr("Done"), QMessageBox::AcceptRole);
         box.setDefaultButton(pDone);

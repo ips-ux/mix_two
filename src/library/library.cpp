@@ -1,4 +1,5 @@
 #include "library/library.h"
+#include "library/librarydialogs.h"
 
 #include <QApplication>
 #include <QDir>
@@ -1035,7 +1036,7 @@ bool Library::requestAddDir(const QString& dir) {
         return false;
     }
     if (!error.isEmpty()) {
-        QMessageBox::information(nullptr,
+        librarydialogs::information(nullptr,
                 tr("Can't add Directory to Library"),
                 tr("Could not add <b>%1</b> to your library.\n\n%2")
                         .arg(directory.absolutePath(), error));
@@ -1062,7 +1063,7 @@ bool Library::requestRemoveDir(const QString& dir, LibraryRemovalType removalTyp
         switch (result) {
         case DirectoryDAO::RemoveResult::NotFound:
         case DirectoryDAO::RemoveResult::SqlError:
-            QMessageBox::information(nullptr,
+            librarydialogs::information(nullptr,
                     tr("Can't remove Directory from Library"),
                     tr("An unknown error occurred."));
             break;
@@ -1119,7 +1120,7 @@ bool Library::requestRelocateDir(const QString& oldDir, const QString& newDir) {
         DEBUG_ASSERT(!"unreachable");
     }
     if (!error.isEmpty()) {
-        QMessageBox::information(nullptr,
+        librarydialogs::information(nullptr,
                 tr("Relink Directory"),
                 tr("Could not relink <b>%1</b> to <b>%2</b>.\n\n%3")
                         .arg(oldDir, newDir, error));

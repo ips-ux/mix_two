@@ -1,4 +1,5 @@
 #include "library/trackcollection.h"
+#include "library/librarydialogs.h"
 
 #include <QDirIterator>
 #include <QFileInfo>
@@ -623,7 +624,7 @@ bool TrackCollection::hideTracks(const QList<TrackId>& trackIds) {
                  playlistNames.join("\"\n\"") %
                  "\"\n\n";
 
-         if (QMessageBox::question(
+         if (librarydialogs::question(
                  nullptr,
                  tr("Hiding tracks"),
                  tr("The selected tracks are in the following playlists:"

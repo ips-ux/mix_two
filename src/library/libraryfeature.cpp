@@ -1,4 +1,5 @@
 #include "library/libraryfeature.h"
+#include "library/librarydialogs.h"
 
 #include <QStandardPaths>
 
@@ -36,13 +37,8 @@ std::unique_ptr<QMessageBox> LibraryFeature::makeConfirmDeletionBox(QWidget* pPa
         QMessageBox::StandardButtons buttons,
         QMessageBox::StandardButton defaultButton,
         QMessageBox::Icon icon) {
-    // The name first: the buttons get their style when they are made.
-    auto pBox = std::make_unique<QMessageBox>(pParent);
-    pBox->setObjectName(QStringLiteral("ConfirmDeletion"));
-    pBox->setIcon(icon);
-    pBox->setWindowTitle(title);
-    pBox->setText(text);
-    pBox->setStandardButtons(buttons);
+    auto pBox = librarydialogs::makeMessageBox(
+            icon, title, text, buttons, pParent, QStringLiteral("ConfirmDeletion"));
     pBox->setDefaultButton(defaultButton);
     return pBox;
 }
@@ -120,7 +116,7 @@ bool LibraryFeature::exportPlaylistItemsIntoFile(
                     << "Appending .m3u and exporting to M3U.";
             playlistFilePath.append(QStringLiteral(".m3u"));
             if (QFileInfo::exists(playlistFilePath)) {
-                auto overwrite = QMessageBox::question(
+                auto overwrite = librarydialogs::question(
                         nullptr,
                         tr("Overwrite File?"),
                         tr("A playlist file with the name \"%1\" already exists.\n"
