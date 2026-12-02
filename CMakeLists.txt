@@ -3212,6 +3212,7 @@ if(BUILD_TESTING)
     src/test/fxbpmtap_test.cpp
     src/test/beatfxvinylbrake_test.cpp
     src/test/visibleeffectslist_test.cpp
+    src/test/effectchainpresetmanager_test.cpp
     src/test/whotcuelist_test.cpp
     src/test/wmemorycuelist_test.cpp
     src/test/wpushbutton_test.cpp

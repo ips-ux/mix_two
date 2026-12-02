@@ -552,6 +552,13 @@ void EffectChainPresetManager::importDefaultPresets() {
     QDir defaultChainPresetsDir(defaultPresetsPath);
     defaultChainPresetsDir.setFilter(QDir::Files | QDir::Readable);
     const auto& fileNames = defaultChainPresetsDir.entryList();
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // An empty list means that effects.xml gave no order: the first start, a
+    // start after a first start that did not save effects.xml, or a reset to
+    // the defaults. Then the shipped presets go into the list in their order,
+    // also the ones that importUserPresets() loaded from the profile already.
+    const bool fillEmptyList = m_effectChainPresetsSorted.isEmpty();
+    // End of AI-generated text.
     for (const auto& fileName : fileNames) {
         QString copiedFileName = savedPresetsPath + kFolderDelimiter + fileName;
         QFileInfo copiedFileInfo(copiedFileName);
@@ -567,7 +574,15 @@ void EffectChainPresetManager::importDefaultPresets() {
         if (pEffectChainPreset && !pEffectChainPreset->isEmpty()) {
             // Mix Two: this also runs on later starts, to add shipped
             // presets that an existing profile does not have yet.
-            if (m_effectChainPresets.contains(pEffectChainPreset->name())) {
+            const auto pLoadedPreset = m_effectChainPresets.value(pEffectChainPreset->name());
+            if (pLoadedPreset) {
+                // AI-generated (Claude Code). Start of AI-generated text.
+                // A preset that effects.xml left out of a list it gave stays
+                // out: the user removed it.
+                if (fillEmptyList && !m_effectChainPresetsSorted.contains(pLoadedPreset)) {
+                    m_effectChainPresetsSorted.append(pLoadedPreset);
+                }
+                // End of AI-generated text.
                 continue;
             }
             m_effectChainPresets.insert(pEffectChainPreset->name(), pEffectChainPreset);
@@ -779,7 +794,8 @@ EffectsXmlData EffectChainPresetManager::readEffectsXml(
     // user settings folder. This allows us to ship default chain presets with
     // Mixxx while letting the user delete our defaults if they do not want them.
     // Mix Two: also on later runs, for shipped presets the profile lacks
-    // (importDefaultPresets skips names that are already loaded).
+    // (importDefaultPresets skips names that are already loaded, but puts
+    // them into the list if effects.xml gave no list).
     importDefaultPresets();
 
     // Reload order of QuickEffect chain presets
