@@ -33,6 +33,14 @@ those files.
 <!-- End of AI-generated text. -->
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Phrase data in the analysis files of a USB stick
+
+Mix Two reads and writes the phrase data of a track in the stick's analysis
+files. The phrase data gives the parts of a track, for example Intro, Chorus
+and Outro. You do not see the phrases in Mix Two yet.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Drill-in sidebar: the saved place survives a restart
 
 The sidebar opens again where you left it. Before, the saved place was lost

@@ -306,7 +306,7 @@ QByteArray datBytes(const AnlzTrackData& data) {
 
 QByteArray extBytes(const AnlzTrackData& data) {
     const AnlzWaveforms& w = data.waveforms;
-    return fileBytes({
+    QList<QByteArray> sections{
             pathSection(data),
             entriesSection("PWV3", 1, 0x960000, w.detail),
             cueListSection(CueListType::Hot, hotCuesOf(data, false), data.timingOffsetMs),
@@ -316,7 +316,14 @@ QByteArray extBytes(const AnlzTrackData& data) {
             extendedCueListSection(CueListType::Memory, data.memoryCues, data.timingOffsetMs),
             entriesSection("PWV5", 2, 0x960305, w.colorDetail),
             entriesSection("PWV4", 6, 0, w.colorPreview),
-    });
+    };
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The phrases are the last section, masked as on a USB stick.
+    if (data.phrases.has_value()) {
+        sections.append(phraseSection(*data.phrases, true));
+    }
+    // End of AI-generated text.
+    return fileBytes(sections);
 }
 
 QByteArray twoExBytes(const AnlzTrackData& data) {

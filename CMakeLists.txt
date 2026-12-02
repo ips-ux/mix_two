@@ -1557,6 +1557,8 @@ add_library(
   src/library/rekordbox/sticklabel.cpp
   src/library/rekordbox/stickwatcher.cpp
   src/library/rekordbox/sqlciphercodec.cpp
+  src/library/rekordbox/anlzphrase.cpp
+  src/library/rekordbox/anlzphrasekaitai.cpp
   src/library/rekordbox/anlzwaveform.cpp
   src/library/rekordbox/anlzwriter.cpp
   src/library/rekordbox/anlztrackdata.cpp
@@ -3143,6 +3145,7 @@ if(BUILD_TESTING)
     src/test/exportpaths_test.cpp
     src/test/devicelibraryplusmapping_test.cpp
     src/test/devicelibraryplusstick_test.cpp
+    src/test/anlzphrase_test.cpp
     src/test/anlzwaveform_test.cpp
     src/test/anlzwriter_test.cpp
     src/test/anlztrackdata_test.cpp

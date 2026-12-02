@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "audio/types.h"
+#include "library/rekordbox/anlzphrase.h"
 #include "library/rekordbox/anlzwaveform.h"
 #include "library/rekordbox/rekordboxbeats.h"
 #include "util/types.h"
@@ -58,6 +59,12 @@ struct AnlzTrackData {
     AnlzWaveforms waveforms;
     /// MPEG frames x 1152 for an MP3 file, else 0 (the PVBR index is empty).
     quint32 mp3PcmFrames = 0;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// The phrases (song structure) of the track, or nullopt. The writer
+    /// writes them as the last section of the .EXT file, masked as on a
+    /// USB stick.
+    std::optional<AnlzPhrases> phrases;
+    // End of AI-generated text.
 };
 
 /// Mix Two: fills the value from a track and its waveform. `stickPath` and
