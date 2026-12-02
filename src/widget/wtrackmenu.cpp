@@ -2150,7 +2150,6 @@ void WTrackMenu::slotPopulateTagMenu() {
     if (m_bTagMenuLoaded) {
         return;
     }
-    m_pTagMenu->clear();
     const TrackIdList trackIds = getTrackIds();
     const TrackCollection* pCollection =
             m_pLibrary->trackCollectionManager()->internalCollection();
@@ -2159,71 +2158,81 @@ void WTrackMenu::slotPopulateTagMenu() {
     const bool locked = !mixxx::library::isActionAllowed(
             mixxx::library::ProtectedAction::EditTrackInfo);
 
-    const QList<TagLevel> levels = tagDao.levels();
+    fillTagMenu(
+            m_pTagMenu,
+            tagDao.levels(),
+            [&tagDao](int levelId) { return tagDao.tags(levelId); },
+            counts,
+            static_cast<int>(trackIds.size()),
+            locked,
+            [this](QCheckBox* pCheckBox) { updateSelectionTag(pCheckBox); },
+            [this](int levelId) { addSelectionToNewTag(levelId); });
+    m_bTagMenuLoaded = true;
+}
+
+void WTrackMenu::fillTagMenu(QMenu* pMenu,
+        const QList<TagLevel>& levels,
+        const std::function<QList<Tag>(int levelId)>& tagsOfLevel,
+        const QHash<int, int>& trackCountsOfTags,
+        int trackCount,
+        bool locked,
+        const std::function<void(QCheckBox*)>& onTagClicked,
+        const std::function<void(int levelId)>& onNewTag) {
+    pMenu->clear();
+    // clear() keeps the submenus of an earlier fill: they own their menu
+    // actions.
+    qDeleteAll(pMenu->findChildren<QMenu*>(QString(), Qt::FindDirectChildrenOnly));
     for (const auto& level : levels) {
-        // The level name is a header above the tags of the level.
-        QAction* pHeader = m_pTagMenu->addSection(
-                mixxx::escapeTextPropertyWithoutShortcuts(level.name));
-        pHeader->setEnabled(false);
-        const QList<Tag> tags = tagDao.tags(level.id);
+        // A submenu for each level, with the level name as its title: a
+        // section header does not show its text in every style.
+        QMenu* pLevelMenu = pMenu->addMenu(mixxx::escapeTextPropertyWithoutShortcuts(level.name));
+        const QList<Tag> tags = tagsOfLevel(level.id);
         if (tags.isEmpty()) {
-            auto pNoTags = make_parented<QAction>(tr("No tags"), m_pTagMenu);
+            auto pNoTags = make_parented<QAction>(tr("No tags"), pLevelMenu);
             pNoTags->setEnabled(false);
-            m_pTagMenu->addAction(pNoTags.get());
+            pLevelMenu->addAction(pNoTags.get());
         }
         for (const auto& tag : tags) {
-            auto pAction = make_parented<QWidgetAction>(m_pTagMenu);
+            auto pAction = make_parented<QWidgetAction>(pLevelMenu);
             auto pCheckBox = make_parented<WMenuCheckBox>(
                     mixxx::escapeTextPropertyWithoutShortcuts(tag.name),
-                    m_pTagMenu);
+                    pLevelMenu);
             pCheckBox->setProperty("tagId", tag.id);
             pCheckBox->setEnabled(!locked);
             pAction->setEnabled(!locked);
             pAction->setDefaultWidget(pCheckBox.get());
-            const int count = counts.value(tag.id);
+            const int count = trackCountsOfTags.value(tag.id);
             if (count == 0) {
                 pCheckBox->setChecked(false);
-            } else if (count == trackIds.size()) {
+            } else if (count == trackCount) {
                 pCheckBox->setChecked(true);
             } else {
                 pCheckBox->setTristate(true);
                 pCheckBox->setCheckState(Qt::PartiallyChecked);
             }
-            m_pTagMenu->addAction(pAction.get());
-            connect(pAction.get(),
-                    &QAction::triggered,
-                    this,
-                    [this, pCheckBox{pCheckBox.get()}] {
-                        updateSelectionTag(pCheckBox);
-                    });
+            pLevelMenu->addAction(pAction.get());
+            QCheckBox* pBox = pCheckBox.get();
+            connect(pAction.get(), &QAction::triggered, pLevelMenu, [onTagClicked, pBox] {
+                onTagClicked(pBox);
+            });
 #if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
-            connect(pCheckBox.get(),
-                    &QCheckBox::checkStateChanged,
-                    this,
-                    [this, pCheckBox{pCheckBox.get()}] {
-                        updateSelectionTag(pCheckBox);
-                    });
+            connect(pBox, &QCheckBox::checkStateChanged, pLevelMenu, [onTagClicked, pBox] {
+                onTagClicked(pBox);
+            });
 #else
-            connect(pCheckBox.get(),
-                    &QCheckBox::stateChanged,
-                    this,
-                    [this, pCheckBox{pCheckBox.get()}] {
-                        updateSelectionTag(pCheckBox);
-                    });
+            connect(pBox, &QCheckBox::stateChanged, pLevelMenu, [onTagClicked, pBox] {
+                onTagClicked(pBox);
+            });
 #endif
         }
         // The last item of each level makes a new tag for the selection.
-        auto pNewTag = make_parented<QAction>(tr("New tag..."), m_pTagMenu);
+        auto pNewTag = make_parented<QAction>(tr("New tag..."), pLevelMenu);
         pNewTag->setEnabled(!locked);
-        connect(pNewTag.get(),
-                &QAction::triggered,
-                this,
-                [this, levelId = level.id] {
-                    addSelectionToNewTag(levelId);
-                });
-        m_pTagMenu->addAction(pNewTag.get());
+        connect(pNewTag.get(), &QAction::triggered, pLevelMenu, [onNewTag, levelId = level.id] {
+            onNewTag(levelId);
+        });
+        pLevelMenu->addAction(pNewTag.get());
     }
-    m_bTagMenuLoaded = true;
 }
 
 void WTrackMenu::addSelectionToNewTag(int levelId) {

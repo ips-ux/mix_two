@@ -60,7 +60,8 @@ path.
 
 The library has four tag levels: Genre, Components, Situation and Level 4.
 They are the My Tag categories of rekordbox. Right-click a track and open the
-"Tags" menu. The menu shows the tags of each level under the level name. Click
+"Tags" menu. The menu has a submenu for each level, with the level name. The
+submenu shows the tags of the level and "New tag...". Click
 a tag to give it to the selected tracks, or to remove it. A track can have
 more than one tag in a level. The track list shows the columns "Tag 1" to
 "Tag 4". Each cell shows the tags of that level. Put the mouse on the column
@@ -163,7 +164,6 @@ playlist. A track of a history that is not in your library shows in grey.
 Tick "Add the tracks" to copy these tracks to the "From stick" folder and add
 them. Mix Two does not write to the stick.
 
-### Faster USB export
 Mix Two compares only the stick tracks that are in your library. The dialog
 also shows the stick tracks that are not in your library, in grey, under
 "Not in your library". Tick a track to copy it to the "From stick" folder and
@@ -171,6 +171,7 @@ add it. The text at the top tells you how many tracks are not in your
 library. "Update from stick..." stays in the menu of the stick after you open
 the stick.
 
+### Faster USB export
 
 The USB export prepares the next tracks in other threads while it writes a
 track to the stick. On a fast drive, the export of 200 tracks takes about a

@@ -1,7 +1,10 @@
 // AI-generated (Claude Code). Start of AI-generated text.
 #include <gtest/gtest.h>
 
+#include <QCheckBox>
+#include <QMenu>
 #include <QSqlError>
+#include <QWidgetAction>
 #include <QSqlQuery>
 #include <string>
 
@@ -331,6 +334,47 @@ TEST_F(TagEditorTest, CratesToAnUnknownLevelChangeNothing) {
     const CratesToTagsResult result = m_model.convertCratesToTags({house}, 9999);
     EXPECT_FALSE(result.ok);
     EXPECT_EQ(0, count("SELECT COUNT(*) FROM tags"));
+}
+
+TEST_F(TagEditorTest, EachTagLevelIsASubmenuWithItsName) {
+    const QList<TagLevel> levels{TagLevel{1, 0, QStringLiteral("Genre")},
+            TagLevel{2, 1, QStringLiteral("Mood")}};
+    const QHash<int, QList<Tag>> tags{
+            {1, {Tag{10, 1, 0, QStringLiteral("House")}, Tag{11, 1, 1, QStringLiteral("Techno")}}}};
+    QMenu menu;
+    int newTagLevel = -1;
+    WTrackMenu::fillTagMenu(&menu,
+            levels,
+            [&](int levelId) { return tags.value(levelId); },
+            QHash<int, int>{{10, 1}},
+            1,
+            false,
+            [](QCheckBox*) {},
+            [&](int levelId) { newTagLevel = levelId; });
+    const QList<QAction*> top = menu.actions();
+    ASSERT_EQ(top.size(), 2);
+    ASSERT_NE(top[0]->menu(), nullptr);
+    EXPECT_EQ(top[0]->text(), QStringLiteral("Genre"));
+    EXPECT_EQ(top[1]->text(), QStringLiteral("Mood"));
+    // Genre: two tags with tick boxes, then "New tag...".
+    const QList<QAction*> genre = top[0]->menu()->actions();
+    ASSERT_EQ(genre.size(), 3);
+    auto* pHouse = qobject_cast<QCheckBox*>(qobject_cast<QWidgetAction*>(genre[0])->defaultWidget());
+    ASSERT_NE(pHouse, nullptr);
+    EXPECT_EQ(pHouse->text(), QStringLiteral("House"));
+    EXPECT_TRUE(pHouse->isChecked());
+    // Mood: no tags, then "New tag...", which makes a tag in that level.
+    const QList<QAction*> mood = top[1]->menu()->actions();
+    ASSERT_EQ(mood.size(), 2);
+    EXPECT_FALSE(mood[0]->isEnabled());
+    mood[1]->trigger();
+    EXPECT_EQ(newTagLevel, 2);
+
+    // A second fill replaces the submenus.
+    WTrackMenu::fillTagMenu(&menu, levels, [&](int levelId) { return tags.value(levelId); },
+            {}, 1, true, [](QCheckBox*) {}, [](int) {});
+    EXPECT_EQ(menu.actions().size(), 2);
+    EXPECT_EQ(menu.findChildren<QMenu*>(QString(), Qt::FindDirectChildrenOnly).size(), 2);
 }
 
 TEST(TagEditorTrackMenu, TheDeckTrackMenuHasTags) {

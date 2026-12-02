@@ -1,8 +1,10 @@
 #pragma once
 
+#include <QHash>
 #include <QMenu>
 #include <QModelIndex>
 #include <QPointer>
+#include <functional>
 #include <memory>
 
 #include "analyzer/analyzertrack.h"
@@ -19,6 +21,9 @@
 #include "util/types.h"
 
 class DlgTagFetcher;
+class QCheckBox;
+struct Tag;
+struct TagLevel;
 class DlgTrackInfo;
 class DlgTrackInfoMulti;
 //class DlgDeleteFilesConfirmation;
@@ -137,6 +142,23 @@ class WTrackMenu : public QMenu {
     /// changes; no file on disk changes. Returns true when a track changed.
     static bool relocateMissingTracks(
             QWidget* pParent, TrackCollection* pCollection, const TrackIdList& trackIds);
+    // End of AI-generated text.
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// Fills the Tags submenu: one submenu for each level, with the level
+    /// name as its title. A level submenu has a tick box for each tag (or a
+    /// disabled "No tags" line) and "New tag..." at the end. It deletes the
+    /// level submenus of an earlier fill. `trackCountsOfTags` gives the
+    /// number of selected tracks that have a tag (tag ID to count);
+    /// `onTagClicked` gets the tick box of a tag (property "tagId"), and
+    /// `onNewTag` gets the level ID.
+    static void fillTagMenu(QMenu* pMenu,
+            const QList<TagLevel>& levels,
+            const std::function<QList<Tag>(int levelId)>& tagsOfLevel,
+            const QHash<int, int>& trackCountsOfTags,
+            int trackCount,
+            bool locked,
+            const std::function<void(QCheckBox*)>& onTagClicked,
+            const std::function<void(int levelId)>& onNewTag);
     // End of AI-generated text.
     void slotShowDlgTrackInfo();
     // Library management
