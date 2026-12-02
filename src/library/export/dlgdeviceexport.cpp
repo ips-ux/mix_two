@@ -82,6 +82,12 @@ QString toNativePath(const QString& path) {
     return QDir::toNativeSeparators(path);
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+/// The object name of the group boxes: the skin's rules name the box
+/// itself, so they do not depend on a match through the dialog alone.
+const QString kGroupBoxName = QStringLiteral("DeviceExportGroup");
+// End of AI-generated text.
+
 } // namespace
 
 DlgDeviceExport::DlgDeviceExport(
@@ -117,6 +123,7 @@ DlgDeviceExport::DlgDeviceExport(
             this,
             &DlgDeviceExport::stickComboActivated);
     auto pStickGroup = make_parented<QGroupBox>(tr("Stick"), this);
+    pStickGroup->setObjectName(kGroupBoxName);
     auto pStickLayout = make_parented<QVBoxLayout>(pStickGroup.get());
     pStickLayout->addWidget(m_pStickCombo);
     auto pStickInfoLayout = std::make_unique<QHBoxLayout>();
@@ -146,6 +153,7 @@ DlgDeviceExport::DlgDeviceExport(
             this,
             &DlgDeviceExport::updateModeAndFormat);
     auto pTracksGroup = make_parented<QGroupBox>(tr("Tracks"), this);
+    pTracksGroup->setObjectName(kGroupBoxName);
     auto pTracksLayout = make_parented<QGridLayout>(pTracksGroup.get());
     pTracksLayout->addWidget(m_pWholeLibraryRadio, 0, 0, 1, 2);
     pTracksLayout->addWidget(m_pSelectedTracksRadio, 1, 0, 1, 2);
@@ -166,6 +174,7 @@ DlgDeviceExport::DlgDeviceExport(
     m_pLegacyCheckBox->setChecked(true);
     connect(m_pLegacyCheckBox, &QCheckBox::toggled, this, &DlgDeviceExport::updateStickInfo);
     auto pFormatGroup = make_parented<QGroupBox>(tr("Format"), this);
+    pFormatGroup->setObjectName(kGroupBoxName);
     auto pFormatLayout = make_parented<QVBoxLayout>(pFormatGroup.get());
     pFormatLayout->addWidget(m_pPlusCheckBox);
     pFormatLayout->addWidget(m_pLegacyCheckBox);

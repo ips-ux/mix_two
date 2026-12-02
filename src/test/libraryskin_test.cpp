@@ -37,6 +37,17 @@ QString readFile(const QString& path) {
     return QString::fromUtf8(file.readAll());
 }
 
+int maxLightness(const QImage& image, const QRect& area) {
+    int result = 0;
+    const QRect clipped = area.intersected(image.rect());
+    for (int y = clipped.top(); y <= clipped.bottom(); ++y) {
+        for (int x = clipped.left(); x <= clipped.right(); ++x) {
+            result = std::max(result, image.pixelColor(x, y).lightness());
+        }
+    }
+    return result;
+}
+
 class LibrarySkinTest : public LibraryTest,
                         public ::testing::WithParamInterface<const char*> {
   protected:
@@ -70,6 +81,32 @@ class LibrarySkinTest : public LibraryTest,
     QWidget m_skin;
     QWidget* m_pLibrary = nullptr;
 };
+
+TEST_P(LibrarySkinTest, TheExportDialogGroupBoxesHaveTheDarkFrameAndLightTitles) {
+    auto* pDialog = new DlgDeviceExport(m_pLibrary, config(), trackCollectionManager());
+    pDialog->resize(600, 700);
+    pDialog->show();
+    QApplication::processEvents();
+
+    const auto groups = pDialog->findChildren<QGroupBox*>();
+    ASSERT_EQ(3, groups.size());
+    for (QGroupBox* pGroup : groups) {
+        const std::string title = pGroup->title().toStdString();
+        EXPECT_GT(pGroup->palette().color(QPalette::WindowText).lightness(), 128) << title;
+        const QImage image = pGroup->grab().toImage();
+        const qreal ratio = image.devicePixelRatio();
+        // The left frame line half-way down: the rule's dark grey.
+        const QColor frame = image.pixelColor(0, image.height() / 2);
+        EXPECT_LT(frame.lightness(), 80) << title << " frame " << frame.name().toStdString();
+        // The title row has light text.
+        const int titleHeight = static_cast<int>(
+                (pGroup->fontMetrics().height() + 12) * ratio);
+        EXPECT_GT(maxLightness(image, QRect(0, 0, static_cast<int>(120 * ratio), titleHeight)),
+                160)
+                << title;
+    }
+    delete pDialog;
+}
 
 TEST_P(LibrarySkinTest, ALibraryMessageBoxHasDarkButtonsWithLightText) {
     for (const QString& name :

@@ -4444,7 +4444,8 @@ QMessageBox#LibraryDialog QLabel {
 #DlgDeviceExport QLabel:disabled {
   color: #666;
 }
-#DlgDeviceExport QGroupBox {
+#DlgDeviceExport QGroupBox,
+#DlgDeviceExport QGroupBox#DeviceExportGroup {
   color: #ddd;
   border: 1px solid #333;
   margin-top: 10px;
@@ -4452,7 +4453,8 @@ QMessageBox#LibraryDialog QLabel {
 }
 /* The title sits on the frame line: the dialog colour behind the text
    covers the line. */
-#DlgDeviceExport QGroupBox::title {
+#DlgDeviceExport QGroupBox::title,
+#DlgDeviceExport QGroupBox#DeviceExportGroup::title {
   subcontrol-origin: margin;
   subcontrol-position: top left;
   left: 8px;

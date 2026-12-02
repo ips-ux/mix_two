@@ -27,6 +27,9 @@ Writing rules for this file (ASD-STE100):
 All message boxes and name boxes of the library are dark in LateNight, with
 dark buttons and light text. This includes the questions of the stick view
 (for example Delete from stick) and Duplicate Playlist.
+
+The export dialog shows the group titles Stick, Tracks and Format in light
+text, with a dark frame line.
 <!-- End of AI-generated text. -->
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
