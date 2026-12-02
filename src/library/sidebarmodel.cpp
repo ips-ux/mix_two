@@ -7,6 +7,7 @@
 #include "library/libraryfeature.h"
 #include "library/sidebar/sidebarexport.h"
 #include "library/treeitem.h"
+#include "library/treeitemmodel.h"
 #include "moc_sidebarmodel.cpp"
 #include "util/assert.h"
 #include "util/cmdlineargs.h"
@@ -480,6 +481,21 @@ LibraryFeature* featureOfNode(const SidebarModel* pModel,
 }
 } // namespace
 
+// AI-generated (Claude Code). Start of AI-generated text.
+namespace {
+
+/// The index of `pItem` in its feature's own model (invalid for the root).
+QModelIndex featureModelIndexOf(const TreeItemModel* pModel, const TreeItem* pItem) {
+    if (!pItem || !pItem->hasParent()) {
+        return QModelIndex();
+    }
+    const QModelIndex parent = featureModelIndexOf(pModel, pItem->parent());
+    return pModel->index(pItem->parentRow(), 0, parent);
+}
+
+} // namespace
+// End of AI-generated text.
+
 Qt::ItemFlags SidebarModel::flags(const QModelIndex& index) const {
     Qt::ItemFlags flags = QAbstractItemModel::flags(index);
     if (!index.isValid() || index.internalPointer() == this) {
@@ -490,6 +506,16 @@ Qt::ItemFlags SidebarModel::flags(const QModelIndex& index) const {
     if (!pFeature) {
         return flags;
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The feature's model can disable an item (the Categories page shows a
+    // category of a later update greyed).
+    if (const TreeItemModel* pFeatureModel = pFeature->sidebarModel()) {
+        const QModelIndex source = featureModelIndexOf(pFeatureModel, pTreeItem);
+        if (source.isValid() && !(pFeatureModel->flags(source) & Qt::ItemIsEnabled)) {
+            flags &= ~Qt::ItemIsEnabled;
+        }
+    }
+    // End of AI-generated text.
     if (pFeature->canRenameChildInline(index)) {
         flags |= Qt::ItemIsEditable;
     }

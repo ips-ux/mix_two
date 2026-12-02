@@ -65,6 +65,38 @@ void SidebarSections::setLibrary(const QString& label,
     emit sectionsChanged();
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+void SidebarSections::setLibraryRootKey(const QString& key) {
+    m_libraryRootKey = key;
+    findLibraryRoot();
+}
+
+void SidebarSections::findLibraryRoot() {
+    if (!m_pModel || m_libraryRootKey.isEmpty() || !m_pLibraryBreadcrumb) {
+        return;
+    }
+    if (m_pLibraryBreadcrumb->rootIndex().isValid()) {
+        return;
+    }
+    for (int row = 0; row < m_pModel->rowCount(); ++row) {
+        const QModelIndex index = m_pModel->index(row, 0);
+        if (m_keyFunction(index) == m_libraryRootKey) {
+            m_pLibraryBreadcrumb->setRootIndex(index);
+            emit sectionsChanged();
+            return;
+        }
+    }
+}
+
+void SidebarSections::setLibraryHeaderShown(bool shown) {
+    m_libraryHeaderShown = shown;
+}
+
+bool SidebarSections::libraryHeaderShown() const {
+    return m_libraryHeaderShown;
+}
+// End of AI-generated text.
+
 void SidebarSections::setStickParentKey(const QString& key) {
     m_stickParentKey = key;
     if (m_pLibraryBreadcrumb) {
@@ -339,12 +371,15 @@ void SidebarSections::slotModelReset() {
             m_selectedPath = SidebarPath();
         }
     }
+    findLibraryRoot();
     emit sectionsChanged();
     checkOpenSection();
     emit selectionChanged();
 }
 
 void SidebarSections::slotRowsInserted(const QModelIndex& parent) {
+    // The feature item of a page root can come after the start.
+    findLibraryRoot();
     if (!m_stickParent.isValid()) {
         // The stick parent can come later (a feature added after the start).
         const QModelIndex stickParent = findStickParent();

@@ -580,15 +580,26 @@ void WDrillSidebar::buildTop() {
     m_pSectionsHost->setParent(pLibraryPage);
     pLibraryLayout->addWidget(m_pSectionsHost, 1);
     m_pPageStack->addWidget(pLibraryPage);
+    m_pLibraryPageLayout = pLibraryLayout;
 
     // The Categories page.
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // It shows the sections of the Categories model (see setCategoriesModel);
+    // the placeholder line shows only without that model.
+    m_pCategoriesPage = new QWidget(m_pPageStack);
+    m_pCategoriesPage->setObjectName(QStringLiteral("SidebarCategoriesPage"));
+    m_pCategoriesPageLayout = new QVBoxLayout(m_pCategoriesPage);
+    m_pCategoriesPageLayout->setContentsMargins(0, 0, 0, 0);
+    m_pCategoriesPageLayout->setSpacing(0);
+    // End of AI-generated text.
     m_pCategoriesPlaceholder =
-            new QLabel(SidebarPages::categoriesPlaceholder(), m_pPageStack);
+            new QLabel(SidebarPages::categoriesPlaceholder(), m_pCategoriesPage);
     m_pCategoriesPlaceholder->setObjectName(QStringLiteral("SidebarCategoriesPlaceholder"));
     m_pCategoriesPlaceholder->setAlignment(Qt::AlignLeft | Qt::AlignTop);
     m_pCategoriesPlaceholder->setWordWrap(true);
     m_pCategoriesPlaceholder->setEnabled(false);
-    m_pPageStack->addWidget(m_pCategoriesPlaceholder);
+    m_pCategoriesPageLayout->addWidget(m_pCategoriesPlaceholder, 1);
+    m_pPageStack->addWidget(m_pCategoriesPage);
 }
 
 void WDrillSidebar::setPinnedPlaylists(PinnedPlaylists* pPins, UserSettingsPointer pConfig) {
@@ -649,6 +660,9 @@ void WDrillSidebar::openPin(int row) {
 
 void WDrillSidebar::slotPageChanged(int page) {
     m_pPageStack->setCurrentIndex(page);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    showPageSections(page == static_cast<int>(SidebarPages::Page::Categories));
+    // End of AI-generated text.
     if (QAbstractButton* pButton = m_pPageButtons->button(page)) {
         pButton->setChecked(true);
     }
@@ -883,27 +897,13 @@ void WDrillSidebar::setSidebarModel(SidebarModel* pModel) {
             this,
             &WDrillSidebar::exportToStickRequested);
     // End of AI-generated text.
-    connect(m_pSections,
-            &SidebarSections::sectionsChanged,
-            this,
-            &WDrillSidebar::slotSectionsChanged);
-    connect(m_pSections,
-            &SidebarSections::openSectionChanged,
-            this,
-            &WDrillSidebar::slotOpenSectionChanged);
-    connect(m_pSections,
-            &SidebarSections::selectionChanged,
-            this,
-            [this]() {
-                WSidebarSection* pSection = activeSection();
-                if (pSection) {
-                    slotLevelChanged(pSection);
-                }
-            });
-    m_pKnob = new SidebarKnob(m_pSections, SidebarKnob::Clock(), this);
-    m_pKnob->setActivateHook([this](const QModelIndex& index) {
-        activateSource(index);
-    });
+    // AI-generated (Claude Code). Start of AI-generated text.
+    m_pLibraryModel = pModel;
+    m_pLibrarySections = m_pSections;
+    connectSections(m_pSections);
+    m_pKnob = makeKnob(m_pSections);
+    m_pLibraryKnob = m_pKnob;
+    // End of AI-generated text.
     // AI-generated (Claude Code). Start of AI-generated text.
     // The track list takes the focus (a press, Enter, a click, Tab): the
     // knob highlight hides at once. BACK from the tracks shows it again.
@@ -928,10 +928,6 @@ void WDrillSidebar::setSidebarModel(SidebarModel* pModel) {
     m_pKnobTimer = new QTimer(this);
     m_pKnobTimer->setSingleShot(true);
     connect(m_pKnobTimer, &QTimer::timeout, this, &WDrillSidebar::updateKnobHighlight);
-    connect(m_pKnob, &SidebarKnob::changed, this, [this]() {
-        moveListCursorToKnob();
-        updateKnobHighlight();
-    });
 
     // Library / Categories (the choice is saved with a configuration).
     m_pPages = new SidebarPages(m_pConfig, this);
@@ -992,6 +988,105 @@ void WDrillSidebar::setSidebarModel(SidebarModel* pModel) {
     slotSectionsChanged();
     slotOpenSectionChanged();
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+void WDrillSidebar::connectSections(SidebarSections* pSections) {
+    connect(pSections,
+            &SidebarSections::sectionsChanged,
+            this,
+            &WDrillSidebar::slotSectionsChanged);
+    connect(pSections,
+            &SidebarSections::openSectionChanged,
+            this,
+            &WDrillSidebar::slotOpenSectionChanged);
+    connect(pSections,
+            &SidebarSections::selectionChanged,
+            this,
+            [this]() {
+                WSidebarSection* pSection = activeSection();
+                if (pSection) {
+                    slotLevelChanged(pSection);
+                }
+            });
+}
+
+SidebarKnob* WDrillSidebar::makeKnob(SidebarSections* pSections) {
+    auto* pKnob = new SidebarKnob(pSections, SidebarKnob::Clock(), this);
+    pKnob->setActivateHook([this](const QModelIndex& index) {
+        activateSource(index);
+    });
+    connect(pKnob, &SidebarKnob::changed, this, [this, pKnob]() {
+        if (pKnob != m_pKnob) {
+            return;
+        }
+        moveListCursorToKnob();
+        updateKnobHighlight();
+    });
+    return pKnob;
+}
+
+void WDrillSidebar::setCategoriesModel(SidebarModel* pModel) {
+    VERIFY_OR_DEBUG_ASSERT(!m_pCategoriesModel && pModel && m_pLibrarySections) {
+        return;
+    }
+    m_pCategoriesModel = pModel;
+    // One section below the feature item, no header line, no sticks.
+    m_pCategoriesSections = new SidebarSections(pModel, keyOfIndex, this);
+    m_pCategoriesSections->setLibrary(tr("Categories"), QStringList(), QString());
+    m_pCategoriesSections->setLibraryRootKey(QStringLiteral("categories"));
+    m_pCategoriesSections->setLibraryHeaderShown(false);
+    m_pCategoriesKnob = makeKnob(m_pCategoriesSections);
+    m_pCategoriesKnob->setTopSelections(m_pPages ? m_pPages->labels() : QStringList());
+    m_pCategoriesPlaceholder->hide();
+    if (m_pPages && m_pPages->page() == SidebarPages::Page::Categories) {
+        showPageSections(true);
+    }
+}
+
+void WDrillSidebar::showPageSections(bool categories) {
+    if (!m_pCategoriesSections || categories == m_onCategoriesPage) {
+        return;
+    }
+    m_onCategoriesPage = categories;
+    // The section widgets belong to one model: make them again.
+    disconnect(m_pSections, nullptr, this, nullptr);
+    for (auto* pGone : std::as_const(m_sectionWidgets)) {
+        pGone->pHeader->hide();
+        pGone->pHeader->deleteLater();
+        delete pGone->pBody;
+        delete pGone;
+    }
+    m_sectionWidgets.clear();
+    m_pModel = categories ? m_pCategoriesModel : m_pLibraryModel;
+    m_pSections = categories ? m_pCategoriesSections : m_pLibrarySections;
+    m_pKnob = categories ? m_pCategoriesKnob : m_pLibraryKnob;
+    connectSections(m_pSections);
+    QVBoxLayout* pPageLayout = categories ? m_pCategoriesPageLayout : m_pLibraryPageLayout;
+    m_pSectionsHost->setParent(pPageLayout->parentWidget());
+    pPageLayout->addWidget(m_pSectionsHost, 1);
+    m_pSectionsHost->setVisible(categories || !m_pJumpResults->isVisible());
+    slotSectionsChanged();
+    // The knob cursor stays on the page selection.
+    m_pKnob->setCursorOnTopSelection(categories ? 1 : 0);
+    updateKnobHighlight();
+    // The track list shows what the page shows: the open item of the page,
+    // or the categories editor at the Categories root.
+    const SidebarBreadcrumb* pBreadcrumb = m_pSections->breadcrumb(0);
+    if (categories && pBreadcrumb) {
+        const QModelIndex open = pBreadcrumb->depth() > 0
+                ? pBreadcrumb->levelParent()
+                : pBreadcrumb->rootIndex();
+        if (open.isValid()) {
+            emit clicked(open);
+        }
+    } else if (!categories) {
+        const QModelIndex selected = m_pSections->selectedIndex();
+        if (selected.isValid()) {
+            emit clicked(selected);
+        }
+    }
+}
+// End of AI-generated text.
 
 void WDrillSidebar::setKnobColor(const QColor& color) {
     m_knobColor = color;
@@ -1197,6 +1292,11 @@ void WDrillSidebar::slotSectionsChanged() {
             slotLevelChanged(pSection);
         }
         pSection->pHeader->setText(m_pSections->label(i));
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // The Categories page has no header line.
+        pSection->pHeader->setVisible(
+                !pSection->isLibrary || m_pSections->libraryHeaderShown());
+        // End of AI-generated text.
         pSection->pHeader->setToolTip(m_pSections->isLibrary(i)
                         ? QString()
                         : m_pSections->key(i));
@@ -1275,7 +1375,9 @@ void WDrillSidebar::slideSections() {
     }
     int headersHeight = 0;
     for (auto* pSection : std::as_const(m_sectionWidgets)) {
-        headersHeight += pSection->pHeader->sizeHint().height();
+        if (!pSection->pHeader->isHidden()) {
+            headersHeight += pSection->pHeader->sizeHint().height();
+        }
     }
     const int available = std::max(0, m_pSectionsHost->height() - headersHeight);
     const bool animate = m_slideDurationMs > 0 && m_pSectionsHost->isVisible() && available > 0;
@@ -1560,6 +1662,14 @@ void WDrillSidebar::selectIndex(const QModelIndex& index, bool scrollToIndex) {
     }
     // A feature selects an item from code (a new playlist, the start): the
     // section and the level that show it open, and the item is selected.
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // An item of the Library model goes to the Library page also while the
+    // Categories page shows.
+    if (m_pLibrarySections && index.model() == m_pLibraryModel) {
+        m_pLibrarySections->selectIndex(index);
+        return;
+    }
+    // End of AI-generated text.
     m_pSections->selectIndex(index);
 }
 
@@ -1622,7 +1732,12 @@ void WDrillSidebar::rebuildBreadcrumbBar(WSidebarSection* pSection) {
     SidebarBreadcrumb* pBreadcrumb = pSection->pBreadcrumb;
     const QStringList labels = pBreadcrumb->labels();
     // The header is step 0; the row shows the steps below it.
-    pSection->pBar->setVisible(labels.size() > 1);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The Categories page (no header line) always shows its breadcrumb.
+    const bool headerless = pSection->isLibrary && m_pSections &&
+            !m_pSections->libraryHeaderShown();
+    pSection->pBar->setVisible(labels.size() > 1 || headerless);
+    // End of AI-generated text.
     for (int step = 0; step < labels.size(); ++step) {
         if (step > 0) {
             auto* pSeparator = new QLabel(QStringLiteral(">"), pSection->pBar);
@@ -1636,9 +1751,18 @@ void WDrillSidebar::rebuildBreadcrumbBar(WSidebarSection* pSection) {
             pLink->setAutoRaise(true);
             pLink->setCursor(Qt::PointingHandCursor);
             pLink->setFocusPolicy(Qt::NoFocus);
-            connect(pLink, &QToolButton::clicked, pSection->pBar, [pBreadcrumb, step]() {
-                pBreadcrumb->popTo(step);
-            });
+            connect(pLink,
+                    &QToolButton::clicked,
+                    pSection->pBar,
+                    [this, pBreadcrumb, step, headerless]() {
+                        pBreadcrumb->popTo(step);
+                        // AI-generated (Claude Code). Start of AI-generated text.
+                        // "Categories": the categories editor shows again.
+                        if (headerless && step == 0 && pBreadcrumb->rootIndex().isValid()) {
+                            emit clicked(pBreadcrumb->rootIndex());
+                        }
+                        // End of AI-generated text.
+                    });
             pLayout->addWidget(pLink);
         } else {
             auto* pCurrent = new QLabel(labels[step], pSection->pBar);

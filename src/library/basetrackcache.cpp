@@ -455,7 +455,8 @@ void BaseTrackCache::filterAndSort(const QSet<TrackId>& trackIds,
                                    const QString& orderByClause,
                                    const QList<SortColumn>& sortColumns,
                                    const int columnOffset,
-                                   QHash<TrackId, int>* trackToIndex) {
+                                   QHash<TrackId, int>* trackToIndex,
+                                   const DrillFilter& drillFilter) {
     // Skip processing if there are no tracks to filter or sort.
     if (trackIds.size() == 0) {
         return;
@@ -492,8 +493,18 @@ void BaseTrackCache::filterAndSort(const QSet<TrackId>& trackIds,
         searchPlusExtraFilter += ' ';
         searchPlusExtraFilter += extraFilter;
     }
-    const std::unique_ptr<QueryNode> pQuery =
+    std::unique_ptr<QueryNode> pQuery =
             m_pQueryParser->parseQuery(searchPlusExtraFilter, QString());
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The Categories pick: the tracks must match it and the search (AND).
+    const bool hasDrillFilter = !drillFilter.isEmpty();
+    if (hasDrillFilter) {
+        auto pAnd = std::make_unique<AndNode>();
+        pAnd->addNode(std::move(pQuery));
+        pAnd->addNode(drillFilterNode(drillFilter, m_database));
+        pQuery = std::move(pAnd);
+    }
+    // End of AI-generated text.
 
     QString filter = pQuery->toSql();
     if (!filter.isEmpty()) {
@@ -563,7 +574,7 @@ void BaseTrackCache::filterAndSort(const QSet<TrackId>& trackIds,
         // the search and extra filter are empty
         // or
         // the track matches the search and ids (if not empty) contains its id
-        bool shouldBeInResultSet = searchPlusExtraFilter.isEmpty() ||
+        bool shouldBeInResultSet = (searchPlusExtraFilter.isEmpty() && !hasDrillFilter) ||
                 ((ids.isEmpty() || ids.contains(trackId)) && pQuery->match(pTrack));
 
         // If the track is in this result set.

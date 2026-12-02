@@ -22,6 +22,17 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Categories page in the drill-in sidebar
+
+Click Categories at the top of the drill-in sidebar to see the categories.
+The categories editor shows in the track list until you select a category.
+Select Artist, Album or Genre to see its values. Select a value to see its
+tracks. The search box text also filters these tracks. Artist shows the
+albums of the artist, and Genre shows the artists of the genre. The other
+categories are gray because they come in a later update. The browse knob
+and BACK also operate on this page. The knob does not stop on a gray
+category.
+
 ### LateNight: dark library dialogs, visible export button
 
 In LateNight, these dialogs have the dark colours of the skin: Update from

@@ -2042,3 +2042,188 @@ TEST_F(DrillInSidebarPinsTest, HistoryListsCanBePinnedWhenHistoryIsARootKey) {
 } // namespace
 
 // End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// The Categories page: its own sidebar model with one feature item, no header
+// line, the knob over the top selections and the open level, BACK.
+
+namespace {
+
+// The flags of the Categories sidebar: a category of a later update is shown
+// but not enabled.
+class CategoriesPageTestModel : public TreeItemModel {
+  public:
+    Qt::ItemFlags flags(const QModelIndex& index) const override {
+        Qt::ItemFlags itemFlags = TreeItemModel::flags(index);
+        if (m_disabledKeys.contains(testKey(index))) {
+            itemFlags &= ~Qt::ItemIsEnabled;
+        }
+        return itemFlags;
+    }
+
+    QStringList m_disabledKeys;
+};
+
+} // namespace
+
+class DrillInSidebarCategoriesTest : public DrillInSidebarTest {
+  protected:
+    void SetUp() override {
+        auto pModel = std::make_unique<CategoriesPageTestModel>();
+        pModel->m_disabledKeys = {QStringLiteral("bytagclassic"),
+                QStringLiteral("bytag"),
+                QStringLiteral("key")};
+        m_pModel = std::move(pModel);
+        m_pModel->setRootItem(buildCategoriesTree());
+        m_pSections = std::make_unique<SidebarSections>(m_pModel.get(), testKey);
+        m_pSections->setLibrary(QStringLiteral("Categories"), QStringList(), QString());
+        m_pSections->setLibraryRootKey(QStringLiteral("categories"));
+        m_pSections->setLibraryHeaderShown(false);
+        m_pKnob = std::make_unique<SidebarKnob>(m_pSections.get(), [this]() {
+            return m_now;
+        });
+        m_pKnob->setTopSelections({QStringLiteral("Library"), QStringLiteral("Categories")});
+        m_pKnob->setActivateHook([this](const QModelIndex& index) {
+            m_activated.append(QPersistentModelIndex(index));
+        });
+    }
+
+    // As the Categories sidebar model has it: the feature item, then the
+    // categories with the values that the feature made on a pick.
+    //   Categories (categories) > Artist (artist) > Air > Moon Safari
+    //                                             > Daft Punk > Discovery, Homework
+    //                           > Album (album) > Discovery
+    //                           > Genre (genre) > House > Daft Punk
+    //                           > By Tag (Classic), By Tag, Key (not enabled)
+    static std::unique_ptr<TreeItem> buildCategoriesTree() {
+        auto pRoot = std::make_unique<TreeItem>();
+        TreeItem* pCategories = pRoot->appendChild(
+                QStringLiteral("Categories"), QStringLiteral("categories"));
+        TreeItem* pArtist =
+                pCategories->appendChild(QStringLiteral("Artist"), QStringLiteral("artist"));
+        TreeItem* pAir = pArtist->appendChild(QStringLiteral("Air"));
+        pAir->appendChild(QStringLiteral("Moon Safari"));
+        TreeItem* pDaftPunk = pArtist->appendChild(QStringLiteral("Daft Punk"));
+        pDaftPunk->appendChild(QStringLiteral("Discovery"));
+        pDaftPunk->appendChild(QStringLiteral("Homework"));
+        TreeItem* pAlbum =
+                pCategories->appendChild(QStringLiteral("Album"), QStringLiteral("album"));
+        pAlbum->appendChild(QStringLiteral("Discovery"));
+        TreeItem* pGenre =
+                pCategories->appendChild(QStringLiteral("Genre"), QStringLiteral("genre"));
+        TreeItem* pHouse = pGenre->appendChild(QStringLiteral("House"));
+        pHouse->appendChild(QStringLiteral("Daft Punk"));
+        pCategories->appendChild(QStringLiteral("By Tag (Classic)"), QStringLiteral("bytagclassic"));
+        pCategories->appendChild(QStringLiteral("By Tag"), QStringLiteral("bytag"));
+        pCategories->appendChild(QStringLiteral("Key"), QStringLiteral("key"));
+        return pRoot;
+    }
+
+    QStringList orderLabels() const {
+        QStringList labels;
+        for (const auto& item : m_pKnob->order()) {
+            labels.append(item.label);
+        }
+        return labels;
+    }
+
+    void moveTo(const QString& label) {
+        const int target = orderLabels().indexOf(label);
+        ASSERT_GE(target, 0) << label.toStdString();
+        m_pKnob->move(target - m_pKnob->position());
+        ASSERT_EQ(label, m_pKnob->cursor().label);
+    }
+
+    SidebarBreadcrumb* breadcrumb() const {
+        return m_pSections->breadcrumb(0);
+    }
+
+    std::unique_ptr<SidebarSections> m_pSections;
+    qint64 m_now = 1000;
+    std::unique_ptr<SidebarKnob> m_pKnob;
+    QList<QPersistentModelIndex> m_activated;
+};
+
+TEST_F(DrillInSidebarCategoriesTest, ThePageStartsBelowTheFeatureItemWithEveryCategory) {
+    ASSERT_EQ(1, m_pSections->count());
+    EXPECT_FALSE(m_pSections->libraryHeaderShown());
+    ASSERT_NE(nullptr, breadcrumb());
+    EXPECT_EQ(QStringList({"Categories"}), breadcrumb()->labels());
+    EXPECT_EQ(find({"Categories"}), breadcrumb()->rootIndex());
+    EXPECT_EQ(QStringList({"Artist", "Album", "Genre", "By Tag (Classic)", "By Tag", "Key"}),
+            labelsOf(breadcrumb()->levelRows()));
+    EXPECT_FALSE(breadcrumb()->levelHasMoreLine());
+}
+
+TEST_F(DrillInSidebarCategoriesTest, KnobOrderIsTheTopSelectionsThenTheEnabledCategories) {
+    const QList<SidebarKnobItem> order = m_pKnob->order();
+
+    EXPECT_EQ(QStringList({"Library", "Categories", "Artist", "Album", "Genre"}), orderLabels());
+    ASSERT_EQ(5, order.size());
+    EXPECT_EQ(SidebarKnobItem::Kind::TopSelection, order[0].kind);
+    EXPECT_EQ(SidebarKnobItem::Kind::TopSelection, order[1].kind);
+    EXPECT_EQ(SidebarKnobItem::Kind::Row, order[2].kind);
+    EXPECT_EQ(find({"Categories", "Artist"}), QModelIndex(order[2].source));
+}
+
+TEST_F(DrillInSidebarCategoriesTest, ATurnStopsAtTheTopSelectionAndTheLastCategory) {
+    EXPECT_EQ(0, m_pKnob->move(-3));
+    EXPECT_EQ(4, m_pKnob->move(100));
+    EXPECT_EQ(QStringLiteral("Genre"), m_pKnob->cursor().label);
+}
+
+TEST_F(DrillInSidebarCategoriesTest, PressOnACategoryDrillsInAndShowsItsValues) {
+    moveTo(QStringLiteral("Artist"));
+
+    m_pKnob->press();
+
+    EXPECT_EQ(QStringList({"Categories", "Artist"}), breadcrumb()->labels());
+    ASSERT_EQ(1, m_activated.size());
+    EXPECT_EQ(find({"Categories", "Artist"}), QModelIndex(m_activated[0]));
+    EXPECT_EQ(QStringList({"Library", "Categories", "Air", "Daft Punk"}), orderLabels());
+    EXPECT_EQ(QStringLiteral("Air"), m_pKnob->cursor().label);
+}
+
+TEST_F(DrillInSidebarCategoriesTest, BreadcrumbIsCategoriesThenTheCategoryThenTheValue) {
+    moveTo(QStringLiteral("Artist"));
+    m_pKnob->press();
+    moveTo(QStringLiteral("Daft Punk"));
+
+    m_pKnob->press();
+
+    EXPECT_EQ(QStringList({"Categories", "Artist", "Daft Punk"}), breadcrumb()->labels());
+    EXPECT_EQ(QStringList({"Discovery", "Homework"}), labelsOf(breadcrumb()->levelRows()));
+    EXPECT_EQ(QStringList({"Library", "Categories", "Discovery", "Homework"}), orderLabels());
+}
+
+TEST_F(DrillInSidebarCategoriesTest, BackGoesUpOneLevelAndDoesNothingAtTheRoot) {
+    moveTo(QStringLiteral("Genre"));
+    m_pKnob->press();
+    moveTo(QStringLiteral("House"));
+    m_pKnob->press();
+    ASSERT_EQ(QStringList({"Categories", "Genre", "House"}), breadcrumb()->labels());
+
+    EXPECT_TRUE(m_pKnob->back());
+    EXPECT_EQ(QStringList({"Categories", "Genre"}), breadcrumb()->labels());
+    EXPECT_EQ(QStringLiteral("House"), m_pKnob->cursor().label);
+
+    EXPECT_TRUE(m_pKnob->back());
+    EXPECT_EQ(QStringList({"Categories"}), breadcrumb()->labels());
+    EXPECT_EQ(QStringLiteral("Genre"), m_pKnob->cursor().label);
+
+    EXPECT_FALSE(m_pKnob->back());
+    EXPECT_EQ(0, breadcrumb()->depth());
+}
+
+TEST_F(DrillInSidebarCategoriesTest, ThePathStaysWhenTheValuesAreMadeAgain) {
+    ASSERT_TRUE(breadcrumb()->push(find({"Categories", "Artist"})));
+    ASSERT_TRUE(breadcrumb()->push(find({"Categories", "Artist", "Daft Punk"})));
+
+    // A library change makes the values of the open level again.
+    m_pModel->setRootItem(buildCategoriesTree());
+
+    EXPECT_EQ(QStringList({"Categories", "Artist", "Daft Punk"}), breadcrumb()->labels());
+    EXPECT_EQ(find({"Categories", "Artist", "Daft Punk"}), breadcrumb()->levelParent());
+}
+
+// End of AI-generated text.

@@ -33,6 +33,15 @@ class SidebarSections : public QObject {
             const QString& moreLabel);
     // The key of the top-level item whose children are the sticks.
     void setStickParentKey(const QString& key);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// The Library section starts below the top item with this key, not at
+    /// the top of the model (the Categories page: its one feature item).
+    void setLibraryRootKey(const QString& key);
+    /// False: the knob leaves out the header of the Library section (the
+    /// Categories page has no header line).
+    void setLibraryHeaderShown(bool shown);
+    bool libraryHeaderShown() const;
+    // End of AI-generated text.
 
     // Number of sections (the Library section and one per stick).
     int count() const;
@@ -94,6 +103,9 @@ class SidebarSections : public QObject {
     // Sets the open section to -1 when its stick is gone.
     void checkOpenSection();
     int stickIndexOfKey(const QString& key) const;
+    // Sets the root of the Library breadcrumb to the top item with the
+    // root key, when it has no root yet.
+    void findLibraryRoot();
 
     void slotModelAboutToBeReset();
     void slotModelReset();
@@ -105,6 +117,8 @@ class SidebarSections : public QObject {
     SidebarPath::KeyFunction m_keyFunction;
     QString m_libraryLabel;
     SidebarBreadcrumb* m_pLibraryBreadcrumb = nullptr;
+    QString m_libraryRootKey;
+    bool m_libraryHeaderShown = true;
     QString m_stickParentKey;
     QPersistentModelIndex m_stickParent;
     QList<StickSection> m_sticks;

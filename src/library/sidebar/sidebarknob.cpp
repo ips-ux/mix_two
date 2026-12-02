@@ -15,6 +15,10 @@ namespace {
 
 const QString kLibrarySectionId = QStringLiteral("L");
 
+bool isEnabledRow(const QModelIndex& index) {
+    return !index.isValid() || (index.flags() & Qt::ItemIsEnabled);
+}
+
 } // namespace
 
 SidebarKnob::SidebarKnob(SidebarSections* pSections, Clock clock, QObject* pParent)
@@ -65,12 +69,15 @@ QList<SidebarKnobItem> SidebarKnob::order() const {
     }
     const int open = m_pSections->openSection();
     for (int section = 0; section < m_pSections->count(); ++section) {
-        SidebarKnobItem header;
-        header.kind = SidebarKnobItem::Kind::SectionHeader;
-        header.section = section;
-        header.source = QPersistentModelIndex(m_pSections->rootIndex(section));
-        header.label = m_pSections->label(section);
-        items.append(header);
+        // The Categories page has no header line.
+        if (!m_pSections->isLibrary(section) || m_pSections->libraryHeaderShown()) {
+            SidebarKnobItem header;
+            header.kind = SidebarKnobItem::Kind::SectionHeader;
+            header.section = section;
+            header.source = QPersistentModelIndex(m_pSections->rootIndex(section));
+            header.label = m_pSections->label(section);
+            items.append(header);
+        }
         // The open section shows its level; in the overview the Library
         // section shows its level. A shrunk section shows only its header.
         const bool showsLevel = section == open || (open < 0 && m_pSections->isLibrary(section));
@@ -80,6 +87,11 @@ QList<SidebarKnobItem> SidebarKnob::order() const {
         }
         const QList<QPersistentModelIndex> rows = pBreadcrumb->levelRows();
         for (int row = 0; row < rows.size(); ++row) {
+            // A disabled row (a category of a later update) shows greyed;
+            // the knob jumps over it.
+            if (!isEnabledRow(rows[row])) {
+                continue;
+            }
             SidebarKnobItem item;
             item.kind = SidebarKnobItem::Kind::Row;
             item.section = section;
@@ -208,10 +220,14 @@ void SidebarKnob::setCursorOnFirstRow(int section) {
     item.section = section;
     const QList<QPersistentModelIndex> rows =
             pBreadcrumb ? pBreadcrumb->levelRows() : QList<QPersistentModelIndex>();
-    if (!rows.isEmpty()) {
+    int firstRow = 0;
+    while (firstRow < rows.size() && !isEnabledRow(rows[firstRow])) {
+        ++firstRow;
+    }
+    if (firstRow < rows.size()) {
         item.kind = SidebarKnobItem::Kind::Row;
-        item.row = 0;
-        item.source = rows.first();
+        item.row = firstRow;
+        item.source = rows[firstRow];
     } else if (pBreadcrumb && pBreadcrumb->levelHasMoreLine()) {
         item.kind = SidebarKnobItem::Kind::MoreRow;
     } else {
@@ -324,6 +340,10 @@ bool SidebarKnob::back() {
         }
         pBreadcrumb->pop();
         setCursor(target);
+    } else if (open >= 0 && m_pSections->isLibrary(section) &&
+            !m_pSections->libraryHeaderShown()) {
+        // The root of a page without a header line: nothing above it.
+        return false;
     } else if (open >= 0) {
         // At the root of the open section: the overview, on its header.
         target.kind = SidebarKnobItem::Kind::SectionHeader;
@@ -383,6 +403,17 @@ void SidebarKnob::hideHighlight() {
         return;
     }
     m_hasAction = false;
+    emit changed();
+}
+
+void SidebarKnob::setCursorOnTopSelection(int index) {
+    if (index < 0 || index >= m_topSelections.size()) {
+        return;
+    }
+    SidebarKnobItem item;
+    item.kind = SidebarKnobItem::Kind::TopSelection;
+    item.row = index;
+    setCursor(item);
     emit changed();
 }
 

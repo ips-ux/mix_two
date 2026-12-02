@@ -62,6 +62,11 @@ class WDrillSidebar : public QWidget, public WBaseWidget {
     // and the sidebar starts on Library.
     void setPinnedPlaylists(PinnedPlaylists* pPins, UserSettingsPointer pConfig);
     void setSidebarModel(SidebarModel* pModel);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The model of the Categories page (its one feature item). Call after
+    // setSidebarModel; without it the page shows a placeholder line.
+    void setCategoriesModel(SidebarModel* pModel);
+    // End of AI-generated text.
     // The slide time of the sections in ms (0 = no slide).
     void setSlideDurationMs(int durationMs);
     // Installs `pFilter` on the list of every section (also later ones).
@@ -146,6 +151,13 @@ class WDrillSidebar : public QWidget, public WBaseWidget {
     void openJumpResult(int row);
     void openPin(int row);
     void slotPageChanged(int page);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Each page has its own sections and knob; the section widgets are made
+    // again for the page that shows.
+    void connectSections(SidebarSections* pSections);
+    SidebarKnob* makeKnob(SidebarSections* pSections);
+    void showPageSections(bool categories);
+    // End of AI-generated text.
     void slotJumpActiveChanged(bool active);
     // Shows the pins list (hidden when empty) and gives the labels to the
     // knob.
@@ -203,6 +215,18 @@ class WDrillSidebar : public QWidget, public WBaseWidget {
     QListView* m_pPinList = nullptr;
     PinnedPlaylistModel* m_pPinModel = nullptr;
     QLabel* m_pCategoriesPlaceholder = nullptr;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    QWidget* m_pCategoriesPage = nullptr;
+    QVBoxLayout* m_pCategoriesPageLayout = nullptr;
+    QVBoxLayout* m_pLibraryPageLayout = nullptr;
+    QPointer<SidebarModel> m_pLibraryModel;
+    QPointer<SidebarModel> m_pCategoriesModel;
+    SidebarSections* m_pLibrarySections = nullptr;
+    SidebarSections* m_pCategoriesSections = nullptr;
+    SidebarKnob* m_pLibraryKnob = nullptr;
+    SidebarKnob* m_pCategoriesKnob = nullptr;
+    bool m_onCategoriesPage = false;
+    // End of AI-generated text.
     QColor m_jumpPathColor = QColor(0x9e, 0x9e, 0x9e);
     // The section headers and bodies.
     QWidget* m_pSectionsHost;

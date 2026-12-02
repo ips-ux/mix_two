@@ -39,6 +39,7 @@ class TrackCollectionManager;
 class WSearchLineEdit;
 class WLibrarySidebar;
 class WDrillSidebar;
+class CategoriesFeature;
 class WLibrary;
 class QAbstractItemModel;
 
@@ -92,6 +93,11 @@ class Library: public QObject {
                     KeyboardEventFilter* pKeyboard);
 
     void addFeature(LibraryFeature* feature);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Connects the signals of a feature to the library (addFeature does it
+    // too); for a feature that is not in the Library sidebar model.
+    void wireFeature(LibraryFeature* feature);
+    // End of AI-generated text.
 
     /// Needed for exposing models to QML
     LibraryTableModel* trackTableModel() const;
@@ -276,6 +282,11 @@ class Library: public QObject {
     // End of AI-generated text.
 
     parented_ptr<SidebarModel> m_pSidebarModel;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The model of the Categories page (the drill-in sidebar only).
+    parented_ptr<SidebarModel> m_pCategoriesSidebarModel;
+    CategoriesFeature* m_pCategoriesFeature = nullptr;
+    // End of AI-generated text.
     parented_ptr<LibraryControl> m_pLibraryControl;
 
     QList<LibraryFeature*> m_features;

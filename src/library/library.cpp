@@ -39,6 +39,9 @@
 #include "library/sidebar/sidebarpath.h"
 #include "library/sidebar/sidebarstyle.h"
 #include "library/sidebarmodel.h"
+// AI-generated (Claude Code). Start of AI-generated text.
+#include "library/categories/categoriesfeature.h"
+// End of AI-generated text.
 #include "library/tags/tagsfeature.h"
 #include "library/trackcollection.h"
 #include "library/trackcollectionmanager.h"
@@ -192,6 +195,14 @@ Library::Library(
     // AI-generated (Claude Code). Start of AI-generated text.
     // Mix Two: the tags editor. Temporary until the Categories page hosts it.
     addFeature(new TagsFeature(this, m_pConfig));
+    // The Categories page of the drill-in sidebar: one feature in its own
+    // sidebar model (not in the Library sidebar). It opens the same editor.
+    m_pCategoriesSidebarModel = make_parented<SidebarModel>(this);
+    m_pCategoriesFeature = new CategoriesFeature(this,
+            m_pConfig,
+            m_pTrackCollectionManager->internalCollection()->database());
+    m_pCategoriesSidebarModel->addLibraryFeature(m_pCategoriesFeature);
+    wireFeature(m_pCategoriesFeature);
     // End of AI-generated text.
 #ifdef __ENGINEPRIME__
     connect(m_pCrateFeature,
@@ -608,35 +619,67 @@ void Library::bindSidebarWidget(WDrillSidebar* pSidebarWidget) {
     }
     // End of AI-generated text.
     pSidebarWidget->setSidebarModel(m_pSidebarModel);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    pSidebarWidget->setCategoriesModel(m_pCategoriesSidebarModel);
+    // End of AI-generated text.
     connect(m_pSidebarModel,
             &SidebarModel::selectIndex,
             pSidebarWidget,
             &WDrillSidebar::selectIndex);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The widget shows the Library model or the Categories model (by page):
+    // each index goes to the model it belongs to. The Categories items have
+    // no menu, no rename and no delete.
+    const auto isCategoriesIndex = [this](const QModelIndex& index) {
+        return m_pCategoriesSidebarModel && index.model() == m_pCategoriesSidebarModel.get();
+    };
     connect(pSidebarWidget,
             &WDrillSidebar::pressed,
-            m_pSidebarModel,
-            &SidebarModel::pressed);
+            this,
+            [this, isCategoriesIndex](const QModelIndex& index) {
+                (isCategoriesIndex(index) ? m_pCategoriesSidebarModel : m_pSidebarModel)
+                        ->pressed(index);
+            });
     connect(pSidebarWidget,
             &WDrillSidebar::clicked,
-            m_pSidebarModel,
-            &SidebarModel::clicked);
+            this,
+            [this, isCategoriesIndex](const QModelIndex& index) {
+                (isCategoriesIndex(index) ? m_pCategoriesSidebarModel : m_pSidebarModel)
+                        ->clicked(index);
+            });
     // Lazy model: opening an item loads its children.
     connect(pSidebarWidget,
             &WDrillSidebar::expanded,
-            m_pSidebarModel,
-            &SidebarModel::doubleClicked);
+            this,
+            [this, isCategoriesIndex](const QModelIndex& index) {
+                (isCategoriesIndex(index) ? m_pCategoriesSidebarModel : m_pSidebarModel)
+                        ->doubleClicked(index);
+            });
     connect(pSidebarWidget,
             &WDrillSidebar::rightClicked,
-            m_pSidebarModel,
-            &SidebarModel::rightClicked);
+            this,
+            [this, isCategoriesIndex](const QPoint& globalPos, const QModelIndex& index) {
+                if (!isCategoriesIndex(index)) {
+                    m_pSidebarModel->rightClicked(globalPos, index);
+                }
+            });
     connect(pSidebarWidget,
             &WDrillSidebar::renameItem,
-            m_pSidebarModel,
-            &SidebarModel::renameItem);
+            this,
+            [this, isCategoriesIndex](const QModelIndex& index) {
+                if (!isCategoriesIndex(index)) {
+                    m_pSidebarModel->renameItem(index);
+                }
+            });
     connect(pSidebarWidget,
             &WDrillSidebar::deleteItem,
-            m_pSidebarModel,
-            &SidebarModel::deleteItem);
+            this,
+            [this, isCategoriesIndex](const QModelIndex& index) {
+                if (!isCategoriesIndex(index)) {
+                    m_pSidebarModel->deleteItem(index);
+                }
+            });
+    // End of AI-generated text.
     connect(pSidebarWidget,
             &WDrillSidebar::setLibraryFocus,
             m_pLibraryControl,
@@ -747,6 +790,12 @@ void Library::addFeature(LibraryFeature* feature) {
     }
     m_features.push_back(feature);
     m_pSidebarModel->addLibraryFeature(feature);
+    wireFeature(feature);
+}
+
+// AI-generated (Claude Code). Start of AI-generated text.
+void Library::wireFeature(LibraryFeature* feature) {
+    // End of AI-generated text.
     connect(feature,
             &LibraryFeature::pasteFromSidebar,
             this,

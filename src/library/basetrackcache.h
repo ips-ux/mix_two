@@ -10,6 +10,7 @@
 #include <QVector>
 #include <memory>
 
+#include "library/categories/drillfilter.h"
 #include "library/columncache.h"
 #include "track/track_decl.h"
 #include "track/trackid.h"
@@ -71,7 +72,11 @@ class BaseTrackCache : public QObject {
                                const QString& orderByClause,
                                const QList<SortColumn>& sortColumns,
                                const int columnOffset,
-                               QHash<TrackId, int>* trackToIndex);
+                               QHash<TrackId, int>* trackToIndex,
+                               // AI-generated (Claude Code). Start of AI-generated text.
+                               // The Categories pick, joined with the search (AND).
+                               const DrillFilter& drillFilter = DrillFilter());
+    // End of AI-generated text.
     virtual bool isCached(TrackId trackId) const;
     virtual void ensureCached(TrackId trackId);
 

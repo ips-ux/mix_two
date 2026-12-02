@@ -107,6 +107,11 @@ class SidebarKnob : public QObject {
     // focus: the highlight hides at once. The cursor stays.
     void hideHighlight();
     // End of AI-generated text.
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Puts the cursor on the top selection number `index` (after a page
+    // switch the cursor stays on the page selection). No highlight change.
+    void setCursorOnTopSelection(int index);
+    // End of AI-generated text.
 
     // True while the highlight shows.
     bool isHighlightVisible() const;

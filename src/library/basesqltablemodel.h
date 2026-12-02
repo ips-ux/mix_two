@@ -29,6 +29,14 @@ class BaseSqlTableModel : public BaseTrackTableModel {
     }
 
     void setExtraFilter(const QString& extraFilter);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// The Categories pick: the tracks must also match it (AND with the
+    /// search and the extra filter). Takes effect on the next select().
+    void setDrillFilter(const DrillFilter& drillFilter);
+    const DrillFilter& drillFilter() const {
+        return m_drillFilter;
+    }
+    // End of AI-generated text.
     void setSearch(const QString& searchText);
     void setSort(int column, Qt::SortOrder order);
 
@@ -176,6 +184,7 @@ class BaseSqlTableModel : public BaseTrackTableModel {
     TrackPos2Row m_trackPosToRow;
     QString m_currentSearch;
     QString m_currentSearchFilter;
+    DrillFilter m_drillFilter;
     QVector<QHash<int, QVariant>> m_headerInfo;
     QString m_trackSourceOrderBy;
 

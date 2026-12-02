@@ -1469,6 +1469,8 @@ add_library(
   src/library/tags/tagexport.cpp
   src/library/tags/tagimport.cpp
   src/library/tags/tagsfeature.cpp
+  src/library/categories/categoriesfeature.cpp
+  src/library/categories/drillfilter.cpp
   src/library/tags/wtageditor.cpp
   src/library/tags/dlgcratestotags.cpp
   src/library/hotcuebanks/hotcuebankviewmodel.cpp
@@ -3175,6 +3177,7 @@ if(BUILD_TESTING)
     src/test/previewclick_test.cpp
     src/test/previewstart_test.cpp
     src/test/drillinsidebar_test.cpp
+    src/test/categories_test.cpp
     src/test/deviceexportsidebar_test.cpp
     src/test/sidebarlabel_test.cpp
     src/test/portmidicontroller_test.cpp

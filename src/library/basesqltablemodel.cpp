@@ -294,7 +294,8 @@ void BaseSqlTableModel::select() {
                 m_trackSourceOrderBy,
                 m_sortColumns,
                 m_tableColumns.size() - 1, // exclude the 1st column with the id
-                &m_trackSortOrder);
+                &m_trackSortOrder,
+                m_drillFilter);
 
         // Re-sort the track IDs since filterAndSort can change their order or mark
         // them for removal (by setting their row to -1).
@@ -420,6 +421,12 @@ void BaseSqlTableModel::setExtraFilter(const QString& extraFilter) {
         m_currentSearchFilter = extraFilter;
     }
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+void BaseSqlTableModel::setDrillFilter(const DrillFilter& drillFilter) {
+    m_drillFilter = drillFilter;
+}
+// End of AI-generated text.
 
 void BaseSqlTableModel::setSearch(const QString& searchText) {
     if (m_currentSearch != searchText) {
