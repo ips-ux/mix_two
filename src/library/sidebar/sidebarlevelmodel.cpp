@@ -1,0 +1,313 @@
+// AI-generated (Claude Code). Start of AI-generated text.
+#include "library/sidebar/sidebarlevelmodel.h"
+
+#include "library/sidebar/sidebarbreadcrumb.h"
+#include "library/sidebar/sidebarpath.h"
+#include "moc_sidebarlevelmodel.cpp"
+
+SidebarLevelModel::SidebarLevelModel(QAbstractItemModel* pSource, QObject* pParent)
+        : QAbstractListModel(pParent),
+          m_pSource(pSource) {
+    if (!pSource) {
+        return;
+    }
+    connect(pSource,
+            &QAbstractItemModel::rowsAboutToBeInserted,
+            this,
+            &SidebarLevelModel::slotRowsAboutToBeInserted);
+    connect(pSource,
+            &QAbstractItemModel::rowsInserted,
+            this,
+            &SidebarLevelModel::slotRowsInserted);
+    connect(pSource,
+            &QAbstractItemModel::rowsAboutToBeRemoved,
+            this,
+            &SidebarLevelModel::slotRowsAboutToBeRemoved);
+    connect(pSource,
+            &QAbstractItemModel::rowsRemoved,
+            this,
+            &SidebarLevelModel::slotRowsRemoved);
+    connect(pSource,
+            &QAbstractItemModel::dataChanged,
+            this,
+            &SidebarLevelModel::slotDataChanged);
+    connect(pSource,
+            &QAbstractItemModel::modelAboutToBeReset,
+            this,
+            &SidebarLevelModel::slotModelAboutToBeReset);
+    connect(pSource,
+            &QAbstractItemModel::modelReset,
+            this,
+            &SidebarLevelModel::slotModelReset);
+    connect(pSource,
+            &QAbstractItemModel::layoutChanged,
+            this,
+            &SidebarLevelModel::slotLayoutChanged);
+}
+
+void SidebarLevelModel::setLevel(const QModelIndex& sourceParent) {
+    beginResetModel();
+    m_mode = Mode::Live;
+    m_parent = sourceParent;
+    m_fixedRows.clear();
+    m_moreLabel.clear();
+    endResetModel();
+}
+
+void SidebarLevelModel::setFixedRows(
+        const QList<QPersistentModelIndex>& rows, const QString& moreLabel) {
+    beginResetModel();
+    m_mode = Mode::Fixed;
+    m_parent = QPersistentModelIndex();
+    m_fixedRows = rows;
+    m_moreLabel = moreLabel;
+    endResetModel();
+}
+
+void SidebarLevelModel::showLevel(const SidebarBreadcrumb& breadcrumb) {
+    if (breadcrumb.levelHasMoreLine()) {
+        setFixedRows(breadcrumb.levelRows(), breadcrumb.moreLabel());
+    } else if (breadcrumb.isInMore()) {
+        setFixedRows(breadcrumb.levelRows(), QString());
+    } else {
+        setLevel(breadcrumb.levelParent());
+    }
+}
+
+QModelIndex SidebarLevelModel::sourceIndex(int row) const {
+    if (!m_pSource || row < 0) {
+        return QModelIndex();
+    }
+    switch (m_mode) {
+    case Mode::Live:
+        if (row < m_pSource->rowCount(m_parent)) {
+            return m_pSource->index(row, 0, m_parent);
+        }
+        break;
+    case Mode::Fixed:
+        if (row < m_fixedRows.size()) {
+            return m_fixedRows[row];
+        }
+        break;
+    case Mode::Empty:
+        break;
+    }
+    return QModelIndex();
+}
+
+int SidebarLevelModel::rowOfSource(const QModelIndex& sourceIndex) const {
+    if (!sourceIndex.isValid()) {
+        return -1;
+    }
+    switch (m_mode) {
+    case Mode::Live:
+        if (SidebarPath::parentOf(sourceIndex) == m_parent) {
+            return sourceIndex.row();
+        }
+        break;
+    case Mode::Fixed:
+        for (int row = 0; row < m_fixedRows.size(); ++row) {
+            if (m_fixedRows[row] == sourceIndex) {
+                return row;
+            }
+        }
+        break;
+    case Mode::Empty:
+        break;
+    }
+    return -1;
+}
+
+bool SidebarLevelModel::isMoreRow(int row) const {
+    return m_mode == Mode::Fixed && !m_moreLabel.isEmpty() && row == m_fixedRows.size();
+}
+
+int SidebarLevelModel::rowCount(const QModelIndex& parent) const {
+    if (parent.isValid() || !m_pSource) {
+        return 0;
+    }
+    switch (m_mode) {
+    case Mode::Live:
+        return m_pSource->rowCount(m_parent);
+    case Mode::Fixed:
+        return static_cast<int>(m_fixedRows.size()) + (m_moreLabel.isEmpty() ? 0 : 1);
+    case Mode::Empty:
+        break;
+    }
+    return 0;
+}
+
+QVariant SidebarLevelModel::data(const QModelIndex& index, int role) const {
+    if (!index.isValid() || index.row() >= rowCount()) {
+        return QVariant();
+    }
+    if (isMoreRow(index.row())) {
+        switch (role) {
+        case Qt::DisplayRole:
+        case Qt::ToolTipRole:
+            return m_moreLabel;
+        case IsMoreRole:
+        case HasChildrenRole:
+            return true;
+        default:
+            return QVariant();
+        }
+    }
+    const QModelIndex source = sourceIndex(index.row());
+    if (!source.isValid()) {
+        return QVariant();
+    }
+    switch (role) {
+    case HasChildrenRole:
+        return m_pSource->hasChildren(source);
+    case IsMoreRole:
+        return false;
+    default:
+        return source.data(role);
+    }
+}
+
+Qt::ItemFlags SidebarLevelModel::flags(const QModelIndex& index) const {
+    if (!index.isValid() || index.row() >= rowCount()) {
+        return Qt::NoItemFlags;
+    }
+    if (isMoreRow(index.row())) {
+        return Qt::ItemIsEnabled | Qt::ItemIsSelectable;
+    }
+    const QModelIndex source = sourceIndex(index.row());
+    if (!source.isValid()) {
+        return Qt::NoItemFlags;
+    }
+    // Rename happens through the feature (F2), not by an editor in the list.
+    return (m_pSource->flags(source) & ~Qt::ItemIsEditable) |
+            Qt::ItemIsEnabled | Qt::ItemIsSelectable;
+}
+
+bool SidebarLevelModel::isOpenParent(const QModelIndex& sourceParent) const {
+    return m_mode == Mode::Live && sourceParent == m_parent;
+}
+
+bool SidebarLevelModel::removalTakesOpenParent(
+        const QModelIndex& sourceParent, int first, int last) const {
+    if (m_mode != Mode::Live) {
+        return false;
+    }
+    QModelIndex item = m_parent;
+    while (item.isValid()) {
+        const QModelIndex itemParent = SidebarPath::parentOf(item);
+        if (itemParent == sourceParent && item.row() >= first && item.row() <= last) {
+            return true;
+        }
+        item = itemParent;
+    }
+    return false;
+}
+
+void SidebarLevelModel::loseLevel() {
+    beginResetModel();
+    m_mode = Mode::Empty;
+    m_parent = QPersistentModelIndex();
+    m_fixedRows.clear();
+    m_moreLabel.clear();
+    endResetModel();
+}
+
+void SidebarLevelModel::slotRowsAboutToBeInserted(
+        const QModelIndex& parent, int first, int last) {
+    if (isOpenParent(parent)) {
+        m_inserting = true;
+        beginInsertRows(QModelIndex(), first, last);
+    }
+}
+
+void SidebarLevelModel::slotRowsInserted() {
+    if (m_inserting) {
+        m_inserting = false;
+        endInsertRows();
+    }
+}
+
+void SidebarLevelModel::slotRowsAboutToBeRemoved(
+        const QModelIndex& parent, int first, int last) {
+    if (removalTakesOpenParent(parent, first, last)) {
+        loseLevel();
+        emit levelLost();
+        return;
+    }
+    if (isOpenParent(parent)) {
+        m_removing = true;
+        beginRemoveRows(QModelIndex(), first, last);
+    }
+}
+
+void SidebarLevelModel::slotRowsRemoved() {
+    if (m_removing) {
+        m_removing = false;
+        endRemoveRows();
+        return;
+    }
+    if (m_mode != Mode::Fixed) {
+        return;
+    }
+    // A fixed row whose item was removed is dropped.
+    bool anyLost = false;
+    for (const auto& row : std::as_const(m_fixedRows)) {
+        if (!row.isValid()) {
+            anyLost = true;
+            break;
+        }
+    }
+    if (anyLost) {
+        beginResetModel();
+        m_fixedRows.removeIf([](const QPersistentModelIndex& row) {
+            return !row.isValid();
+        });
+        endResetModel();
+    }
+}
+
+void SidebarLevelModel::slotDataChanged(
+        const QModelIndex& topLeft, const QModelIndex& bottomRight) {
+    if (m_mode == Mode::Live) {
+        if (SidebarPath::parentOf(topLeft) == m_parent) {
+            emit dataChanged(index(topLeft.row(), 0), index(bottomRight.row(), 0));
+        }
+        return;
+    }
+    if (m_mode == Mode::Fixed) {
+        for (int row = 0; row < m_fixedRows.size(); ++row) {
+            const QPersistentModelIndex& item = m_fixedRows[row];
+            if (SidebarPath::parentOf(item) == SidebarPath::parentOf(topLeft) &&
+                    item.row() >= topLeft.row() &&
+                    item.row() <= bottomRight.row()) {
+                emit dataChanged(index(row, 0), index(row, 0));
+            }
+        }
+    }
+}
+
+void SidebarLevelModel::slotModelAboutToBeReset() {
+    // Persistent indexes of the source die with the reset. The level is
+    // emptied at once; `levelLost()` comes after the reset, so that a
+    // listener can find its level again in the new tree.
+    m_lostByReset = m_mode != Mode::Empty;
+    if (m_lostByReset) {
+        loseLevel();
+    }
+}
+
+void SidebarLevelModel::slotModelReset() {
+    if (m_lostByReset) {
+        m_lostByReset = false;
+        emit levelLost();
+    }
+}
+
+void SidebarLevelModel::slotLayoutChanged() {
+    if (m_mode != Mode::Empty) {
+        beginResetModel();
+        endResetModel();
+    }
+}
+
+// End of AI-generated text.

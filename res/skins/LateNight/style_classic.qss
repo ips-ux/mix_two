@@ -3588,3 +3588,33 @@ WPushButton#HudDeckBadgeOff:hover {
   border-color: #f0f0f0;
 }
 /* AI-generated (Claude Code). End of AI-generated text. */
+
+/* AI-generated (Claude Code). Start of AI-generated text. */
+/* Drill-in sidebar: same colours as the tree. */
+#SidebarBreadcrumb {
+  background-color: #0f0f0f;
+  border-bottom: 1px solid #444;
+}
+#SidebarBreadcrumb QToolButton {
+  color: #d09300;
+  background-color: transparent;
+}
+#SidebarBreadcrumbSeparator,
+#SidebarBreadcrumbCurrent {
+  color: #d2d2d2;
+}
+#SidebarLevelList {
+  border: 1px solid #0a0a0a;
+  background-color: #0f0f0f;
+  alternate-background-color: #1a1a1a;
+  color: #d2d2d2;
+  selection-color: #fff;
+  selection-background-color: #5e4507;
+}
+#SidebarLevelList:focus {
+  border: 1px solid #d09300;
+}
+#SidebarLevelList::item:selected {
+  background-color: #5e4507;
+}
+/* End of AI-generated text. */

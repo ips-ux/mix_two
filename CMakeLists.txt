@@ -1557,6 +1557,10 @@ add_library(
   src/library/searchqueryparser.cpp
   src/library/serato/seratofeature.cpp
   src/library/serato/seratoplaylistmodel.cpp
+  src/library/sidebar/sidebarbreadcrumb.cpp
+  src/library/sidebar/sidebarlevelmodel.cpp
+  src/library/sidebar/sidebarpath.cpp
+  src/library/sidebar/sidebarstyle.cpp
   src/library/sidebarmodel.cpp
   src/library/starrating.cpp
   src/library/tabledelegates/bpmdelegate.cpp
@@ -1897,6 +1901,7 @@ add_library(
   src/widget/wlabel.cpp
   src/widget/wlibrary.cpp
   src/widget/wlibrarysidebar.cpp
+  src/widget/wdrillsidebar.cpp
   src/widget/wlibrarytableview.cpp
   src/widget/wlibrarytextbrowser.cpp
   src/widget/wloadprompt.cpp
@@ -3151,6 +3156,7 @@ if(BUILD_TESTING)
     src/test/trackviewkeys_test.cpp
     src/test/previewclick_test.cpp
     src/test/previewstart_test.cpp
+    src/test/drillinsidebar_test.cpp
     src/test/sidebarlabel_test.cpp
     src/test/portmidicontroller_test.cpp
     src/test/portmidienumeratortest.cpp

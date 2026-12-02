@@ -16,6 +16,7 @@
 #include "moc_librarycontrol.cpp"
 #include "util/cmdlineargs.h"
 #include "widget/wlibrary.h"
+#include "widget/wdrillsidebar.h"
 #include "widget/wlibrarysidebar.h"
 #include "widget/wsearchlineedit.h"
 #include "widget/wsearchrelatedtracksmenu.h"
@@ -655,6 +656,12 @@ void LibraryControl::bindSidebarWidget(WLibrarySidebar* pSidebarWidget) {
             &LibraryControl::sidebarWidgetDeleted);
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+void LibraryControl::bindSidebarWidget(WDrillSidebar* pDrillSidebar) {
+    m_pDrillSidebar = pDrillSidebar;
+}
+// End of AI-generated text.
+
 void LibraryControl::bindLibraryWidget(WLibrary* pLibraryWidget, KeyboardEventFilter* pKeyboard) {
     Q_UNUSED(pKeyboard);
     if (m_pLibraryWidget) {
@@ -1011,6 +1018,8 @@ FocusWidget LibraryControl::getFocusedWidget() {
         return FocusWidget::Searchbar;
     } else if (m_pSidebarWidget && m_pSidebarWidget->hasFocus()) {
         return FocusWidget::Sidebar;
+    } else if (m_pDrillSidebar && m_pDrillSidebar->hasFocus()) {
+        return FocusWidget::Sidebar;
     } else if (m_pLibraryWidget && m_pLibraryWidget->getActiveView()->hasFocus()) {
         return FocusWidget::TracksTable;
     } else {
@@ -1036,6 +1045,10 @@ void LibraryControl::setLibraryFocus(FocusWidget newFocusWidget, Qt::FocusReason
         m_pSearchbox->setFocus(focusReason);
         return;
     case FocusWidget::Sidebar:
+        if (m_pDrillSidebar) {
+            m_pDrillSidebar->setFocus(focusReason);
+            return;
+        }
         VERIFY_OR_DEBUG_ASSERT(m_pSidebarWidget) {
             return;
         }
@@ -1068,6 +1081,8 @@ void LibraryControl::slotFocusedWidgetChanged(QWidget* oldW, QWidget* newW) {
         m_prevFocusedWidget = FocusWidget::Searchbar;
     } else if (m_pSidebarWidget && oldW == m_pSidebarWidget) {
         m_prevFocusedWidget = FocusWidget::Sidebar;
+    } else if (m_pDrillSidebar && oldW == m_pDrillSidebar->focusProxy()) {
+        m_prevFocusedWidget = FocusWidget::Sidebar;
     } else if (m_pLibraryWidget && oldW == m_pLibraryWidget->currentWidget()) {
         m_prevFocusedWidget = FocusWidget::TracksTable;
     }
@@ -1086,10 +1101,14 @@ void LibraryControl::refocusPrevLibraryWidget() {
 }
 
 void LibraryControl::slotSelectSidebarItem(double v) {
-    if (!m_pSidebarWidget) {
+    if (v == 0) {
         return;
     }
-    if (v == 0) {
+    if (m_pDrillSidebar) {
+        m_pDrillSidebar->moveCursor(static_cast<int>(v));
+        return;
+    }
+    if (!m_pSidebarWidget) {
         return;
     }
 
@@ -1113,6 +1132,10 @@ void LibraryControl::slotSelectPrevSidebarItem(double v) {
 }
 
 void LibraryControl::slotToggleSelectedSidebarItem(double v) {
+    if (m_pDrillSidebar && v > 0) {
+        m_pDrillSidebar->activateCursor();
+        return;
+    }
     if (m_pSidebarWidget && v > 0) {
         m_pSidebarWidget->toggleSelectedItem();
     }
@@ -1125,6 +1148,10 @@ void LibraryControl::slotEditItem(double v) {
 
     switch (m_focusedWidget) {
     case FocusWidget::Sidebar: {
+        if (m_pDrillSidebar) {
+            m_pDrillSidebar->renameCursorItem();
+            break;
+        }
         m_pSidebarWidget->renameSelectedItem();
         break;
     }
@@ -1148,6 +1175,12 @@ void LibraryControl::slotGoToItem(double v) {
 
     switch (m_focusedWidget) {
     case FocusWidget::Sidebar:
+        if (m_pDrillSidebar) {
+            // A list opens its tracks and focuses them; an item with
+            // children opens its level.
+            m_pDrillSidebar->activateCursor();
+            return;
+        }
         // Focus the library if this is a leaf node in the tree
         // Note that Tracks and AutoDJ always return 'false':
         // expanding those root items via controllers is considered dispensable

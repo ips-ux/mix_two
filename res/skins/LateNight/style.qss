@@ -899,6 +899,32 @@ QLabel#labelRecStatistics {
 WLibrarySidebar {
   show-decoration-selected: 0;
 }
+
+/* AI-generated (Claude Code). Start of AI-generated text. */
+/* Drill-in sidebar: breadcrumb row above the list of the open level. */
+#SidebarBreadcrumb {
+  padding: 2px 2px 2px 2px;
+}
+#SidebarBreadcrumb QToolButton,
+#SidebarBreadcrumb QLabel {
+  border: none;
+  padding: 1px 2px;
+  font-weight: normal;
+}
+#SidebarBreadcrumb QToolButton:hover {
+  text-decoration: underline;
+}
+#SidebarBreadcrumbCurrent {
+  font-weight: bold;
+}
+#SidebarLevelList {
+  show-decoration-selected: 0;
+  outline: none;
+}
+#SidebarLevelList::item {
+  padding: 2px 2px;
+}
+/* End of AI-generated text. */
 /************** Library *******************************************************/
 
 

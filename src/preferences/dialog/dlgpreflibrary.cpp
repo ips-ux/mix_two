@@ -21,6 +21,7 @@
 #include "library/tabledelegates/coverartdelegate.h"
 #include "library/tabledelegates/overviewdelegate.h"
 #include "library/searchquery.h"
+#include "library/sidebar/sidebarstyle.h"
 #include "library/trackcollection.h"
 #include "library/trackcollectionmanager.h"
 #include "moc_dlgpreflibrary.cpp"
@@ -52,6 +53,12 @@ DlgPrefLibrary::DlgPrefLibrary(
           m_pRateRangeDeck1(make_parented<ControlProxy>(
                   QStringLiteral("[Channel1]"), QStringLiteral("rateRange"), this)) {
     setupUi(this);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    comboBox_sidebar_style->addItem(tr("Tree"),
+            mixxx::library::sidebarStyleToString(mixxx::library::SidebarStyle::Tree));
+    comboBox_sidebar_style->addItem(tr("Drill-in"),
+            mixxx::library::sidebarStyleToString(mixxx::library::SidebarStyle::DrillIn));
+    // End of AI-generated text.
 
     connect(pushButton_add_dir,
             &QPushButton::clicked,
@@ -337,6 +344,8 @@ void DlgPrefLibrary::slotResetToDefaults() {
 
     // AI-generated (Claude Code). Start of AI-generated text.
     checkBox_show_track_count->setChecked(kShowTrackCountInSidebarDefault);
+    comboBox_sidebar_style->setCurrentIndex(comboBox_sidebar_style->findData(
+            mixxx::library::sidebarStyleToString(mixxx::library::SidebarStyle::Tree)));
     checkBox_center_selected_track->setChecked(kCenterSelectedTrackDefault);
     checkBox_artwork_whole->setChecked(kCoverArtShowWholeDefault);
     checkBox_show_cue_marks->setChecked(kShowCueMarksOnPreviewDefault);
@@ -472,6 +481,9 @@ void DlgPrefLibrary::slotUpdate() {
     // AI-generated (Claude Code). Start of AI-generated text.
     checkBox_show_track_count->setChecked(m_pConfig->getValue(
             kShowTrackCountInSidebarConfigKey, kShowTrackCountInSidebarDefault));
+    comboBox_sidebar_style->setCurrentIndex(comboBox_sidebar_style->findData(
+            mixxx::library::sidebarStyleToString(mixxx::library::sidebarStyleFromString(
+                    m_pConfig->getValueString(mixxx::library::kSidebarStyleConfigKey)))));
     const bool centerSelectedTrack = m_pConfig->getValue(
             kCenterSelectedTrackConfigKey, kCenterSelectedTrackDefault);
     checkBox_center_selected_track->setChecked(centerSelectedTrack);
@@ -786,6 +798,8 @@ void DlgPrefLibrary::slotApply() {
     m_pConfig->setValue(kLibraryFontBoldConfigKey, checkBox_library_font_bold->isChecked());
     m_pConfig->setValue(kShowTrackCountInSidebarConfigKey,
             checkBox_show_track_count->isChecked());
+    m_pConfig->setValue(mixxx::library::kSidebarStyleConfigKey,
+            comboBox_sidebar_style->currentData().toString());
     m_pConfig->setValue(kCenterSelectedTrackConfigKey,
             checkBox_center_selected_track->isChecked());
     WTrackTableView::setCenterSelectedTrack(checkBox_center_selected_track->isChecked());

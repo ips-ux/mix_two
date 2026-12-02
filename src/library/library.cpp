@@ -47,6 +47,7 @@
 #include "util/sandbox.h"
 #include "widget/whotcuebanks.h"
 #include "widget/wlibrary.h"
+#include "widget/wdrillsidebar.h"
 #include "widget/wlibrarysidebar.h"
 #include "widget/wsearchlineedit.h"
 #include "widget/wtracktableview.h"
@@ -469,6 +470,53 @@ void Library::bindSidebarWidget(WLibrarySidebar* pSidebarWidget) {
         feature->bindSidebarWidget(pSidebarWidget);
     }
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+void Library::bindSidebarWidget(WDrillSidebar* pSidebarWidget) {
+    m_pLibraryControl->bindSidebarWidget(pSidebarWidget);
+
+    pSidebarWidget->setSidebarModel(m_pSidebarModel);
+    connect(m_pSidebarModel,
+            &SidebarModel::selectIndex,
+            pSidebarWidget,
+            &WDrillSidebar::selectIndex);
+    connect(pSidebarWidget,
+            &WDrillSidebar::pressed,
+            m_pSidebarModel,
+            &SidebarModel::pressed);
+    connect(pSidebarWidget,
+            &WDrillSidebar::clicked,
+            m_pSidebarModel,
+            &SidebarModel::clicked);
+    // Lazy model: opening an item loads its children.
+    connect(pSidebarWidget,
+            &WDrillSidebar::expanded,
+            m_pSidebarModel,
+            &SidebarModel::doubleClicked);
+    connect(pSidebarWidget,
+            &WDrillSidebar::rightClicked,
+            m_pSidebarModel,
+            &SidebarModel::rightClicked);
+    connect(pSidebarWidget,
+            &WDrillSidebar::renameItem,
+            m_pSidebarModel,
+            &SidebarModel::renameItem);
+    connect(pSidebarWidget,
+            &WDrillSidebar::deleteItem,
+            m_pSidebarModel,
+            &SidebarModel::deleteItem);
+    connect(pSidebarWidget,
+            &WDrillSidebar::setLibraryFocus,
+            m_pLibraryControl,
+            &LibraryControl::setLibraryFocus);
+
+    pSidebarWidget->slotSetFont(m_trackTableFont);
+    connect(this,
+            &Library::setTrackTableFont,
+            pSidebarWidget,
+            &WDrillSidebar::slotSetFont);
+}
+// End of AI-generated text.
 
 void Library::bindLibraryWidget(
         WLibrary* pLibraryWidget, KeyboardEventFilter* pKeyboard) {

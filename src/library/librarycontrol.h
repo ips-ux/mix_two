@@ -19,6 +19,7 @@ class Library;
 class LibraryControl;
 class WLibrary;
 class WLibrarySidebar;
+class WDrillSidebar;
 class WSearchLineEdit;
 class KeyboardEventFilter;
 
@@ -60,6 +61,10 @@ class LibraryControl : public QObject {
 
     void bindLibraryWidget(WLibrary* pLibrary, KeyboardEventFilter* pKeyboard);
     void bindSidebarWidget(WLibrarySidebar* pLibrarySidebar);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// The drill-in sidebar, used in place of the tree.
+    void bindSidebarWidget(WDrillSidebar* pDrillSidebar);
+    // End of AI-generated text.
     void bindSearchboxWidget(WSearchLineEdit* pSearchbox);
     /// Give the keyboard focus to one of the library widgets
     void setLibraryFocus(FocusWidget newFocusWidget,
@@ -232,6 +237,9 @@ class LibraryControl : public QObject {
     // Library widgets
     WLibrary* m_pLibraryWidget;
     WLibrarySidebar* m_pSidebarWidget;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    QPointer<WDrillSidebar> m_pDrillSidebar;
+    // End of AI-generated text.
     WSearchLineEdit* m_pSearchbox;
 
     // Other variables

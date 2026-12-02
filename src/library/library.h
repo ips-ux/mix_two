@@ -35,6 +35,7 @@ class SidebarModel;
 class TrackCollectionManager;
 class WSearchLineEdit;
 class WLibrarySidebar;
+class WDrillSidebar;
 class WLibrary;
 class QAbstractItemModel;
 
@@ -79,6 +80,11 @@ class Library: public QObject {
 
     void bindSearchboxWidget(WSearchLineEdit* pSearchboxWidget);
     void bindSidebarWidget(WLibrarySidebar* sidebarWidget);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// The drill-in sidebar: the same connections as the tree. The features
+    /// do not get this widget; they select items through the sidebar model.
+    void bindSidebarWidget(WDrillSidebar* pSidebarWidget);
+    // End of AI-generated text.
     void bindLibraryWidget(WLibrary* libraryWidget,
                     KeyboardEventFilter* pKeyboard);
 

@@ -18,6 +18,7 @@
 #include "library/basetracktablemodel.h"
 #include "library/library.h"
 #include "library/library_prefs.h"
+#include "library/sidebar/sidebarstyle.h"
 #include "mixer/basetrackplayer.h"
 #include "mixer/playermanager.h"
 #include "moc_legacyskinparser.cpp"
@@ -60,6 +61,7 @@
 #include "widget/wknobcomposed.h"
 #include "widget/wlabel.h"
 #include "widget/wlibrary.h"
+#include "widget/wdrillsidebar.h"
 #include "widget/wlibrarysidebar.h"
 #include "widget/wmemorycuelist.h"
 #include "widget/wnumber.h"
@@ -1798,6 +1800,21 @@ QWidget* LegacySkinParser::parseLibrary(const QDomElement& node) {
 }
 
 QWidget* LegacySkinParser::parseLibrarySidebar(const QDomElement& node) {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The preference selects the tree or the drill-in sidebar.
+    const auto style = mixxx::library::sidebarStyleFromString(
+            m_pConfig->getValueString(mixxx::library::kSidebarStyleConfigKey));
+    if (style == mixxx::library::SidebarStyle::DrillIn) {
+        WDrillSidebar* pDrillSidebar = new WDrillSidebar(m_pParent);
+        pDrillSidebar->installEventFilter(m_pKeyboard);
+        pDrillSidebar->listView()->installEventFilter(m_pKeyboard);
+        pDrillSidebar->installEventFilter(
+                m_pControllerManager->getControllerLearningEventFilter());
+        m_pLibrary->bindSidebarWidget(pDrillSidebar);
+        commonWidgetSetup(node, pDrillSidebar, false);
+        return pDrillSidebar;
+    }
+    // End of AI-generated text.
     WLibrarySidebar* pLibrarySidebar = new WLibrarySidebar(m_pParent);
     pLibrarySidebar->installEventFilter(m_pKeyboard);
     pLibrarySidebar->installEventFilter(m_pControllerManager->getControllerLearningEventFilter());
@@ -1886,6 +1903,7 @@ QString LegacySkinParser::getLibraryStyle(const QDomNode& node) {
 
         styleHack.append(QString("WLibraryTableView { color: %1; }\n ").arg(color.name()));
         styleHack.append(QString("WLibrarySidebar { color: %1; }\n ").arg(color.name()));
+        styleHack.append(QString("#SidebarLevelList { color: %1; }\n ").arg(color.name()));
         styleHack.append(QString("WSearchLineEdit { color: %1; }\n ").arg(color.name()));
         styleHack.append(QString("QTextBrowser { color: %1; }\n ").arg(color.name()));
         styleHack.append(QString("QLabel { color: %1; }\n ").arg(color.name()));
@@ -1899,6 +1917,7 @@ QString LegacySkinParser::getLibraryStyle(const QDomNode& node) {
         color = WSkinColor::getCorrectColor(color);
         styleHack.append(QString("WLibraryTableView {  background-color: %1; }\n ").arg(color.name()));
         styleHack.append(QString("WLibrarySidebar {  background-color: %1; }\n ").arg(color.name()));
+        styleHack.append(QString("#SidebarLevelList {  background-color: %1; }\n ").arg(color.name()));
 
         styleHack.append(QString("WSearchLineEdit {  background-color: %1; }\n ").arg(color.name()));
         styleHack.append(QString("QTextBrowser {  background-color: %1; }\n ").arg(color.name()));

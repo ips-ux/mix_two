@@ -22,6 +22,20 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Drill-in library sidebar
+
+You can now show the library sidebar one level at a time. Go to
+Preferences > Library > Sidebar style and select "Drill-in". The change
+shows after you restart Mix Two. The first level shows Tracks,
+Playlists, Queued, History and "More". "More" opens the other sources, for
+example Crates, Computer and the rekordbox devices. Click an item to show its
+tracks. An item with lists or folders in it also opens its level. The path
+row above the list shows the open level. Click a name in the path row to go
+back to that level. Push Backspace or Esc to go up one level. "Tree" is the
+default and shows the sidebar as before.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Hot Cue Banks
 
 The library sidebar has a "Hot Cue Banks" button at the bottom. Push it to
