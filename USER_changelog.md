@@ -27,6 +27,9 @@ Writing rules for this file (ASD-STE100):
 Update from stick now lists the tracks of a stick at a drive root, for example
 E:. Before, it read no track from the stick and showed "no changes". A new
 profile does not count the stick tracks as tracks of its library.
+
+When you go back from a stick to the section overview with the browse knob, the
+sidebar keeps the focus. The knob then moves the highlight in the overview.
 <!-- End of AI-generated text. -->
 
 <!-- AI-generated (Hermes implementer subagent). Start of AI-generated text. -->

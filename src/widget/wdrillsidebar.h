@@ -125,6 +125,10 @@ class WDrillSidebar : public QWidget, public WBaseWidget {
     void slotSectionsChanged();
     void slotOpenSectionChanged();
     void slideSections();
+    // True when the focus child of the window is this sidebar or below it.
+    bool hasFocusInside() const;
+    // Gives the focus to the list of `pSection` when it shows.
+    void keepFocusIn(WSidebarSection* pSection);
 
     QPointer<SidebarModel> m_pModel;
     SidebarSections* m_pSections = nullptr;

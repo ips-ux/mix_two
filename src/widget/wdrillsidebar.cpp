@@ -500,9 +500,29 @@ void WDrillSidebar::slotOpenSectionChanged() {
             pHeader->style()->polish(pHeader);
         }
     }
+    // The list of the section that closes hides: the focus goes to the new
+    // list, so that the knob and the keys stay in the sidebar (also in the
+    // overview).
+    const bool hadFocus = hasFocusInside();
     setFocusProxy(pActive->pList);
     slideSections();
+    if (hadFocus) {
+        keepFocusIn(pActive);
+    }
     updateKnobHighlight();
+}
+
+bool WDrillSidebar::hasFocusInside() const {
+    // The focus child of the window: it stays set when the window is not
+    // the active window.
+    const QWidget* pFocus = window()->focusWidget();
+    return pFocus && (pFocus == this || isAncestorOf(pFocus));
+}
+
+void WDrillSidebar::keepFocusIn(WSidebarSection* pSection) {
+    if (pSection && pSection->pList->isVisible() && window()->focusWidget() != pSection->pList) {
+        pSection->pList->setFocus(Qt::OtherFocusReason);
+    }
 }
 
 void WDrillSidebar::slideSections() {
@@ -550,10 +570,14 @@ void WDrillSidebar::slideSections() {
     connect(m_pSlide, &QAbstractAnimation::finished, this, [this]() {
         // At the end the open body follows resizes; the others hide.
         WSidebarSection* pOpen = activeSection();
+        const bool hadFocus = hasFocusInside();
         for (auto* pSection : std::as_const(m_sectionWidgets)) {
             const bool isActive = pSection == pOpen;
             pSection->pBody->setMaximumHeight(isActive ? QWIDGETSIZE_MAX : 0);
             pSection->pBody->setVisible(isActive);
+        }
+        if (hadFocus) {
+            keepFocusIn(pOpen);
         }
     });
     m_pSlide->start();
