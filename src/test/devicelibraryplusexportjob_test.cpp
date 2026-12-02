@@ -22,6 +22,7 @@
 #include <utility>
 
 #include "library/dao/analysisdao.h"
+#include "library/dao/hotcuebankdao.h"
 #include "library/dao/playlistdao.h"
 #include "library/export/dlgdeviceexport.h"
 #include "library/rekordbox/devicelibraryplusdb.h"
@@ -1672,6 +1673,49 @@ INSTANTIATE_TEST_SUITE_P(DeviceLibraryPlusExportJobPipeline,
                 std::make_pair(2, 3),
                 std::make_pair(3, 8),
                 std::make_pair(4, 20)));
+// End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
+TEST_F(DeviceLibraryPlusExportJobTest, ExportsHotCueBankListsWithTheirTracks) {
+    TrackPointer pInPlaylist = addTrack(QStringLiteral("artist.mp3"), QStringLiteral("a"));
+    TrackPointer pInBank = addTrack(QStringLiteral("all.mp3"), QStringLiteral("b"));
+    ASSERT_TRUE(pInPlaylist && pInBank);
+    storeWaveform(pInPlaylist);
+    storeWaveform(pInBank);
+    pInBank->createAndAddCue(mixxx::CueType::HotCue,
+            0,
+            audio::FramePos(pInBank->getSampleRate().value()),
+            audio::kInvalidFramePos);
+
+    PlaylistDAO& playlists = internalCollection()->getPlaylistDAO();
+    const int playlistId = playlists.createPlaylist(QStringLiteral("Job Playlist"));
+    ASSERT_GE(playlistId, 0);
+    ASSERT_TRUE(playlists.appendTracksToPlaylist({pInPlaylist->getId()}, playlistId));
+    HotCueBankDao banks;
+    banks.initialize(internalCollection()->database());
+    const int listId = banks.createList(QStringLiteral("Job Banks"));
+    ASSERT_GE(listId, 0);
+    ASSERT_TRUE(banks.setBank(listId, 2, pInBank->getId(), 0));
+
+    // Only the playlist is chosen: the track of the bank joins the export.
+    DeviceLibraryPlusExportRequest jobRequest = request();
+    jobRequest.playlistIds = {playlistId};
+    const Outcome outcome = runJob(jobRequest);
+    ASSERT_TRUE(outcome.finished);
+    ASSERT_EQ(1, outcome.completedCount) << qPrintable(outcome.failure);
+    EXPECT_EQ(2, outcome.summary.tracksExported);
+    EXPECT_EQ(1, outcome.summary.hotCueBankListsExported);
+
+    QString error;
+    auto pDb = DeviceLibraryPlusDb::open(m_stick.path(), &error);
+    ASSERT_TRUE(pDb) << qPrintable(error);
+    QList<qint64> masterIds;
+    for (const DlpContentRef& row : pDb->listContents()) {
+        masterIds.append(row.masterContentId);
+    }
+    EXPECT_TRUE(masterIds.contains(pInBank->getId().toVariant().toLongLong()));
+    EXPECT_TRUE(pDb->findHotCueBankList(QStringLiteral("Job Banks"), 0, false));
+}
 // End of AI-generated text.
 
 } // namespace mixxx

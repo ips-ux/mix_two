@@ -48,6 +48,30 @@ struct DlpExportPlaylist {
     QList<TrackId> trackIds;
 };
 
+// AI-generated (Claude Code). Start of AI-generated text.
+/// Mix Two: one bank of a hot cue bank list to export: pad A-H plays one hot
+/// cue of one track.
+struct DlpExportHotCueBank {
+    /// 0-7 for the pads A-H.
+    int slot = 0;
+    TrackId trackId;
+    /// The Mix Two hot cue number of the track (0 is hot cue A).
+    int hotCueIndex = 0;
+};
+
+/// Mix Two: a hot cue bank list or a folder of lists to export.
+struct DlpExportHotCueBankList {
+    QString name;
+    bool isFolder = false;
+    /// A list: its banks. A folder has none.
+    QList<DlpExportHotCueBank> banks;
+    /// A folder: the lists and folders in it, in their order.
+    QList<DlpExportHotCueBankList> children;
+    /// The artwork of the list; a null image for none.
+    QImage image;
+};
+// End of AI-generated text.
+
 /// Mix Two: a track for the estimate of bytesToCopy(). The data is what the
 /// export job reads from the Mix Two library; it needs no loaded track.
 struct DlpCopyCandidate {
@@ -104,6 +128,10 @@ struct DlpPreparedTrack {
     /// The JPEG bytes of bN.jpg and bN_m.jpg of the cover, when the cover
     /// was encoded. Empty bytes: the cover cannot be encoded.
     std::optional<std::pair<QByteArray, QByteArray>> artworkJpegs;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// The hot cues of the ANLZ files, for the cue rows of the hot cue banks.
+    QList<AnlzCue> hotCues;
+    // End of AI-generated text.
 };
 // End of AI-generated text.
 
@@ -231,6 +259,17 @@ class DeviceLibraryPlusExporter {
             const QList<DlpExportPlaylist>& crates,
             QString* pErrorMessage);
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// Writes the hot cue bank lists (tables `hotCueBankList` and
+    /// `hotCueBankList_cue`) with one `cue` row for each bank. A bank whose
+    /// track exportTrack() did not export, or whose track has no such hot
+    /// cue, is left out. A list with the same name in the same folder gets
+    /// the new banks. Returns false and sets *pErrorMessage (if it is not
+    /// null) on an error of the database.
+    bool exportHotCueBankLists(const QList<DlpExportHotCueBankList>& lists,
+            QString* pErrorMessage);
+    // End of AI-generated text.
+
     /// Sets the number of tracks, commits the batch and writes the library to
     /// the stick. After a good save it removes the replaced files that no row
     /// uses (a failure there is logged and does not fail finish()). Returns
@@ -276,6 +315,14 @@ class DeviceLibraryPlusExporter {
     int playlistCount() const {
         return m_playlistCount;
     }
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// The number of hot cue bank lists that exportHotCueBankLists() wrote
+    /// (folders are not counted).
+    int hotCueBankListCount() const {
+        return m_hotCueBankListCount;
+    }
+    // End of AI-generated text.
 
     /// The number of tracks of this export that the playlists can use: the
     /// exported tracks and the skipped tracks that keep an older row (Ruling
@@ -348,6 +395,17 @@ class DeviceLibraryPlusExporter {
     /// Records a row in the look-ups.
     void remember(const DlpContentRef& row);
     bool writePlaylist(const DlpExportPlaylist& playlist, qint64 parentId);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// Writes a hot cue bank list or a folder with everything in it.
+    bool writeHotCueBankList(const DlpExportHotCueBankList& list, qint64 parentId);
+    /// The cue row of one bank; empty when the track was not exported or has
+    /// no such hot cue.
+    std::optional<DlpCue> bankCue(const DlpExportHotCueBank& bank) const;
+    /// The image row for the artwork of a hot cue bank list: the old row
+    /// when its files have the same bytes, else a new image. Empty for no
+    /// artwork or when the files cannot be written.
+    std::optional<qint64> bankListImageOf(const QImage& image, std::optional<qint64> oldImageId);
+    // End of AI-generated text.
     bool failWithDbError(QString* pErrorMessage) const;
 
     DeviceLibraryPlusDb* const m_pDb;
@@ -382,6 +440,16 @@ class DeviceLibraryPlusExporter {
     /// The files that this export replaced; finish() removes them.
     DlpReplacedFiles m_replaced;
     int m_playlistCount = 0;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// The hot cues of each track that this export wrote, with the timing
+    /// offset of its ANLZ files.
+    struct TrackHotCues {
+        QList<AnlzCue> hotCues;
+        int timingOffsetMs = 0;
+    };
+    QHash<TrackId, TrackHotCues> m_hotCuesOfTracks;
+    int m_hotCueBankListCount = 0;
+    // End of AI-generated text.
     // AI-generated (Claude Code). Start of AI-generated text.
     /// The dlpPathKey() of the old ANLZ folders that tracks of this export
     /// kept. A folder is kept for one track only, also when two rows use it.

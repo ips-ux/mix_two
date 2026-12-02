@@ -175,6 +175,10 @@ class DeviceLibraryPlusExportJob : public QThread {
     QList<TrackEntry> m_trackEntries;
     QList<CrateId> m_crateIds;
     QList<QPair<int, QString>> m_playlistIdsAndNames;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// The hot cue bank lists of the library, with their banks and artwork.
+    QList<rekordbox::DlpExportHotCueBankList> m_hotCueBankLists;
+    // End of AI-generated text.
     /// The reason that loadIds() could not read the library, else empty.
     QString m_loadError;
 

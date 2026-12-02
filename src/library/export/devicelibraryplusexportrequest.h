@@ -64,6 +64,10 @@ struct DeviceLibraryPlusExportRequest {
 struct DeviceLibraryPlusExportSummary {
     int tracksExported = 0;
     int playlistsExported = 0;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// The hot cue bank lists that the export wrote (folders not counted).
+    int hotCueBankListsExported = 0;
+    // End of AI-generated text.
 
     /// One line for each track that the export skipped:
     /// "<artist> - <title>: <reason>".

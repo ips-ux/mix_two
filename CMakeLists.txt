@@ -1462,6 +1462,7 @@ add_library(
   src/library/dao/playlistdao.cpp
   src/library/dao/settingsdao.cpp
   src/library/dao/stickstatedao.cpp
+  src/library/dao/hotcuebankdao.cpp
   src/library/dao/trackdao.cpp
   src/library/dao/trackschema.cpp
   src/library/tabledelegates/defaultdelegate.cpp
@@ -3087,6 +3088,7 @@ if(BUILD_TESTING)
     src/test/rekordboxbeats_test.cpp
     src/test/stickplaylistdelete_test.cpp
     src/test/stickstate_test.cpp
+    src/test/hotcuebankdao_test.cpp
     src/test/stickupdate_test.cpp
     src/test/stickwatcher_test.cpp
     src/test/removablevolume_test.cpp

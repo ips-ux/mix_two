@@ -2520,5 +2520,193 @@ TEST_F(DeviceLibraryPlusDeleteTest, ReportsFileThatCannotBeDeleted) {
 }
 // End of AI-generated text.
 
+// AI-generated (Claude Code). Start of AI-generated text.
+namespace {
+
+/// The rows of the hot cue bank lists: name, attribute, folder name ('-' at
+/// the top level), in the order of the folders and their sequence numbers.
+const QString kBankListsSql = QStringLiteral(
+        "SELECT l.name, l.attribute, coalesce(f.name, '-') "
+        "FROM hotCueBankList l LEFT JOIN hotCueBankList f "
+        "ON f.hotCueBankList_id = l.hotCueBankList_id_parent "
+        "ORDER BY l.hotCueBankList_id_parent, l.sequenceNo");
+
+/// The banks of the list with this name: pad number, content ID, start in
+/// microseconds and in 1/150 s.
+QString banksSql(const QString& listName) {
+    return QStringLiteral(
+            "SELECT hc.sequenceNo, c.content_id, c.inUsec, c.in150FramePerSec "
+            "FROM hotCueBankList_cue hc JOIN cue c ON c.cue_id = hc.cue_id "
+            "WHERE hc.hotCueBankList_id = (SELECT hotCueBankList_id FROM hotCueBankList "
+            "WHERE name = '%1') ORDER BY hc.sequenceNo")
+            .arg(listName);
+}
+
+} // namespace
+
+TEST_F(DeviceLibraryPlusExporterTest, ExportsHotCueBankListWithThreeBanks) {
+    TrackPointer pA = makeTrack(toComputer(QStringLiteral("artist.mp3"), "a"), 1);
+    TrackPointer pB = makeTrack(toComputer(QStringLiteral("all.mp3"), "b"), 2);
+    TrackPointer pC = makeTrack(toComputer(QStringLiteral("TOAL_TPE2.mp3"), "c"), 3);
+    // Hot cue C of track B at 2 s.
+    pB->createAndAddCue(mixxx::CueType::HotCue,
+            2,
+            audio::FramePos(2.0 * pB->getSampleRate().value()),
+            audio::kInvalidFramePos);
+    const QList<DlpExportHotCueBankList> lists{
+            DlpExportHotCueBankList{QStringLiteral("Sets"),
+                    true,
+                    {},
+                    {DlpExportHotCueBankList{QStringLiteral("Opening Banks"),
+                            false,
+                            {DlpExportHotCueBank{0, pA->getId(), 0},
+                                    // Not exported: left out.
+                                    DlpExportHotCueBank{1, TrackId(QVariant(99)), 0},
+                                    DlpExportHotCueBank{3, pB->getId(), 2},
+                                    // Track C has no hot cue D: left out.
+                                    DlpExportHotCueBank{5, pC->getId(), 3},
+                                    DlpExportHotCueBank{7, pC->getId(), 0}},
+                            {}}}},
+            DlpExportHotCueBankList{QStringLiteral("Loose"), false, {}, {}},
+    };
+
+    QList<DlpTrackResult> results;
+    {
+        auto pDb = newDb();
+        ASSERT_TRUE(pDb);
+        DeviceLibraryPlusExporter exporter(pDb.get(), options());
+        QString error;
+        ASSERT_TRUE(exporter.prepare(&error)) << qPrintable(error);
+        results.append(exporter.exportTrack(itemFor(pA)));
+        results.append(exporter.exportTrack(itemFor(pB)));
+        results.append(exporter.exportTrack(itemFor(pC)));
+        ASSERT_TRUE(exporter.exportPlaylists({}, {}, &error)) << qPrintable(error);
+        ASSERT_TRUE(exporter.exportHotCueBankLists(lists, &error)) << qPrintable(error);
+        ASSERT_TRUE(exporter.finish(&error)) << qPrintable(error);
+    }
+    for (const DlpTrackResult& result : std::as_const(results)) {
+        ASSERT_TRUE(result.contentId);
+    }
+    const QString idA = QString::number(*results[0].contentId);
+    const QString idB = QString::number(*results[1].contentId);
+    const QString idC = QString::number(*results[2].contentId);
+
+    StickLibrary library(stickRoot());
+    ASSERT_TRUE(library.isValid()) << qPrintable(library.error());
+    // A folder has the attribute 1, as a folder of playlists.
+    EXPECT_EQ((QStringList{QStringLiteral("Sets|1|-"),
+                      QStringLiteral("Loose|0|-"),
+                      QStringLiteral("Opening Banks|0|Sets")}),
+            library.rows(kBankListsSql));
+
+    // The pads keep their letter: A is 1, D is 4, H is 8. Each bank links
+    // to a cue row of the row of its track.
+    const QStringList banks = library.rows(banksSql(QStringLiteral("Opening Banks")));
+    ASSERT_EQ(3, banks.size()) << qPrintable(banks.join('\n'));
+    const QStringList a = banks[0].split('|');
+    const QStringList b = banks[1].split('|');
+    const QStringList c = banks[2].split('|');
+    EXPECT_EQ((QStringList{QStringLiteral("1"), idA}), a.mid(0, 2));
+    EXPECT_EQ((QStringList{QStringLiteral("4"), idB}), b.mid(0, 2));
+    EXPECT_EQ((QStringList{QStringLiteral("8"), idC}), c.mid(0, 2));
+    // The start: audio time plus the MP3 timing offset (less than 100 ms),
+    // in microseconds and in 1/150 s.
+    const qint64 usecB = b[2].toLongLong();
+    EXPECT_GE(usecB, 2000000);
+    EXPECT_LT(usecB, 2100000);
+    EXPECT_EQ(usecB * 150 / 1000000, b[3].toLongLong());
+    EXPECT_LT(a[2].toLongLong(), 100000);
+
+    EXPECT_TRUE(library.rows(banksSql(QStringLiteral("Loose"))).isEmpty());
+    // Only the cues of the banks have cue rows.
+    EXPECT_EQ(QStringLiteral("3"), library.value(QStringLiteral("SELECT COUNT(*) FROM cue")));
+}
+
+TEST_F(DeviceLibraryPlusExporterTest, HotCueBankListExportedAgainIsNotDuplicated) {
+    TrackPointer pA = makeTrack(toComputer(QStringLiteral("artist.mp3"), "a"), 1);
+    TrackPointer pB = makeTrack(toComputer(QStringLiteral("all.mp3"), "b"), 2);
+    bool first = true;
+    const auto exportOnce = [&](const QList<DlpExportHotCueBank>& banks) {
+        auto pDb = first ? newDb() : openDb();
+        first = false;
+        ASSERT_TRUE(pDb);
+        DeviceLibraryPlusExporter exporter(pDb.get(), options());
+        QString error;
+        ASSERT_TRUE(exporter.prepare(&error)) << qPrintable(error);
+        ASSERT_TRUE(exporter.exportTrack(itemFor(pA)).contentId);
+        ASSERT_TRUE(exporter.exportTrack(itemFor(pB)).contentId);
+        ASSERT_TRUE(exporter.exportPlaylists({}, {}, &error)) << qPrintable(error);
+        ASSERT_TRUE(exporter.exportHotCueBankLists(
+                {DlpExportHotCueBankList{QStringLiteral("Banks"), false, banks, {}}}, &error))
+                << qPrintable(error);
+        ASSERT_TRUE(exporter.finish(&error)) << qPrintable(error);
+    };
+    exportOnce({DlpExportHotCueBank{0, pA->getId(), 0}, DlpExportHotCueBank{1, pB->getId(), 0}});
+    exportOnce({DlpExportHotCueBank{2, pB->getId(), 0}});
+
+    StickLibrary library(stickRoot());
+    ASSERT_TRUE(library.isValid()) << qPrintable(library.error());
+    EXPECT_EQ(QStringLiteral("1"),
+            library.value(QStringLiteral("SELECT COUNT(*) FROM hotCueBankList")));
+    const QStringList banks = library.rows(banksSql(QStringLiteral("Banks")));
+    ASSERT_EQ(1, banks.size()) << qPrintable(banks.join('\n'));
+    EXPECT_TRUE(banks[0].startsWith(QStringLiteral("3|")));
+    // The cue rows of the old banks are gone.
+    EXPECT_EQ(QStringLiteral("1"), library.value(QStringLiteral("SELECT COUNT(*) FROM cue")));
+}
+
+TEST_F(DeviceLibraryPlusExporterTest, HotCueBankListGetsItsArtwork) {
+    TrackPointer pA = makeTrack(toComputer(QStringLiteral("artist.mp3"), "a"), 1);
+    QImage image(64, 64, QImage::Format_RGB32);
+    image.fill(Qt::red);
+    bool first = true;
+    const auto exportOnce = [&]() {
+        auto pDb = first ? newDb() : openDb();
+        first = false;
+        ASSERT_TRUE(pDb);
+        DeviceLibraryPlusExporter exporter(pDb.get(), options());
+        QString error;
+        ASSERT_TRUE(exporter.prepare(&error)) << qPrintable(error);
+        ASSERT_TRUE(exporter.exportTrack(itemFor(pA)).contentId);
+        ASSERT_TRUE(exporter.exportPlaylists({}, {}, &error)) << qPrintable(error);
+        ASSERT_TRUE(exporter.exportHotCueBankLists(
+                {DlpExportHotCueBankList{QStringLiteral("Art Banks"),
+                        false,
+                        {DlpExportHotCueBank{0, pA->getId(), 0}},
+                        {},
+                        image}},
+                &error))
+                << qPrintable(error);
+        ASSERT_TRUE(exporter.finish(&error)) << qPrintable(error);
+    };
+    const QString pathSql = QStringLiteral(
+            "SELECT i.path FROM hotCueBankList l JOIN image i ON i.image_id = l.image_id "
+            "WHERE l.name = 'Art Banks'");
+
+    exportOnce();
+    QString path;
+    {
+        StickLibrary library(stickRoot());
+        ASSERT_TRUE(library.isValid()) << qPrintable(library.error());
+        path = library.value(pathSql);
+    }
+    // The artwork files are next to the track artwork, as rekordbox names them.
+    EXPECT_TRUE(QRegularExpression(QStringLiteral("^/PIONEER/Artwork/00001/b\\d+\\.jpg$"))
+                        .match(path)
+                        .hasMatch())
+            << qPrintable(path);
+    EXPECT_TRUE(QFileInfo(stickRoot() + path).isFile());
+    EXPECT_TRUE(QFileInfo(stickRoot() + QString(path).replace(QStringLiteral(".jpg"),
+                                                QStringLiteral("_m.jpg")))
+                        .isFile());
+
+    // The same artwork again: the list keeps its image.
+    exportOnce();
+    StickLibrary library(stickRoot());
+    ASSERT_TRUE(library.isValid()) << qPrintable(library.error());
+    EXPECT_EQ(path, library.value(pathSql));
+}
+// End of AI-generated text.
+
 } // namespace rekordbox
 } // namespace mixxx

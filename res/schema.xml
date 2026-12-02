@@ -665,4 +665,29 @@ reapplying those migrations.
         PRIMARY KEY (volume, device_name, kind, item));
     </sql>
   </revision>
+  <revision version="46" min_compatible="3">
+    <description>
+      Mix Two: the hot cue bank lists, as in rekordbox. A list (or a folder
+      of lists, is_folder 1) has a name, a place (position) in its folder
+      (parent_id; NULL is the top level) and an optional artwork as PNG
+      bytes. A list has up to 8 banks: the pads A-H (slot 0-7), each plays one
+      hot cue (hot_cue_index, 0 is hot cue A) of one track (track_id, the id
+      of the library row). Older versions ignore the tables.
+    </description>
+    <sql>
+      CREATE TABLE IF NOT EXISTS hot_cue_bank_lists (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        parent_id INTEGER DEFAULT NULL REFERENCES hot_cue_bank_lists(id),
+        position INTEGER NOT NULL DEFAULT 0,
+        is_folder INTEGER NOT NULL DEFAULT 0,
+        image BLOB DEFAULT NULL);
+      CREATE TABLE IF NOT EXISTS hot_cue_banks (
+        list_id INTEGER NOT NULL REFERENCES hot_cue_bank_lists(id),
+        slot INTEGER NOT NULL,
+        track_id INTEGER NOT NULL,
+        hot_cue_index INTEGER NOT NULL,
+        PRIMARY KEY (list_id, slot));
+    </sql>
+  </revision>
 </schema>

@@ -244,3 +244,49 @@ TEST_F(SchemaManagerTest, StickStateIsEmptyAfterTheUpgrade) {
     EXPECT_FALSE(query.exec(insert));
 }
 // End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
+TEST_F(SchemaManagerTest, HotCueBankListsAreEmptyAfterTheUpgrade) {
+    // A library of the version before the hot cue bank lists.
+    {
+        SchemaManager schemaManager(dbConnection());
+        ASSERT_EQ(SchemaManager::Result::UpgradeSucceeded,
+                schemaManager.upgradeToSchemaVersion(
+                        45, MixxxDb::kDefaultSchemaFile));
+        QSqlQuery query(dbConnection());
+        ASSERT_TRUE(query.exec("INSERT INTO Playlists (name, hidden) VALUES ('Friday', 0)"));
+        EXPECT_FALSE(query.exec("SELECT id FROM hot_cue_bank_lists"));
+    }
+
+    SchemaManager schemaManager(dbConnection());
+    ASSERT_EQ(SchemaManager::Result::UpgradeSucceeded,
+            schemaManager.upgradeToSchemaVersion(
+                    46, MixxxDb::kDefaultSchemaFile));
+
+    // The tables are there and empty; the old rows stay.
+    QSqlQuery query(dbConnection());
+    ASSERT_TRUE(query.exec("SELECT COUNT(*) FROM hot_cue_bank_lists"));
+    ASSERT_TRUE(query.next());
+    EXPECT_EQ(0, query.value(0).toInt());
+    ASSERT_TRUE(query.exec("SELECT COUNT(*) FROM hot_cue_banks"));
+    ASSERT_TRUE(query.next());
+    EXPECT_EQ(0, query.value(0).toInt());
+    ASSERT_TRUE(query.exec("SELECT name FROM Playlists"));
+    ASSERT_TRUE(query.next());
+    EXPECT_EQ(QStringLiteral("Friday"), query.value(0).toString());
+
+    // A new list is at the top level with no artwork; one bank per pad.
+    ASSERT_TRUE(query.exec("INSERT INTO hot_cue_bank_lists (name) VALUES ('Banks')"));
+    ASSERT_TRUE(query.exec("SELECT parent_id, position, is_folder, image FROM hot_cue_bank_lists"));
+    ASSERT_TRUE(query.next());
+    EXPECT_TRUE(query.value(0).isNull());
+    EXPECT_EQ(0, query.value(1).toInt());
+    EXPECT_EQ(0, query.value(2).toInt());
+    EXPECT_TRUE(query.value(3).isNull());
+    const char* insert =
+            "INSERT INTO hot_cue_banks (list_id, slot, track_id, hot_cue_index) "
+            "VALUES (1, 0, 7, 0)";
+    EXPECT_TRUE(query.exec(insert));
+    EXPECT_FALSE(query.exec(insert));
+}
+// End of AI-generated text.

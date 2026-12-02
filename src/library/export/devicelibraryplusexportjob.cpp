@@ -6,6 +6,7 @@
 #include <QElapsedTimer>
 #include <QFileInfo>
 #include <QHash>
+#include <QImage>
 #include <QMetaObject>
 #include <QSet>
 #include <QSqlQuery>
@@ -14,11 +15,13 @@
 #include <QtDebug>
 #include <algorithm>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <utility>
 
 #include "library/coverart.h"
 #include "library/dao/analysisdao.h"
+#include "library/dao/hotcuebankdao.h"
 #include "library/queryutil.h"
 #include "library/rekordbox/devicelibraryplusdb.h"
 #include "library/rekordbox/devicelibraryplusmapping.h"
@@ -223,6 +226,7 @@ void DeviceLibraryPlusExportJob::loadIds() {
     m_trackEntries.clear();
     m_crateIds.clear();
     m_playlistIdsAndNames.clear();
+    m_hotCueBankLists.clear();
     m_loadError.clear();
 
     TrackCollection* pCollection = m_pTrackCollectionManager->internalCollection();
@@ -330,6 +334,45 @@ void DeviceLibraryPlusExportJob::loadIds() {
             }
         }
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Every hot cue bank list goes with an export of lists or of the whole
+    // library (not with "Export Track"). The tracks of the banks join the
+    // export as the tracks of a playlist; a bank of a track that is not in
+    // the library, or that is hidden, is left out.
+    if (!(m_request.crateIds.isEmpty() && m_request.playlistIds.isEmpty() &&
+                !m_request.trackIds.isEmpty())) {
+        HotCueBankDao bankDao;
+        bankDao.initialize(pCollection->database());
+        const std::function<QList<rekordbox::DlpExportHotCueBankList>(int)> listsIn =
+                [&](int parentId) {
+                    QList<rekordbox::DlpExportHotCueBankList> result;
+                    const QList<HotCueBankList> lists = bankDao.children(parentId);
+                    for (const HotCueBankList& list : lists) {
+                        rekordbox::DlpExportHotCueBankList item;
+                        item.name = list.name;
+                        item.isFolder = list.isFolder;
+                        if (!list.image.isEmpty()) {
+                            item.image = QImage::fromData(list.image);
+                        }
+                        if (list.isFolder) {
+                            item.children = listsIn(list.id);
+                        }
+                        for (const HotCueBank& bank : list.banks) {
+                            const auto it = detailsById.constFind(bank.trackId);
+                            if (it == detailsById.constEnd() || it->isHidden) {
+                                continue;
+                            }
+                            addTrack(bank.trackId);
+                            item.banks.append(rekordbox::DlpExportHotCueBank{
+                                    bank.slot, bank.trackId, bank.hotCueIndex});
+                        }
+                        result.append(std::move(item));
+                    }
+                    return result;
+                };
+        m_hotCueBankLists = listsIn(HotCueBankDao::kTopLevel);
+    }
+    // End of AI-generated text.
     std::sort(m_crateIds.begin(), m_crateIds.end());
     qDebug() << "Device Library Plus export: identified" << m_trackEntries.size()
              << "tracks," << m_crateIds.size() << "crates and"
@@ -718,6 +761,12 @@ void DeviceLibraryPlusExportJob::run() {
         emit failed(messageOrDefault(error));
         return;
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    if (!exporter.exportHotCueBankLists(m_hotCueBankLists, &error)) {
+        emit failed(messageOrDefault(error));
+        return;
+    }
+    // End of AI-generated text.
 
     // The last point to stop: finish() writes the library to the stick.
     if (isCancelled()) {
@@ -794,6 +843,9 @@ void DeviceLibraryPlusExportJob::run() {
     // End of AI-generated text.
 
     summary.playlistsExported = exporter.playlistCount();
+    // AI-generated (Claude Code). Start of AI-generated text.
+    summary.hotCueBankListsExported = exporter.hotCueBankListCount();
+    // End of AI-generated text.
     // AI-generated (Claude Code). Start of AI-generated text.
     summary.bytesCopied = exporter.bytesCopied();
     summary.audioFilesCopied = exporter.audioFilesCopied();

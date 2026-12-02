@@ -389,6 +389,7 @@ DlpPreparedTrack DeviceLibraryPlusExporter::prepareTrack(const DlpExportTrack& i
     if (data) {
         data->mp3PcmFrames = prepared.mp3PcmFrames;
         prepared.anlzFiles = anlzFileSet(*data);
+        prepared.hotCues = data->hotCues;
     }
     if (!item.cover.isNull()) {
         const ArtworkBytes bytes = artworkBytes(item.cover);
@@ -586,6 +587,10 @@ DlpTrackResult DeviceLibraryPlusExporter::commitTrack(
     row.imageId = content.imageId;
     remember(row);
     m_exportedContentIds.insert(track.getId(), contentId);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    m_hotCuesOfTracks.insert(track.getId(),
+            TrackHotCues{prepared.hotCues, prepared.timingOffsetMs.value_or(0)});
+    // End of AI-generated text.
     qDebug() << "Device Library Plus export: wrote" << content.path;
     result.contentId = contentId;
     return result;
@@ -619,6 +624,134 @@ bool DeviceLibraryPlusExporter::exportPlaylists(const QList<DlpExportPlaylist>& 
     }
     return true;
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+bool DeviceLibraryPlusExporter::exportHotCueBankLists(
+        const QList<DlpExportHotCueBankList>& lists, QString* pErrorMessage) {
+    if (!m_pDb->lastErrorMessage().isEmpty()) {
+        return failWithDbError(pErrorMessage);
+    }
+    for (const DlpExportHotCueBankList& list : lists) {
+        if (!writeHotCueBankList(list, 0)) {
+            return failWithDbError(pErrorMessage);
+        }
+    }
+    return true;
+}
+
+bool DeviceLibraryPlusExporter::writeHotCueBankList(
+        const DlpExportHotCueBankList& list, qint64 parentId) {
+    // A list with the same name and kind in the same folder is the same list.
+    std::optional<qint64> listId = m_pDb->findHotCueBankList(list.name, parentId, list.isFolder);
+    if (!listId && m_pDb->lastErrorMessage().isEmpty()) {
+        listId = idOrNone(m_pDb->addHotCueBankList(list.name, parentId, list.isFolder));
+    }
+    if (!listId || !m_pDb->lastErrorMessage().isEmpty()) {
+        return false;
+    }
+    const std::optional<qint64> oldImageId = m_pDb->hotCueBankListImage(*listId);
+    const std::optional<qint64> imageId = bankListImageOf(list.image, oldImageId);
+    if (imageId != oldImageId) {
+        m_pDb->setHotCueBankListImage(*listId, imageId);
+    }
+    if (!m_pDb->lastErrorMessage().isEmpty()) {
+        return false;
+    }
+    if (list.isFolder) {
+        for (const DlpExportHotCueBankList& child : list.children) {
+            if (!writeHotCueBankList(child, *listId)) {
+                return false;
+            }
+        }
+        return true;
+    }
+    // Best guess, to check with a list that rekordbox wrote: the sequence
+    // number of an entry is its pad (A is 1, H is 8), and an empty pad has
+    // no entry.
+    QList<QPair<int, DlpCue>> cues;
+    for (const DlpExportHotCueBank& bank : list.banks) {
+        if (bank.slot < 0 || bank.slot >= 8) {
+            continue;
+        }
+        if (const std::optional<DlpCue> cue = bankCue(bank)) {
+            cues.append(qMakePair(bank.slot + 1, *cue));
+        }
+    }
+    m_pDb->setHotCueBankListCues(*listId, cues);
+    if (!m_pDb->lastErrorMessage().isEmpty()) {
+        return false;
+    }
+    ++m_hotCueBankListCount;
+    return true;
+}
+
+std::optional<DlpCue> DeviceLibraryPlusExporter::bankCue(const DlpExportHotCueBank& bank) const {
+    const auto contentIt = m_exportedContentIds.constFind(bank.trackId);
+    const auto cuesIt = m_hotCuesOfTracks.constFind(bank.trackId);
+    if (contentIt == m_exportedContentIds.constEnd() || cuesIt == m_hotCuesOfTracks.constEnd()) {
+        // Not exported, or an older row of the stick whose cues are unknown.
+        return std::nullopt;
+    }
+    for (const AnlzCue& hotCue : cuesIt->hotCues) {
+        if (hotCue.hotCue != bank.hotCueIndex + 1) {
+            continue;
+        }
+        // The same time as the hot cue of the ANLZ files: audio time plus
+        // the timing offset, never below 0.
+        const auto usec = [&cuesIt](quint32 ms) {
+            return std::max<qint64>(0, static_cast<qint64>(ms) + cuesIt->timingOffsetMs) * 1000;
+        };
+        DlpCue cue;
+        cue.contentId = *contentIt;
+        // Best guess, to check with a list that rekordbox wrote: the kind is
+        // the hot cue number of the source cue (1-8), and the colour is one
+        // of the eight colour IDs, as for a memory cue.
+        cue.kind = hotCue.hotCue;
+        cue.colorTableIndex = dlpColorId(hotCue.color);
+        cue.comment = hotCue.comment;
+        cue.inUsec = usec(hotCue.timeMs);
+        if (hotCue.loopEndMs) {
+            cue.outUsec = usec(*hotCue.loopEndMs);
+        }
+        return cue;
+    }
+    return std::nullopt;
+}
+
+std::optional<qint64> DeviceLibraryPlusExporter::bankListImageOf(
+        const QImage& image, std::optional<qint64> oldImageId) {
+    if (image.isNull()) {
+        return std::nullopt;
+    }
+    const ArtworkBytes bytes = artworkBytes(image);
+    if (bytes.smallJpeg.isEmpty() || bytes.mediumJpeg.isEmpty()) {
+        return oldImageId;
+    }
+    // The files of an image are never written again: the same bytes keep
+    // the image of the list.
+    if (oldImageId) {
+        const QString oldPath = m_imagePaths.value(*oldImageId);
+        if (isArtworkPath(oldPath) &&
+                readAllOf(absolutePath(oldPath)) == bytes.smallJpeg &&
+                readAllOf(absolutePath(mediumArtworkPath(oldPath))) == bytes.mediumJpeg) {
+            return oldImageId;
+        }
+    }
+    // The artwork goes to the folder of the track artwork, as bN.jpg and
+    // bN_m.jpg (best guess: no rekordbox stick with list artwork was
+    // examined).
+    const QString stickPath = freeArtworkPath();
+    if (!writeArtwork(bytes, absolutePath(stickPath))) {
+        qWarning() << "Device Library Plus export: cannot write the artwork of a hot cue bank list";
+        return oldImageId;
+    }
+    const std::optional<qint64> imageId = idOrNone(m_pDb->addImage(stickPath));
+    if (imageId) {
+        m_imagePaths.insert(*imageId, stickPath);
+    }
+    return imageId;
+}
+// End of AI-generated text.
 
 bool DeviceLibraryPlusExporter::finish(
         QString* pErrorMessage, const std::function<bool()>& allowCleanup) {

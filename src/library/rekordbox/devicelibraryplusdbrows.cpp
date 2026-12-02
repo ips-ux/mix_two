@@ -720,7 +720,8 @@ QSet<qint64> DeviceLibraryPlusDb::contentIdsInOtherPlaylists(qint64 playlistId) 
 QSet<qint64> DeviceLibraryPlusDb::imageIdsOfAlbumsAndPlaylists() {
     NamedStatement select(m_pDb,
             "SELECT image_id FROM album WHERE image_id IS NOT NULL "
-            "UNION SELECT image_id FROM playlist WHERE image_id IS NOT NULL");
+            "UNION SELECT image_id FROM playlist WHERE image_id IS NOT NULL "
+            "UNION SELECT image_id FROM hotCueBankList WHERE image_id IS NOT NULL");
     QSet<qint64> ids;
     while (true) {
         switch (select.step()) {
@@ -801,6 +802,125 @@ void DeviceLibraryPlusDb::removePlaylist(qint64 playlistId, const QList<qint64>&
         renumber.bindInt(":sequence", sequenceNo);
         if (renumber.step() != NamedStatement::Result::Done) {
             failChange(renumber.error());
+            return;
+        }
+    }
+    if (!savepoint.release()) {
+        failChange(savepoint.error());
+    }
+}
+// End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
+qint64 DeviceLibraryPlusDb::addHotCueBankList(
+        const QString& name, qint64 parentId, bool isFolder) {
+    // As for a playlist: the sequence number is the number of lists and
+    // folders with the same parent, and the attribute is 1 for a folder.
+    // The attribute value of a folder is a best guess: no rekordbox stick
+    // with a hot cue bank folder was examined.
+    NamedStatement add(m_pDb,
+            "INSERT INTO hotCueBankList(sequenceNo, name, image_id, attribute, "
+            "hotCueBankList_id_parent) VALUES ((SELECT COUNT(*) FROM hotCueBankList "
+            "WHERE hotCueBankList_id_parent = :parent), :name, NULL, :attribute, :parent)");
+    add.bindText(":name", name);
+    add.bindInt(":attribute", isFolder ? kFolderAttribute : kPlaylistAttribute);
+    add.bindInt(":parent", parentId);
+    if (add.step() != NamedStatement::Result::Done) {
+        return failChange(add.error());
+    }
+    return add.insertedId();
+}
+
+std::optional<qint64> DeviceLibraryPlusDb::findHotCueBankList(
+        const QString& name, qint64 parentId, bool isFolder) {
+    NamedStatement find(m_pDb,
+            "SELECT hotCueBankList_id FROM hotCueBankList WHERE name = :name "
+            "AND hotCueBankList_id_parent = :parent AND attribute = :attribute "
+            "ORDER BY hotCueBankList_id LIMIT 1");
+    find.bindText(":name", name);
+    find.bindInt(":parent", parentId);
+    find.bindInt(":attribute", isFolder ? kFolderAttribute : kPlaylistAttribute);
+    const auto id = firstId(find);
+    if (!id && !find.error().isEmpty()) {
+        failChange(find.error());
+    }
+    return id;
+}
+
+std::optional<qint64> DeviceLibraryPlusDb::hotCueBankListImage(qint64 listId) {
+    NamedStatement find(m_pDb,
+            "SELECT image_id FROM hotCueBankList WHERE hotCueBankList_id = :id "
+            "AND image_id IS NOT NULL");
+    find.bindInt(":id", listId);
+    const auto id = firstId(find);
+    if (!id && !find.error().isEmpty()) {
+        failChange(find.error());
+    }
+    return id;
+}
+
+void DeviceLibraryPlusDb::setHotCueBankListImage(qint64 listId, std::optional<qint64> imageId) {
+    NamedStatement update(m_pDb,
+            "UPDATE hotCueBankList SET image_id = :image WHERE hotCueBankList_id = :id");
+    update.bindOptionalInt(":image", imageId);
+    update.bindInt(":id", listId);
+    if (update.step() != NamedStatement::Result::Done) {
+        failChange(update.error());
+    }
+}
+
+void DeviceLibraryPlusDb::setHotCueBankListCues(
+        qint64 listId, const QList<QPair<int, DlpCue>>& cues) {
+    Savepoint savepoint(m_pDb);
+    if (!savepoint.isOpen()) {
+        failChange(savepoint.error());
+        return;
+    }
+    // The old banks: the cue rows that no other entry uses go with them.
+    // Each bank has a cue row of its own, so a cue row of the track itself
+    // is not touched unless the list pointed at it.
+    static const char* const kRemoveSql[] = {
+            "DELETE FROM cue WHERE cue_id IN (SELECT cue_id FROM hotCueBankList_cue "
+            "WHERE hotCueBankList_id = :id) AND cue_id NOT IN (SELECT cue_id FROM "
+            "hotCueBankList_cue WHERE hotCueBankList_id <> :id)",
+            "DELETE FROM hotCueBankList_cue WHERE hotCueBankList_id = :id",
+    };
+    for (const char* sql : kRemoveSql) {
+        NamedStatement remove(m_pDb, sql);
+        remove.bindInt(":id", listId);
+        if (remove.step() != NamedStatement::Result::Done) {
+            failChange(remove.error());
+            return;
+        }
+    }
+    for (const QPair<int, DlpCue>& entry : cues) {
+        const DlpCue& cue = entry.second;
+        NamedStatement addCue(m_pDb,
+                "INSERT INTO cue(content_id, kind, colorTableIndex, cueComment, "
+                "isActiveLoop, inUsec, outUsec, in150FramePerSec, out150FramePerSec) "
+                "VALUES (:content, :kind, :color, :comment, 0, :in, :out, :in150, :out150)");
+        addCue.bindInt(":content", cue.contentId);
+        addCue.bindInt(":kind", cue.kind);
+        addCue.bindOptionalInt(":color", cue.colorTableIndex);
+        addCue.bindText(":comment", cue.comment);
+        addCue.bindInt(":in", cue.inUsec);
+        addCue.bindOptionalInt(":out", cue.outUsec);
+        addCue.bindInt(":in150", cue.inUsec * 150 / 1000000);
+        addCue.bindOptionalInt(":out150",
+                cue.outUsec ? std::optional<qint64>(*cue.outUsec * 150 / 1000000)
+                            : std::nullopt);
+        if (addCue.step() != NamedStatement::Result::Done) {
+            failChange(addCue.error());
+            return;
+        }
+        NamedStatement addEntry(m_pDb,
+                "INSERT INTO hotCueBankList_cue(hotCueBankList_id, cue_id, sequenceNo) "
+                "VALUES (:list, :cue, :sequenceNo)");
+        addEntry.bindInt(":list", listId);
+        addEntry.bindInt(":cue", addCue.insertedId());
+        addEntry.bindInt(":sequenceNo", entry.first);
+        if (addEntry.step() != NamedStatement::Result::Done) {
+            failChange(addEntry.error());
             return;
         }
     }

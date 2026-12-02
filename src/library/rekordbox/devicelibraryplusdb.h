@@ -107,6 +107,22 @@ struct DlpPlaylistRef {
 };
 // End of AI-generated text.
 
+// AI-generated (Claude Code). Start of AI-generated text.
+/// Mix Two: one row of the `cue` table, for a bank of a hot cue bank list.
+/// The columns that it does not name are NULL.
+struct DlpCue {
+    qint64 contentId = 0;
+    /// The `kind` column.
+    int kind = 0;
+    std::optional<qint64> colorTableIndex;
+    QString comment;
+    /// The start in microseconds. The row gets the start in 1/150 s too.
+    qint64 inUsec = 0;
+    /// The end of a loop in microseconds; empty for a cue without an end.
+    std::optional<qint64> outUsec;
+};
+// End of AI-generated text.
+
 /// Mix Two: rekordbox's Device Library Plus database of a stick
 /// (PIONEER/rekordbox/exportLibrary.db): a SQLite database in the SQLCipher 4
 /// file format.
@@ -330,6 +346,27 @@ class DeviceLibraryPlusDb {
     /// count: call updateContentCount(). On an error it undoes its changes
     /// and sets lastErrorMessage().
     void removePlaylist(qint64 playlistId, const QList<qint64>& contentIds);
+    // End of AI-generated text.
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// Adds a hot cue bank list, or a folder of lists, after the lists and
+    /// folders with the same parent (0 for the top level). Returns the ID.
+    qint64 addHotCueBankList(const QString& name, qint64 parentId, bool isFolder);
+
+    /// The ID of the first hot cue bank list (or folder, when isFolder is
+    /// true) with this name and this parent.
+    std::optional<qint64> findHotCueBankList(
+            const QString& name, qint64 parentId, bool isFolder);
+
+    /// The image of a hot cue bank list; empty for none.
+    std::optional<qint64> hotCueBankListImage(qint64 listId);
+    void setHotCueBankListImage(qint64 listId, std::optional<qint64> imageId);
+
+    /// Replaces the banks of a hot cue bank list, in one transaction: it
+    /// removes the entries of the list and the cue rows that only they use,
+    /// then adds a cue row and an entry for each bank. The int is the
+    /// sequence number of the entry.
+    void setHotCueBankListCues(qint64 listId, const QList<QPair<int, DlpCue>>& cues);
     // End of AI-generated text.
 
   protected:
