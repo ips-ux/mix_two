@@ -1,6 +1,8 @@
 // AI-generated (Claude Code). Start of AI-generated text.
 #include "library/sidebar/pinnedplaylistmodel.h"
 
+#include <QMimeData>
+
 #include "library/sidebar/pinnedplaylists.h"
 #include "moc_pinnedplaylistmodel.cpp"
 
@@ -123,8 +125,13 @@ Qt::ItemFlags PinnedPlaylistModel::flags(const QModelIndex& index) const {
         // Greyed: the DJ can only unpin it (context menu).
         return Qt::NoItemFlags;
     }
-    return Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsDragEnabled |
+    Qt::ItemFlags flags = Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsDragEnabled |
             Qt::ItemNeverHasChildren;
+    if (m_urlDropFunction) {
+        // Tracks can be dropped on the pin.
+        flags |= Qt::ItemIsDropEnabled;
+    }
+    return flags;
 }
 
 Qt::DropActions PinnedPlaylistModel::supportedDropActions() const {
@@ -199,4 +206,48 @@ void PinnedPlaylistModel::updateSavedPaths() {
     }
 }
 
+
+void PinnedPlaylistModel::setUrlDropFunction(UrlDropFunction drop) {
+    m_urlDropFunction = std::move(drop);
+}
+
+QStringList PinnedPlaylistModel::mimeTypes() const {
+    QStringList types = QAbstractListModel::mimeTypes();
+    types.append(QStringLiteral("text/uri-list"));
+    return types;
+}
+
+QModelIndex PinnedPlaylistModel::urlDropTarget(
+        const QMimeData* pData, int row, const QModelIndex& parent) const {
+    // Tracks go on a pin row, not between rows.
+    if (!m_urlDropFunction || !pData || !pData->hasUrls() || pData->urls().isEmpty() ||
+            row != -1 || !parent.isValid() || parent.row() >= rowCount() ||
+            isMissing(parent.row())) {
+        return QModelIndex();
+    }
+    return sourceIndex(parent.row());
+}
+
+bool PinnedPlaylistModel::canDropMimeData(const QMimeData* pData,
+        Qt::DropAction action,
+        int row,
+        int column,
+        const QModelIndex& parent) const {
+    if (pData && pData->hasUrls()) {
+        return urlDropTarget(pData, row, parent).isValid();
+    }
+    return QAbstractListModel::canDropMimeData(pData, action, row, column, parent);
+}
+
+bool PinnedPlaylistModel::dropMimeData(const QMimeData* pData,
+        Qt::DropAction action,
+        int row,
+        int column,
+        const QModelIndex& parent) {
+    if (pData && pData->hasUrls()) {
+        const QModelIndex target = urlDropTarget(pData, row, parent);
+        return target.isValid() && m_urlDropFunction(target, pData->urls());
+    }
+    return QAbstractListModel::dropMimeData(pData, action, row, column, parent);
+}
 // End of AI-generated text.

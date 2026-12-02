@@ -1,8 +1,12 @@
 // AI-generated (Claude Code). Start of AI-generated text.
 #include "library/sidebar/sidebarlevelmodel.h"
 
+#include <QMimeData>
+
 #include "library/sidebar/sidebarbreadcrumb.h"
+#include "library/sidebar/sidebarexport.h"
 #include "library/sidebar/sidebarpath.h"
+#include "library/sidebarmodel.h"
 #include "moc_sidebarlevelmodel.cpp"
 
 SidebarLevelModel::SidebarLevelModel(QAbstractItemModel* pSource, QObject* pParent)
@@ -182,8 +186,16 @@ Qt::ItemFlags SidebarLevelModel::flags(const QModelIndex& index) const {
         return Qt::NoItemFlags;
     }
     // Rename happens through the feature (F2), not by an editor in the list.
-    return (m_pSource->flags(source) & ~Qt::ItemIsEditable) |
+    Qt::ItemFlags flags = (m_pSource->flags(source) & ~Qt::ItemIsEditable) |
             Qt::ItemIsEnabled | Qt::ItemIsSelectable;
+    if (m_dragIdFunction && !m_dragIdFunction(source).isEmpty()) {
+        flags |= Qt::ItemIsDragEnabled;
+    }
+    if (m_nodeDropFunction) {
+        // The drop function says per item whether it takes the drag.
+        flags |= Qt::ItemIsDropEnabled;
+    }
+    return flags;
 }
 
 bool SidebarLevelModel::isOpenParent(const QModelIndex& sourceParent) const {
@@ -335,4 +347,107 @@ int SidebarLevelModel::knobRow() const {
     return m_knobRow;
 }
 
+
+void SidebarLevelModel::setNodeDragFunctions(DragIdFunction dragId, NodeDropFunction drop) {
+    m_dragIdFunction = std::move(dragId);
+    m_nodeDropFunction = std::move(drop);
+}
+
+QStringList SidebarLevelModel::mimeTypes() const {
+    if (!m_dragIdFunction && !m_nodeDropFunction) {
+        return QAbstractListModel::mimeTypes();
+    }
+    return {QString::fromLatin1(SidebarModel::kNodeMimeType)};
+}
+
+QMimeData* SidebarLevelModel::mimeData(const QModelIndexList& indexes) const {
+    if (!m_dragIdFunction) {
+        return nullptr;
+    }
+    QStringList nodeIds;
+    for (const QModelIndex& index : indexes) {
+        if (!index.isValid() || index.model() != this || isMoreRow(index.row())) {
+            continue;
+        }
+        const QModelIndex source = sourceIndex(index.row());
+        const QString dragId = source.isValid() ? m_dragIdFunction(source) : QString();
+        if (!dragId.isEmpty() && !nodeIds.contains(dragId)) {
+            nodeIds.append(dragId);
+        }
+    }
+    if (nodeIds.isEmpty()) {
+        return nullptr;
+    }
+    auto* pData = new QMimeData();
+    pData->setData(QString::fromLatin1(SidebarModel::kNodeMimeType),
+            sidebarexport::encodeNodeIds(nodeIds));
+    return pData;
+}
+
+Qt::DropActions SidebarLevelModel::supportedDragActions() const {
+    return m_dragIdFunction ? Qt::MoveAction : Qt::IgnoreAction;
+}
+
+Qt::DropActions SidebarLevelModel::supportedDropActions() const {
+    return m_nodeDropFunction ? Qt::MoveAction : Qt::IgnoreAction;
+}
+
+QModelIndex SidebarLevelModel::nodeDropTarget(const QMimeData* pData,
+        int row,
+        const QModelIndex& parent,
+        QStringList* pNodeIds) const {
+    const QString format = QString::fromLatin1(SidebarModel::kNodeMimeType);
+    // Items go on a row, not between rows (no drop to the top level yet).
+    if (!m_nodeDropFunction || !pData || !pData->hasFormat(format) || row != -1 ||
+            !parent.isValid() || parent.model() != this || isMoreRow(parent.row())) {
+        return QModelIndex();
+    }
+    *pNodeIds = sidebarexport::decodeNodeIds(pData->data(format));
+    if (pNodeIds->isEmpty()) {
+        return QModelIndex();
+    }
+    return sourceIndex(parent.row());
+}
+
+bool SidebarLevelModel::canDropMimeData(const QMimeData* pData,
+        Qt::DropAction action,
+        int row,
+        int column,
+        const QModelIndex& parent) const {
+    Q_UNUSED(action);
+    Q_UNUSED(column);
+    QStringList nodeIds;
+    const QModelIndex target = nodeDropTarget(pData, row, parent, &nodeIds);
+    if (!target.isValid()) {
+        return false;
+    }
+    for (const QString& nodeId : std::as_const(nodeIds)) {
+        if (!m_nodeDropFunction(target, nodeId, false)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool SidebarLevelModel::dropMimeData(const QMimeData* pData,
+        Qt::DropAction action,
+        int row,
+        int column,
+        const QModelIndex& parent) {
+    Q_UNUSED(action);
+    Q_UNUSED(column);
+    QStringList nodeIds;
+    // A persistent index: each move changes the source model.
+    const QPersistentModelIndex target = nodeDropTarget(pData, row, parent, &nodeIds);
+    bool moved = false;
+    for (const QString& nodeId : std::as_const(nodeIds)) {
+        if (!target.isValid()) {
+            break;
+        }
+        if (m_nodeDropFunction(target, nodeId, true)) {
+            moved = true;
+        }
+    }
+    return moved;
+}
 // End of AI-generated text.

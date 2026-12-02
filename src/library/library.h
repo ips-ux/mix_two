@@ -30,6 +30,8 @@ class KeyboardEventFilter;
 class MixxxLibraryFeature;
 class PlayerManager;
 class PinnedPlaylists;
+class PlaylistExportControls;
+class SetlogFeature;
 class PlaylistFeature;
 class RecordingManager;
 class SidebarModel;
@@ -216,6 +218,11 @@ class Library: public QObject {
     void exportPlaylistToDevice(int playlistId);
     void exportTracksToDevice(const QList<TrackId>& trackIds);
     // AI-generated (Claude Code). Start of AI-generated text.
+    /// The export dialog with the stick at `stickRoot` and the playlists
+    /// chosen (a drop on a stick header, "Export to device > <stick>").
+    void exportPlaylistsToStick(const QList<int>& playlistIds, const QString& stickRoot);
+    // End of AI-generated text.
+    // AI-generated (Claude Code). Start of AI-generated text.
     /// Mix Two wrote the library of the stick at `root` (an export or the
     /// update to Device Library Plus). The stick view reads it again.
     void stickLibraryChanged(const QString& root);
@@ -287,5 +294,8 @@ class Library: public QObject {
     // AI-generated (Claude Code). Start of AI-generated text.
     /// Mix Two: the Hot Cue Banks button at the bottom of the sidebar.
     std::unique_ptr<ControlPushButton> m_pShowHotCueBanks;
+    /// Mix Two: the button "Export playlist to device" above the track list.
+    std::unique_ptr<PlaylistExportControls> m_pPlaylistExportControls;
+    QPointer<SetlogFeature> m_pSetlogFeature;
     // End of AI-generated text.
 };

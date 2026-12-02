@@ -30,7 +30,10 @@ PinnedPlaylists::PinnedPlaylists(UserSettingsPointer pConfig,
 PinnedPlaylists::~PinnedPlaylists() = default;
 
 bool PinnedPlaylists::canPin(const SidebarPath& path) const {
-    return path.depth() >= 2 && path.steps().first().key == m_playlistRootKey;
+    if (path.depth() < 2) {
+        return false;
+    }
+    return rootKeys().contains(path.steps().first().key);
 }
 
 QList<SidebarPath> PinnedPlaylists::pins() const {
@@ -138,4 +141,21 @@ void PinnedPlaylists::save() const {
     m_pConfig->setValue(kPinnedPlaylistsConfigKey, entries.join(kPinSeparator));
 }
 
+void PinnedPlaylists::setRootKeys(const QStringList& rootKeys) {
+    if (rootKeys == this->rootKeys()) {
+        return;
+    }
+    m_rootKeys = rootKeys;
+    // Pins below a root that was not allowed at the start were skipped by
+    // load(): read them again.
+    load();
+    emit changed();
+}
+
+QStringList PinnedPlaylists::rootKeys() const {
+    if (m_rootKeys.isEmpty()) {
+        return QStringList{m_playlistRootKey};
+    }
+    return m_rootKeys;
+}
 // End of AI-generated text.

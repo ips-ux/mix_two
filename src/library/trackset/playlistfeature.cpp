@@ -190,7 +190,9 @@ void PlaylistFeature::onRightClickChild(
     menu.addAction(m_pImportPlaylistAction);
     menu.addAction(m_pExportPlaylistAction);
     menu.addAction(m_pExportTrackFilesAction);
-    menu.addAction(m_pExportPlaylistToDeviceAction);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    addExportToDeviceMenu(&menu, playlistId);
+    // End of AI-generated text.
 #ifdef __ENGINEPRIME__
     menu.addAction(m_pExportPlaylistToEngineAction);
 #endif

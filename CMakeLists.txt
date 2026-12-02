@@ -1510,6 +1510,7 @@ add_library(
   src/library/libraryviewprefs.cpp
   src/library/library.cpp
   src/library/librarycontrol.cpp
+  src/library/playlistexportcontrols.cpp
   src/library/libraryfeature.cpp
   src/library/librarytablemodel.cpp
   src/library/loadprompt.cpp
@@ -1569,6 +1570,7 @@ add_library(
   src/library/sidebar/pinnedplaylistmodel.cpp
   src/library/sidebar/pinnedplaylists.cpp
   src/library/sidebar/sidebarbreadcrumb.cpp
+  src/library/sidebar/sidebarexport.cpp
   src/library/sidebar/sidebarknob.cpp
   src/library/sidebar/sidebarlevelmodel.cpp
   src/library/sidebar/sidebarpages.cpp
@@ -3173,6 +3175,7 @@ if(BUILD_TESTING)
     src/test/previewclick_test.cpp
     src/test/previewstart_test.cpp
     src/test/drillinsidebar_test.cpp
+    src/test/deviceexportsidebar_test.cpp
     src/test/sidebarlabel_test.cpp
     src/test/portmidicontroller_test.cpp
     src/test/portmidienumeratortest.cpp

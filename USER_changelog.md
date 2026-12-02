@@ -116,6 +116,28 @@ old tags on the stick.
 <!-- End of AI-generated text. -->
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Drill-in sidebar: export to a stick
+
+Drag a playlist or a folder from the drill-in sidebar. Each stick header then
+shows a second line, "Drop to export". Drop on a stick header to open the
+export with that stick and the playlists. A folder exports its playlists. Hold
+Shift or Ctrl to select more than one playlist. Nothing goes to the stick
+before you push Export.
+
+Right-click a playlist or a History list and select "Export to device". The
+submenu shows each connected stick, then "Choose...". The menu entry "Export
+to a USB stick" of a single playlist is now this submenu.
+
+A playlist or a History list in the track list shows the button "Export
+playlist to device" above the track list. Push it to open the export with
+that playlist.
+
+Drag a playlist or a folder onto a folder in the drill-in sidebar to move it
+into the folder. Drop tracks on a pinned playlist to add them to it. You can
+now pin History lists.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Drill-in sidebar: jump box, pinned playlists, Library and Categories
 
 With the drill-in sidebar, the top row has two selections: Library and

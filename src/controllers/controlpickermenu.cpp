@@ -974,6 +974,13 @@ ControlPickerMenu::ControlPickerMenu(QWidget* pParent)
             tr("Add to Auto DJ Queue (replace)"),
             tr("Replace Auto DJ Queue with selected tracks"),
             pLibraryMenu);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    addLibraryControl("export_playlist_to_device",
+            tr("Export playlist to device"),
+            tr("Opens the export to a USB stick with the playlist that the track list "
+               "shows"),
+            pLibraryMenu);
+    // End of AI-generated text.
     pLibraryMenu->addSeparator();
     // Search box
     addLibraryControl("search_history_next",

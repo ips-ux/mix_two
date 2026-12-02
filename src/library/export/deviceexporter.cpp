@@ -464,4 +464,20 @@ void DeviceExporter::startExportJob(
     pJob->start();
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+void DeviceExporter::slotRequestExportToStick(
+        const QList<int>& playlistIds, const QString& stickRoot) {
+    // The same dialog as the menu entries: nothing is exported before the
+    // user pushes Export, so the check of the stick changes stays first.
+    if (m_pJob && m_pJob->isRunning()) {
+        qDebug() << "Device Library Plus export: an export runs already";
+        return;
+    }
+    requestExportWithOptionalInitialSelection(std::nullopt, std::nullopt, QList<TrackId>());
+    if (m_pDialog) {
+        m_pDialog->setInitialStickAndPlaylists(stickRoot, playlistIds);
+    }
+}
+// End of AI-generated text.
+
 } // namespace mixxx

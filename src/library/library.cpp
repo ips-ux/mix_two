@@ -13,6 +13,9 @@
 #include "controllers/keyboard/keyboardeventfilter.h"
 #include "library/analysis/analysisfeature.h"
 #include "library/autodj/autodjfeature.h"
+#include "library/playlistexportcontrols.h"
+#include "library/playlisttablemodel.h"
+#include "library/sidebar/sidebarexport.h"
 #include "library/banshee/bansheefeature.h"
 #include "library/browse/browsefeature.h"
 #include "library/dateformatbroadcaster.h"
@@ -100,6 +103,16 @@ Library::Library(
     // End of AI-generated text.
 
     // AI-generated (Claude Code). Start of AI-generated text.
+    // The button "Export playlist to device" shows while a playlist or a
+    // history list is in the track list.
+    m_pPlaylistExportControls = std::make_unique<PlaylistExportControls>();
+    connect(m_pPlaylistExportControls.get(),
+            &PlaylistExportControls::exportPlaylistRequested,
+            this,
+            &Library::exportPlaylistToDevice);
+    // End of AI-generated text.
+
+    // AI-generated (Claude Code). Start of AI-generated text.
     // The Hot Cue Banks button of the skin opens the Hot Cue Banks view.
     m_pShowHotCueBanks = std::make_unique<ControlPushButton>(
             ConfigKey(QStringLiteral("[Library]"), QStringLiteral("show_hot_cue_banks")));
@@ -166,6 +179,13 @@ Library::Library(
             this,
             &Library::exportPlaylistToDevice, // signal-to-signal
             Qt::DirectConnection);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    connect(m_pPlaylistFeature,
+            &PlaylistFeature::exportPlaylistsToStick,
+            this,
+            &Library::exportPlaylistsToStick, // signal-to-signal
+            Qt::DirectConnection);
+    // End of AI-generated text.
 
     m_pCrateFeature = make_parented<CrateFeature>(this, m_pConfig);
     addFeature(m_pCrateFeature);
@@ -214,7 +234,21 @@ Library::Library(
 
     addFeature(new RecordingFeature(this, m_pConfig, pRecordingManager));
 
-    addFeature(new SetlogFeature(this, UserSettingsPointer(m_pConfig)));
+    // AI-generated (Claude Code). Start of AI-generated text.
+    m_pSetlogFeature = new SetlogFeature(this, UserSettingsPointer(m_pConfig));
+    addFeature(m_pSetlogFeature);
+    // History lists export to a stick as playlists do.
+    connect(m_pSetlogFeature,
+            &BasePlaylistFeature::exportPlaylistToDevice,
+            this,
+            &Library::exportPlaylistToDevice, // signal-to-signal
+            Qt::DirectConnection);
+    connect(m_pSetlogFeature,
+            &BasePlaylistFeature::exportPlaylistsToStick,
+            this,
+            &Library::exportPlaylistsToStick, // signal-to-signal
+            Qt::DirectConnection);
+    // End of AI-generated text.
 
     m_pAnalysisFeature = make_parented<AnalysisFeature>(this, m_pConfig);
     connect(m_pPlaylistFeature,
@@ -511,9 +545,40 @@ void Library::bindSidebarWidget(WDrillSidebar* pSidebarWidget) {
     // the drill-in sidebar is on.
     if (!m_pPinnedPlaylists) {
         m_pPinnedPlaylists = new PinnedPlaylists(m_pConfig, QStringLiteral("playlist"), this);
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // History lists can be pinned too.
+        m_pPinnedPlaylists->setRootKeys({QStringLiteral("playlist"), QStringLiteral("history")});
+        // End of AI-generated text.
     }
     pSidebarWidget->setPinnedPlaylists(m_pPinnedPlaylists, m_pConfig);
-    m_pPlaylistFeature->setPinStateFunction([this](const QModelIndex& index) {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Export from the sidebar: a dragged folder exports its playlists; a
+    // drop on a stick header and the menu "Export to device" open the export
+    // dialog with the stick and the playlists chosen.
+    pSidebarWidget->setFolderPlaylistsFunction([this](int folderId) {
+        return m_pTrackCollectionManager
+                ? m_pTrackCollectionManager->internalCollection()
+                          ->getPlaylistDAO()
+                          .getPlaylistIdsInFolder(folderId)
+                : QList<int>();
+    });
+    connect(pSidebarWidget,
+            &WDrillSidebar::exportToStickRequested,
+            this,
+            &Library::exportPlaylistsToStick, // signal-to-signal
+            Qt::UniqueConnection);
+    const QPointer<WDrillSidebar> pSidebar(pSidebarWidget);
+    const auto stickList = [pSidebar]() {
+        return pSidebar && pSidebar->sections()
+                ? sidebarexport::connectedSticks(*pSidebar->sections())
+                : QList<sidebarexport::StickTarget>();
+    };
+    m_pPlaylistFeature->setStickListFunction(stickList);
+    if (m_pSetlogFeature) {
+        m_pSetlogFeature->setStickListFunction(stickList);
+    }
+    // End of AI-generated text.
+    const auto pinState = [this](const QModelIndex& index) {
         if (!m_pPinnedPlaylists) {
             return -1;
         }
@@ -525,12 +590,23 @@ void Library::bindSidebarWidget(WDrillSidebar* pSidebarWidget) {
             return -1;
         }
         return m_pPinnedPlaylists->isPinned(path) ? 1 : 0;
-    });
+    };
+    m_pPlaylistFeature->setPinStateFunction(pinState);
     connect(m_pPlaylistFeature.get(),
             &BasePlaylistFeature::pinPlaylistRequested,
             this,
             &Library::slotPinPlaylistRequested,
             Qt::UniqueConnection);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    if (m_pSetlogFeature) {
+        m_pSetlogFeature->setPinStateFunction(pinState);
+        connect(m_pSetlogFeature.data(),
+                &BasePlaylistFeature::pinPlaylistRequested,
+                this,
+                &Library::slotPinPlaylistRequested,
+                Qt::UniqueConnection);
+    }
+    // End of AI-generated text.
     pSidebarWidget->setSidebarModel(m_pSidebarModel);
     connect(m_pSidebarModel,
             &SidebarModel::selectIndex,
@@ -736,6 +812,16 @@ void Library::slotShowTrackModel(QAbstractItemModel* model) {
     VERIFY_OR_DEBUG_ASSERT(trackModel) {
         return;
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // One playlist (not a folder) in the track list: the export button shows.
+    if (m_pPlaylistExportControls) {
+        const auto* pPlaylistModel = qobject_cast<PlaylistTableModel*>(model);
+        m_pPlaylistExportControls->setSelectedPlaylist(
+                pPlaylistModel && !pPlaylistModel->isFolderView()
+                        ? pPlaylistModel->getPlaylist()
+                        : -1);
+    }
+    // End of AI-generated text.
     emit showTrackModel(model);
     emit switchToView(m_sTrackViewName);
     emit restoreSearch(trackModel->currentSearch());
@@ -743,6 +829,11 @@ void Library::slotShowTrackModel(QAbstractItemModel* model) {
 
 void Library::slotSwitchToView(const QString& view) {
     // qDebug() << "Library::slotSwitchToView" << view;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    if (m_pPlaylistExportControls && view != m_sTrackViewName) {
+        m_pPlaylistExportControls->setSelectedPlaylist(-1);
+    }
+    // End of AI-generated text.
     emit switchToView(view);
 }
 

@@ -25,6 +25,7 @@
 #include <QPointer>
 #include <QWidget>
 
+#include "library/sidebar/sidebarexport.h"
 #include "library/library_decl.h"
 #include "preferences/usersettings.h"
 #include "widget/wbasewidget.h"
@@ -65,6 +66,10 @@ class WDrillSidebar : public QWidget, public WBaseWidget {
     void setSlideDurationMs(int durationMs);
     // Installs `pFilter` on the list of every section (also later ones).
     void installListEventFilter(QObject* pFilter);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Lets a dragged folder export its playlists to a stick.
+    void setFolderPlaylistsFunction(sidebarexport::FolderPlaylistsFunction folderPlaylists);
+    // End of AI-generated text.
 
     // The key that finds a sidebar item again after a feature rebuilds its
     // tree: the icon name of a feature root, the item data of a child (a
@@ -118,6 +123,10 @@ class WDrillSidebar : public QWidget, public WBaseWidget {
     void rightClicked(const QPoint& globalPos, const QModelIndex& index);
     void renameItem(const QModelIndex& index);
     void deleteItem(const QModelIndex& index);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Playlists were dropped on the header of the stick at `stickRoot`.
+    void exportToStickRequested(const QList<int>& playlistIds, const QString& stickRoot);
+    // End of AI-generated text.
     FocusWidget setLibraryFocus(FocusWidget newFocus,
             Qt::FocusReason focusReason = Qt::OtherFocusReason);
 
@@ -168,6 +177,16 @@ class WDrillSidebar : public QWidget, public WBaseWidget {
     bool hasFocusInside() const;
     // Gives the focus to the list of `pSection` when it shows.
     void keepFocusIn(WSidebarSection* pSection);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // A drag of sidebar items starts in a list / ends.
+    void beginNodeDrag(const QStringList& nodeIds);
+    void endNodeDrag();
+    // The section whose header is `pObject`, else -1.
+    int sectionOfHeader(const QObject* pObject) const;
+    bool headerDragEvent(int section, QEvent* pEvent);
+    void slotSticksShownChanged(bool shown);
+    void slotDropHighlightChanged(int section);
+    // End of AI-generated text.
 
     QPointer<SidebarModel> m_pModel;
     SidebarSections* m_pSections = nullptr;
@@ -194,6 +213,12 @@ class WDrillSidebar : public QWidget, public WBaseWidget {
     SidebarKnob* m_pKnob = nullptr;
     QTimer* m_pKnobTimer = nullptr;
     QColor m_knobColor = QColor(0x4f, 0xc3, 0xf7);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    SidebarDragState* m_pDragState = nullptr;
+    sidebarexport::FolderPlaylistsFunction m_folderPlaylists;
+    // The source of a track drag that is dropped on a pin.
+    QPointer<QObject> m_pPinDropSource;
+    // End of AI-generated text.
 };
 
 // End of AI-generated text.

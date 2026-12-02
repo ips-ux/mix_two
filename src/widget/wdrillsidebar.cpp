@@ -6,7 +6,9 @@
 #include <QButtonGroup>
 #include <QContextMenuEvent>
 #include <QDragMoveEvent>
+#include <QDrag>
 #include <QDropEvent>
+#include <QMimeData>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
@@ -198,11 +200,14 @@ class WDrillSidebarListView : public QListView {
               m_pSidebar(pSidebar),
               m_pSection(pSection) {
         setObjectName(QStringLiteral("SidebarLevelList"));
-        setSelectionMode(QAbstractItemView::SingleSelection);
+        // Shift / Ctrl select several playlists for a drag to a stick.
+        setSelectionMode(QAbstractItemView::ExtendedSelection);
         setEditTriggers(QAbstractItemView::NoEditTriggers);
         setUniformItemSizes(true);
+        setDragEnabled(true);
         setAcceptDrops(true);
-        setDragDropMode(QAbstractItemView::DropOnly);
+        setDragDropMode(QAbstractItemView::DragDrop);
+        setDefaultDropAction(Qt::MoveAction);
         setDropIndicatorShown(true);
         setMinimumHeight(0);
     }
@@ -273,8 +278,45 @@ class WDrillSidebarListView : public QListView {
         emit m_pSidebar->rightClicked(pEvent->globalPos(), source);
     }
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The drag of the selected playlists and folders: into a folder of a
+    // list, or onto a stick header (export).
+    void startDrag(Qt::DropActions supportedActions) override {
+        Q_UNUSED(supportedActions);
+        QMimeData* pData = model() ? model()->mimeData(selectedIndexes()) : nullptr;
+        if (!pData) {
+            return;
+        }
+        m_pSidebar->beginNodeDrag(sidebarexport::decodeNodeIds(pData->data(nodeFormat())));
+        auto* pDrag = new QDrag(this);
+        pDrag->setMimeData(pData);
+        // The level model moves the items itself: the view removes no row.
+        pDrag->exec(Qt::MoveAction | Qt::CopyAction, Qt::MoveAction);
+        m_pSidebar->endNodeDrag();
+    }
+
+    static QString nodeFormat() {
+        return QString::fromLatin1(SidebarModel::kNodeMimeType);
+    }
+
+    bool isNodeDrag(const QDropEvent* pEvent) const {
+        const auto* pSourceWidget = qobject_cast<const QWidget*>(pEvent->source());
+        return pEvent->mimeData()->hasFormat(nodeFormat()) && pSourceWidget &&
+                m_pSidebar->isAncestorOf(pSourceWidget);
+    }
+
+    bool acceptsNodes(const QDropEvent* pEvent) const {
+        return model() &&
+                model()->canDropMimeData(pEvent->mimeData(),
+                        Qt::MoveAction,
+                        -1,
+                        -1,
+                        indexAt(pEvent->position().toPoint()));
+    }
+    // End of AI-generated text.
+
     void dragEnterEvent(QDragEnterEvent* pEvent) override {
-        if (pEvent->mimeData()->hasUrls()) {
+        if (pEvent->mimeData()->hasUrls() || isNodeDrag(pEvent)) {
             pEvent->acceptProposedAction();
         } else {
             pEvent->ignore();
@@ -282,6 +324,15 @@ class WDrillSidebarListView : public QListView {
     }
 
     void dragMoveEvent(QDragMoveEvent* pEvent) override {
+        if (isNodeDrag(pEvent)) {
+            if (acceptsNodes(pEvent)) {
+                pEvent->setDropAction(Qt::MoveAction);
+                pEvent->accept();
+            } else {
+                pEvent->ignore();
+            }
+            return;
+        }
         const QModelIndex source = sourceAt(pEvent->position().toPoint());
         if (m_pSidebar->m_pModel && source.isValid() &&
                 m_pSidebar->m_pModel->dragMoveAccept(source, pEvent->mimeData()->urls())) {
@@ -292,6 +343,21 @@ class WDrillSidebarListView : public QListView {
     }
 
     void dropEvent(QDropEvent* pEvent) override {
+        if (isNodeDrag(pEvent)) {
+            if (model() &&
+                    model()->dropMimeData(pEvent->mimeData(),
+                            Qt::MoveAction,
+                            -1,
+                            -1,
+                            indexAt(pEvent->position().toPoint()))) {
+                // Accepted as a copy: the drag source must not remove rows.
+                pEvent->setDropAction(Qt::CopyAction);
+                pEvent->accept();
+            } else {
+                pEvent->ignore();
+            }
+            return;
+        }
         const QModelIndex source = sourceAt(pEvent->position().toPoint());
         if (m_pSidebar->m_pModel && source.isValid() &&
                 m_pSidebar->m_pModel->dropAccept(
@@ -357,6 +423,9 @@ class WDrillSidebarPinList : public QListView {
     void dragEnterEvent(QDragEnterEvent* pEvent) override {
         if (pEvent->source() == this) {
             QListView::dragEnterEvent(pEvent);
+        } else if (pEvent->mimeData()->hasUrls()) {
+            // Tracks for the playlist of a pin.
+            pEvent->acceptProposedAction();
         } else {
             pEvent->ignore();
         }
@@ -365,12 +434,36 @@ class WDrillSidebarPinList : public QListView {
     void dragMoveEvent(QDragMoveEvent* pEvent) override {
         if (pEvent->source() == this) {
             QListView::dragMoveEvent(pEvent);
+        } else if (model() && pEvent->mimeData()->hasUrls() &&
+                model()->canDropMimeData(pEvent->mimeData(),
+                        Qt::CopyAction,
+                        -1,
+                        -1,
+                        indexAt(pEvent->position().toPoint()))) {
+            pEvent->setDropAction(Qt::CopyAction);
+            pEvent->accept();
         } else {
             pEvent->ignore();
         }
     }
 
     void dropEvent(QDropEvent* pEvent) override {
+        if (pEvent->source() != this && model() && pEvent->mimeData()->hasUrls()) {
+            m_pSidebar->m_pPinDropSource = pEvent->source();
+            const bool dropped = model()->dropMimeData(pEvent->mimeData(),
+                    Qt::CopyAction,
+                    -1,
+                    -1,
+                    indexAt(pEvent->position().toPoint()));
+            m_pSidebar->m_pPinDropSource = nullptr;
+            if (dropped) {
+                pEvent->setDropAction(Qt::CopyAction);
+                pEvent->accept();
+            } else {
+                pEvent->ignore();
+            }
+            return;
+        }
         if (pEvent->source() != this || !model()) {
             pEvent->ignore();
             return;
@@ -589,6 +682,22 @@ void WDrillSidebar::updatePins() {
 }
 
 bool WDrillSidebar::eventFilter(QObject* pObject, QEvent* pEvent) {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    switch (pEvent->type()) {
+    case QEvent::DragEnter:
+    case QEvent::DragMove:
+    case QEvent::DragLeave:
+    case QEvent::Drop: {
+        const int section = sectionOfHeader(pObject);
+        if (section >= 0) {
+            return headerDragEvent(section, pEvent);
+        }
+        break;
+    }
+    default:
+        break;
+    }
+    // End of AI-generated text.
     if (pEvent->type() != QEvent::KeyPress ||
             (pObject != m_pJumpBox && pObject != m_pJumpResults)) {
         return QWidget::eventFilter(pObject, pEvent);
@@ -631,6 +740,100 @@ bool WDrillSidebar::eventFilter(QObject* pObject, QEvent* pEvent) {
     return QWidget::eventFilter(pObject, pEvent);
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+void WDrillSidebar::setFolderPlaylistsFunction(
+        sidebarexport::FolderPlaylistsFunction folderPlaylists) {
+    m_folderPlaylists = std::move(folderPlaylists);
+    if (m_pDragState) {
+        m_pDragState->setFolderPlaylistsFunction(m_folderPlaylists);
+    }
+}
+
+void WDrillSidebar::beginNodeDrag(const QStringList& nodeIds) {
+    if (m_pDragState) {
+        m_pDragState->begin(nodeIds);
+    }
+}
+
+void WDrillSidebar::endNodeDrag() {
+    if (m_pDragState && m_pDragState->isActive()) {
+        m_pDragState->cancel();
+    }
+}
+
+int WDrillSidebar::sectionOfHeader(const QObject* pObject) const {
+    for (int i = 0; i < m_sectionWidgets.size(); ++i) {
+        if (m_sectionWidgets[i]->pHeader == pObject) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+bool WDrillSidebar::headerDragEvent(int section, QEvent* pEvent) {
+    if (!m_pDragState) {
+        return false;
+    }
+    switch (pEvent->type()) {
+    case QEvent::DragEnter:
+    case QEvent::DragMove: {
+        // QDragEnterEvent is a QDragMoveEvent.
+        auto* pMoveEvent = static_cast<QDragMoveEvent*>(pEvent);
+        if (m_pDragState->isDropTarget(section)) {
+            m_pDragState->hover(section);
+            pMoveEvent->setDropAction(Qt::CopyAction);
+            pMoveEvent->accept();
+        } else {
+            m_pDragState->hover(-1);
+            pMoveEvent->ignore();
+        }
+        return true;
+    }
+    case QEvent::DragLeave:
+        m_pDragState->hover(-1);
+        return true;
+    case QEvent::Drop: {
+        auto* pDropEvent = static_cast<QDropEvent*>(pEvent);
+        if (m_pDragState->drop(section)) {
+            pDropEvent->setDropAction(Qt::CopyAction);
+            pDropEvent->accept();
+        } else {
+            pDropEvent->ignore();
+        }
+        return true;
+    }
+    default:
+        return false;
+    }
+}
+
+void WDrillSidebar::slotSticksShownChanged(bool shown) {
+    if (!m_pSections) {
+        return;
+    }
+    // Every stick header grows by a line "Drop to export"; the bodies stay.
+    for (int i = 0; i < m_sectionWidgets.size() && i < m_pSections->count(); ++i) {
+        WSidebarSection* pSection = m_sectionWidgets[i];
+        if (pSection->isLibrary) {
+            continue;
+        }
+        const QString label = m_pSections->label(i);
+        pSection->pHeader->setText(
+                shown ? label + QLatin1Char('\n') + tr("Drop to export") : label);
+        setStyleProperty(pSection->pHeader, "dropTarget", shown);
+        if (!shown) {
+            setStyleProperty(pSection->pHeader, "dropHighlight", false);
+        }
+    }
+}
+
+void WDrillSidebar::slotDropHighlightChanged(int section) {
+    for (int i = 0; i < m_sectionWidgets.size(); ++i) {
+        setStyleProperty(m_sectionWidgets[i]->pHeader, "dropHighlight", i == section);
+    }
+}
+// End of AI-generated text.
+
 WDrillSidebar::~WDrillSidebar() {
     qDeleteAll(m_sectionWidgets);
 }
@@ -663,6 +866,23 @@ void WDrillSidebar::setSidebarModel(SidebarModel* pModel) {
     m_pSections = new SidebarSections(pModel, keyOfIndex, this);
     m_pSections->setStickParentKey(kStickParentKey);
     m_pSections->setLibrary(tr("Library"), kPrimaryFeatureKeys, tr("More"));
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // A drag of playlists opens the stick headers as drop targets.
+    m_pDragState = new SidebarDragState(m_pSections, this);
+    m_pDragState->setFolderPlaylistsFunction(m_folderPlaylists);
+    connect(m_pDragState,
+            &SidebarDragState::sticksShownChanged,
+            this,
+            &WDrillSidebar::slotSticksShownChanged);
+    connect(m_pDragState,
+            &SidebarDragState::highlightChanged,
+            this,
+            &WDrillSidebar::slotDropHighlightChanged);
+    connect(m_pDragState,
+            &SidebarDragState::exportToStickRequested,
+            this,
+            &WDrillSidebar::exportToStickRequested);
+    // End of AI-generated text.
     connect(m_pSections,
             &SidebarSections::sectionsChanged,
             this,
@@ -750,6 +970,13 @@ void WDrillSidebar::setSidebarModel(SidebarModel* pModel) {
     // The pins.
     if (m_pPins) {
         m_pPinModel = new PinnedPlaylistModel(m_pPins, pModel, keyOfIndex, this);
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // Tracks dropped on a pin go into its playlist, as on the list.
+        m_pPinModel->setUrlDropFunction([this](const QModelIndex& source,
+                                                const QList<QUrl>& urls) {
+            return m_pModel && m_pModel->dropAccept(source, urls, m_pPinDropSource.data());
+        });
+        // End of AI-generated text.
         m_pPinList->setModel(m_pPinModel);
         connect(m_pPinModel, &QAbstractItemModel::modelReset, this, &WDrillSidebar::updatePins);
         connect(m_pPinModel, &QAbstractItemModel::dataChanged, this, &WDrillSidebar::updatePins);
@@ -884,6 +1111,26 @@ void WDrillSidebar::slotSectionsChanged() {
                 }
             }
             pSection->pLevel = new SidebarLevelModel(m_pModel, pSection->pList);
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // Playlists and folders drag (several at once) and go into a
+            // folder with the rules of the tree.
+            pSection->pLevel->setNodeDragFunctions(
+                    [this](const QModelIndex& source) {
+                        return m_pModel ? m_pModel->dragIdOf(source) : QString();
+                    },
+                    [this](const QModelIndex& target, const QString& dragId, bool commit) {
+                        if (!m_pModel) {
+                            return false;
+                        }
+                        return commit ? m_pModel->dropAcceptNode(target, dragId)
+                                      : m_pModel->dragMoveAcceptNode(target, dragId);
+                    });
+            if (!pSection->isLibrary) {
+                // A stick header takes playlists dropped on it (export).
+                pSection->pHeader->setAcceptDrops(true);
+                pSection->pHeader->installEventFilter(this);
+            }
+            // End of AI-generated text.
             pSection->pList->setModel(pSection->pLevel);
             pSection->pList->setItemDelegate(
                     new WDrillSidebarItemDelegate(this, pSection->pList));

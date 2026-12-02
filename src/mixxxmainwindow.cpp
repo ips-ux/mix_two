@@ -240,6 +240,12 @@ void MixxxMainWindow::initialize() {
             &Library::exportTracksToDevice,
             m_pDeviceExporter.get(),
             &mixxx::DeviceExporter::slotRequestExportWithInitialTracks);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    connect(m_pCoreServices->getLibrary().get(),
+            &Library::exportPlaylistsToStick,
+            m_pDeviceExporter.get(),
+            &mixxx::DeviceExporter::slotRequestExportToStick);
+    // End of AI-generated text.
 
     // AI-generated (Claude Code). Start of AI-generated text.
     // Mix Two: tell the user what an import did. The box does not block the

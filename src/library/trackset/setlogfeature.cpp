@@ -283,9 +283,15 @@ void SetlogFeature::onRightClickChild(const QPoint& globalPos, const QModelIndex
                     m_playlistDao.tracksInPlaylist(m_currentPlaylistId) > 0);
             menu.addAction(m_pStartNewPlaylist);
         }
+        // AI-generated (Claude Code). Start of AI-generated text.
+        addPinToMenu(&menu, index);
+        // End of AI-generated text.
         menu.addSeparator();
         menu.addAction(m_pExportPlaylistAction);
         menu.addAction(m_pExportTrackFilesAction);
+        // AI-generated (Claude Code). Start of AI-generated text.
+        addExportToDeviceMenu(&menu, playlistId);
+        // End of AI-generated text.
     }
 
     menu.exec(globalPos);

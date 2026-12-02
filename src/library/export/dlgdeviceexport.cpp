@@ -466,4 +466,52 @@ QSharedPointer<DeviceLibraryPlusExportRequest> DlgDeviceExport::makeRequest(
 }
 // End of AI-generated text.
 
+// AI-generated (Claude Code). Start of AI-generated text.
+void DlgDeviceExport::setInitialStickAndPlaylists(
+        const QString& stickRoot, const QList<int>& playlistIds) {
+    // The playlists replace the tracks of the track menu and the crates.
+    m_trackIds.clear();
+    updateSelectedTracksRadio();
+    // A playlist made after the last refresh() is not in the list yet.
+    QSet<int> listed;
+    for (int i = 0; i < m_pPlaylistsList->count(); ++i) {
+        listed.insert(m_pPlaylistsList->item(i)->data(Qt::UserRole).toInt());
+    }
+    for (int playlistId : playlistIds) {
+        if (!listed.contains(playlistId)) {
+            populatePlaylistList(m_pPlaylistsList,
+                    *m_pTrackCollectionManager->internalCollection());
+            break;
+        }
+    }
+    clearCratesAndPlaylistsSelection();
+    bool isFirst = true;
+    for (int i = 0; i < m_pPlaylistsList->count(); ++i) {
+        QListWidgetItem* pItem = m_pPlaylistsList->item(i);
+        if (!playlistIds.contains(pItem->data(Qt::UserRole).toInt())) {
+            continue;
+        }
+        if (isFirst) {
+            // setCurrentItem() alone would clear the other selected items.
+            m_pPlaylistsList->setCurrentItem(pItem, QItemSelectionModel::NoUpdate);
+            m_pPlaylistsList->scrollToItem(pItem);
+            isFirst = false;
+        }
+        pItem->setSelected(true);
+    }
+    m_pCratesAndPlaylistsRadio->setChecked(true);
+    if (!stickRoot.isEmpty()) {
+        // As a folder from "Browse...": it stays in the list when it is no
+        // volume root in it.
+        m_browsedFolder = stickRoot;
+        fillStickCombo(stickRoot);
+    }
+    updateModeAndFormat();
+}
+
+QString DlgDeviceExport::selectedStickRoot() const {
+    return currentStickRoot();
+}
+// End of AI-generated text.
+
 } // namespace mixxx

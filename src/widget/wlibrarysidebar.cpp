@@ -8,6 +8,7 @@
 #include <algorithm>
 
 #include "library/library_prefs.h"
+#include "library/sidebar/sidebarexport.h"
 #include "library/sidebarmodel.h"
 #include "moc_wlibrarysidebar.cpp"
 #include "util/defs.h"
@@ -22,7 +23,9 @@ QString sidebarNodeDragId(const QMimeData* pMimeData) {
     if (!pMimeData || !pMimeData->hasFormat(format)) {
         return QString();
     }
-    return QString::fromUtf8(pMimeData->data(format));
+    // The tree moves one item: the first one of the drag.
+    const QStringList dragIds = sidebarexport::decodeNodeIds(pMimeData->data(format));
+    return dragIds.isEmpty() ? QString() : dragIds.first();
 }
 // End of AI-generated text.
 

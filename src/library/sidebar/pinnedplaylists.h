@@ -11,6 +11,7 @@
 #include <QList>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 #include "library/sidebar/sidebarpath.h"
 #include "preferences/usersettings.h"
@@ -30,6 +31,10 @@ class PinnedPlaylists : public QObject {
 
     // True for a path below the Playlists feature root (not the root).
     bool canPin(const SidebarPath& path) const;
+    /// The keys of the feature roots whose lists can be pinned (default: the
+    /// Playlists root only). The History root is added for history lists.
+    void setRootKeys(const QStringList& rootKeys);
+    QStringList rootKeys() const;
 
     QList<SidebarPath> pins() const;
     int count() const;
@@ -56,6 +61,8 @@ class PinnedPlaylists : public QObject {
 
     UserSettingsPointer m_pConfig;
     QString m_playlistRootKey;
+    // Empty: the Playlists root only.
+    QStringList m_rootKeys;
     QList<SidebarPath> m_pins;
 };
 

@@ -7,6 +7,7 @@
 
 #include <QFile>
 #include <QListView>
+#include <QMimeData>
 #include <QSignalSpy>
 #include <QUrl>
 #include <QWidget>
@@ -15,6 +16,8 @@
 
 #include "library/sidebar/pinnedplaylistmodel.h"
 #include "library/sidebar/pinnedplaylists.h"
+#include "library/sidebar/sidebarexport.h"
+#include "library/sidebarmodel.h"
 #include "library/sidebar/sidebarbreadcrumb.h"
 #include "library/sidebar/sidebarknob.h"
 #include "library/sidebar/sidebarpages.h"
@@ -1707,6 +1710,334 @@ TEST(DrillInSidebarPagesTest, TheCategoriesPageShowsAPlaceholderLine) {
 }
 
 // End of AI-generated text.
+
+// ---------------------------------------------------------------------------
+// Export from the sidebar (slice 5): drag data, sticks as drop targets, the
+// "Export to device" menu, the drag of a playlist into a folder, tracks
+// dropped on a pin, history pins.
+
+using sidebarexport::ExportMenuEntry;
+using sidebarexport::StickTarget;
+
+const QString kNodeMime = QString::fromLatin1(SidebarModel::kNodeMimeType);
+
+std::unique_ptr<QMimeData> nodeMime(const QStringList& nodeIds) {
+    auto pData = std::make_unique<QMimeData>();
+    pData->setData(kNodeMime, sidebarexport::encodeNodeIds(nodeIds));
+    return pData;
+}
+
+class DrillInSidebarExportTest : public DrillInSidebarSectionsTest {};
+
+TEST_F(DrillInSidebarExportTest, DragDataHoldsEveryItemInItsOrder) {
+    const QStringList ids = {"playlist:2", "folder:1", "playlist:6"};
+    EXPECT_EQ(ids, sidebarexport::decodeNodeIds(sidebarexport::encodeNodeIds(ids)));
+    EXPECT_EQ(QStringList({"playlist:2", "playlist:6"}),
+            sidebarexport::decodeNodeIds(QByteArray("playlist:2\n\nplaylist:6\n")));
+    EXPECT_TRUE(sidebarexport::decodeNodeIds(QByteArray()).isEmpty());
+}
+
+TEST_F(DrillInSidebarExportTest, PlaylistIdsKeepTheirOrderWithoutFoldersOrRepeats) {
+    EXPECT_EQ((QList<int>{6, 2}),
+            sidebarexport::playlistIdsOfNodes(
+                    {"playlist:6", "folder:1", "playlist:2", "playlist:6", "node:3"}));
+    EXPECT_TRUE(sidebarexport::playlistIdsOfNodes({"folder:1"}).isEmpty());
+}
+
+TEST_F(DrillInSidebarExportTest, ConnectedSticksAreTheStickSectionsInOrder) {
+    addStick(QStringLiteral("STICK_B"), QStringLiteral("F:/"));
+    const QList<StickTarget> sticks = sidebarexport::connectedSticks(*m_pSections);
+    ASSERT_EQ(2, sticks.size());
+    EXPECT_EQ((StickTarget{QStringLiteral("STICK_A"), QStringLiteral("E:/")}), sticks[0]);
+    EXPECT_EQ((StickTarget{QStringLiteral("STICK_B"), QStringLiteral("F:/")}), sticks[1]);
+}
+
+TEST_F(DrillInSidebarExportTest, TheExportMenuHasOneEntryPerStickThenChoose) {
+    const QList<ExportMenuEntry> entries = sidebarexport::exportMenuEntries(
+            {{QStringLiteral("STICK_A"), QStringLiteral("E:/")},
+                    {QStringLiteral("STICK_B"), QStringLiteral("F:/")}});
+    ASSERT_EQ(3, entries.size());
+    EXPECT_EQ((ExportMenuEntry{QStringLiteral("STICK_A"), QStringLiteral("E:/")}), entries[0]);
+    EXPECT_EQ((ExportMenuEntry{QStringLiteral("STICK_B"), QStringLiteral("F:/")}), entries[1]);
+    EXPECT_EQ(QStringLiteral("Choose..."), entries[2].text);
+    EXPECT_TRUE(entries[2].stickRoot.isEmpty());
+}
+
+TEST_F(DrillInSidebarExportTest, WithNoStickTheExportMenuHasOnlyChoose) {
+    const QList<ExportMenuEntry> entries = sidebarexport::exportMenuEntries({});
+    ASSERT_EQ(1, entries.size());
+    EXPECT_EQ(QStringLiteral("Choose..."), entries[0].text);
+    EXPECT_TRUE(entries[0].stickRoot.isEmpty());
+}
+
+TEST_F(DrillInSidebarExportTest, ADragOfAPlaylistOpensTheStickHeadersAsDropTargets) {
+    addStick(QStringLiteral("STICK_B"), QStringLiteral("F:/"));
+    SidebarDragState drag(m_pSections.get());
+    QSignalSpy shown(&drag, &SidebarDragState::sticksShownChanged);
+
+    drag.begin({"playlist:2"});
+
+    EXPECT_TRUE(drag.isActive());
+    EXPECT_TRUE(drag.sticksShown());
+    ASSERT_EQ(1, shown.count());
+    EXPECT_TRUE(shown.at(0).at(0).toBool());
+    EXPECT_FALSE(drag.isDropTarget(0)); // Library
+    EXPECT_TRUE(drag.isDropTarget(1));
+    EXPECT_TRUE(drag.isDropTarget(2));
+    EXPECT_FALSE(drag.isDropTarget(3));
+    EXPECT_FALSE(drag.isDropTarget(-1));
+}
+
+TEST_F(DrillInSidebarExportTest, ADragOfFoldersOnlyOrOfNothingKeepsTheSticksClosed) {
+    SidebarDragState drag(m_pSections.get());
+    QSignalSpy shown(&drag, &SidebarDragState::sticksShownChanged);
+
+    drag.begin({"folder:1"});
+    EXPECT_TRUE(drag.isActive());
+    EXPECT_FALSE(drag.sticksShown());
+    EXPECT_FALSE(drag.isDropTarget(1));
+    drag.cancel();
+
+    drag.begin({});
+    EXPECT_FALSE(drag.isActive());
+    EXPECT_FALSE(drag.sticksShown());
+    EXPECT_EQ(0, shown.count());
+}
+
+TEST_F(DrillInSidebarExportTest, ADraggedFolderOpensTheSticksAndExportsItsPlaylists) {
+    SidebarDragState drag(m_pSections.get());
+    drag.setFolderPlaylistsFunction([](int folderId) {
+        return folderId == 1 ? QList<int>{4, 2} : QList<int>{};
+    });
+    QSignalSpy exportSpy(&drag, &SidebarDragState::exportToStickRequested);
+
+    drag.begin({"folder:1"});
+    EXPECT_TRUE(drag.sticksShown());
+    EXPECT_TRUE(drag.isDropTarget(1));
+    drag.cancel();
+
+    // An empty folder exports nothing.
+    drag.begin({"folder:9"});
+    EXPECT_FALSE(drag.sticksShown());
+    drag.cancel();
+
+    // The folder's playlists at its place, each once.
+    drag.begin({"playlist:2", "folder:1", "playlist:7"});
+    EXPECT_TRUE(drag.drop(1));
+    ASSERT_EQ(1, exportSpy.count());
+    EXPECT_EQ((QList<int>{2, 4, 7}), exportSpy.at(0).at(0).value<QList<int>>());
+}
+
+TEST_F(DrillInSidebarExportTest, HoverHighlightsOnlyAStickHeader) {
+    SidebarDragState drag(m_pSections.get());
+    QSignalSpy highlight(&drag, &SidebarDragState::highlightChanged);
+    drag.begin({"playlist:2"});
+
+    drag.hover(1);
+    EXPECT_EQ(1, drag.highlightedSection());
+    ASSERT_EQ(1, highlight.count());
+    EXPECT_EQ(1, highlight.at(0).at(0).toInt());
+
+    drag.hover(0); // the Library header is no target
+    EXPECT_EQ(-1, drag.highlightedSection());
+    drag.hover(1);
+    drag.hover(-1);
+    EXPECT_EQ(-1, drag.highlightedSection());
+}
+
+TEST_F(DrillInSidebarExportTest, ADropOnAStickAsksForTheExportOfEveryDraggedPlaylist) {
+    SidebarDragState drag(m_pSections.get());
+    QSignalSpy exportSpy(&drag, &SidebarDragState::exportToStickRequested);
+    QSignalSpy shown(&drag, &SidebarDragState::sticksShownChanged);
+    drag.begin({"playlist:2", "folder:1", "playlist:6"});
+    drag.hover(1);
+
+    EXPECT_TRUE(drag.drop(1));
+
+    ASSERT_EQ(1, exportSpy.count());
+    EXPECT_EQ((QList<int>{2, 6}), exportSpy.at(0).at(0).value<QList<int>>());
+    EXPECT_EQ(QStringLiteral("E:/"), exportSpy.at(0).at(1).toString());
+    EXPECT_FALSE(drag.isActive());
+    EXPECT_FALSE(drag.sticksShown());
+    EXPECT_EQ(-1, drag.highlightedSection());
+    ASSERT_EQ(2, shown.count());
+    EXPECT_FALSE(shown.at(1).at(0).toBool());
+}
+
+TEST_F(DrillInSidebarExportTest, ADropOnTheLibraryOrACancelExportsNothing) {
+    SidebarDragState drag(m_pSections.get());
+    QSignalSpy exportSpy(&drag, &SidebarDragState::exportToStickRequested);
+
+    drag.begin({"playlist:2"});
+    EXPECT_FALSE(drag.drop(0));
+    EXPECT_FALSE(drag.isActive());
+
+    drag.begin({"playlist:2"});
+    drag.cancel();
+    EXPECT_FALSE(drag.isActive());
+    EXPECT_FALSE(drag.sticksShown());
+
+    drag.begin({"folder:1"});
+    EXPECT_FALSE(drag.drop(1));
+    EXPECT_EQ(0, exportSpy.count());
+}
+
+TEST_F(DrillInSidebarExportTest, ADropOnAStickThatWasRemovedDuringTheDragExportsNothing) {
+    SidebarDragState drag(m_pSections.get());
+    QSignalSpy exportSpy(&drag, &SidebarDragState::exportToStickRequested);
+    drag.begin({"playlist:2"});
+    ASSERT_TRUE(drag.isDropTarget(1));
+
+    removeStick(QStringLiteral("STICK_A"));
+
+    EXPECT_FALSE(drag.isDropTarget(1));
+    EXPECT_FALSE(drag.drop(1));
+    EXPECT_EQ(0, exportSpy.count());
+}
+
+// The drag of a playlist or folder into a folder in the drill-in list.
+class DrillInSidebarFolderDragTest : public DrillInSidebarTest {
+  protected:
+    struct DropCall {
+        QPersistentModelIndex target;
+        QString dragId;
+        bool commit;
+    };
+
+    void SetUp() override {
+        DrillInSidebarTest::SetUp();
+        m_pLevel = std::make_unique<SidebarLevelModel>(m_pModel.get());
+        m_pLevel->setLevel(find({"Playlists"})); // Folder A, Warmup
+        m_pLevel->setNodeDragFunctions(testKey,
+                [this](const QModelIndex& target, const QString& dragId, bool commit) {
+                    m_calls.push_back(DropCall{target, dragId, commit});
+                    // Only Folder A takes items.
+                    return target.data(Qt::DisplayRole).toString() ==
+                            QStringLiteral("Folder A");
+                });
+    }
+
+    std::unique_ptr<SidebarLevelModel> m_pLevel;
+    std::vector<DropCall> m_calls;
+};
+
+TEST_F(DrillInSidebarFolderDragTest, RowsDragTheirNodeIdsTogether) {
+    ASSERT_EQ(QStringList({"Folder A", "Warmup"}), labelsOf(*m_pLevel));
+    EXPECT_TRUE(m_pLevel->mimeTypes().contains(kNodeMime));
+    EXPECT_TRUE(m_pLevel->flags(m_pLevel->index(1, 0)).testFlag(Qt::ItemIsDragEnabled));
+    EXPECT_TRUE(m_pLevel->flags(m_pLevel->index(0, 0)).testFlag(Qt::ItemIsDropEnabled));
+    EXPECT_TRUE(m_pLevel->supportedDragActions().testFlag(Qt::MoveAction));
+    EXPECT_TRUE(m_pLevel->supportedDropActions().testFlag(Qt::MoveAction));
+
+    std::unique_ptr<QMimeData> pData(
+            m_pLevel->mimeData({m_pLevel->index(0, 0), m_pLevel->index(1, 0)}));
+    ASSERT_TRUE(pData);
+    EXPECT_EQ(QStringList({"node:1", "node:6"}),
+            sidebarexport::decodeNodeIds(pData->data(kNodeMime)));
+}
+
+TEST_F(DrillInSidebarFolderDragTest, ADropOnAFolderRowAsksThenMovesEachItem) {
+    const auto pData = nodeMime({"node:6"});
+    const QModelIndex folderRow = m_pLevel->index(0, 0);
+
+    EXPECT_TRUE(m_pLevel->canDropMimeData(pData.get(), Qt::MoveAction, -1, -1, folderRow));
+    ASSERT_EQ(1u, m_calls.size());
+    EXPECT_EQ(find({"Playlists", "Folder A"}), QModelIndex(m_calls[0].target));
+    EXPECT_EQ(QStringLiteral("node:6"), m_calls[0].dragId);
+    EXPECT_FALSE(m_calls[0].commit);
+
+    EXPECT_TRUE(m_pLevel->dropMimeData(pData.get(), Qt::MoveAction, -1, -1, folderRow));
+    ASSERT_EQ(2u, m_calls.size());
+    EXPECT_TRUE(m_calls[1].commit);
+    EXPECT_EQ(QStringLiteral("node:6"), m_calls[1].dragId);
+}
+
+TEST_F(DrillInSidebarFolderDragTest, ADropBetweenRowsOnARefusingRowOrOfOtherDataFails) {
+    const auto pData = nodeMime({"node:1"});
+    // Between rows: no target item.
+    EXPECT_FALSE(m_pLevel->canDropMimeData(pData.get(), Qt::MoveAction, 1, 0, QModelIndex()));
+    EXPECT_TRUE(m_calls.empty());
+    // Warmup refuses.
+    EXPECT_FALSE(m_pLevel->dropMimeData(
+            pData.get(), Qt::MoveAction, -1, -1, m_pLevel->index(1, 0)));
+    // Tracks are not sidebar items.
+    QMimeData urls;
+    urls.setUrls({QUrl::fromLocalFile(QStringLiteral("C:/a.mp3"))});
+    const size_t before = m_calls.size();
+    EXPECT_FALSE(m_pLevel->canDropMimeData(&urls, Qt::MoveAction, -1, -1, m_pLevel->index(0, 0)));
+    EXPECT_EQ(before, m_calls.size());
+}
+
+// Tracks dropped on a pin; history pins.
+TEST_F(DrillInSidebarPinsTest, DroppingTracksOnAPinAddsThemToItsPlaylist) {
+    PinnedPlaylists pins(m_pConfig);
+    PinnedPlaylistModel model(&pins, m_pModel.get(), sectionsKey);
+    ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Folder A", "House"})));
+    ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Warmup"})));
+    QPersistentModelIndex dropped;
+    QList<QUrl> droppedUrls;
+    model.setUrlDropFunction([&](const QModelIndex& source, const QList<QUrl>& urls) {
+        dropped = source;
+        droppedUrls = urls;
+        return true;
+    });
+    QMimeData data;
+    const QList<QUrl> urls = {QUrl::fromLocalFile(QStringLiteral("C:/a.mp3")),
+            QUrl::fromLocalFile(QStringLiteral("C:/b.mp3"))};
+    data.setUrls(urls);
+
+    EXPECT_TRUE(model.mimeTypes().contains(QStringLiteral("text/uri-list")));
+    EXPECT_TRUE(model.flags(model.index(1, 0)).testFlag(Qt::ItemIsDropEnabled));
+    EXPECT_TRUE(model.canDropMimeData(&data, Qt::CopyAction, -1, -1, model.index(1, 0)));
+    EXPECT_TRUE(model.dropMimeData(&data, Qt::CopyAction, -1, -1, model.index(1, 0)));
+    EXPECT_EQ(find({"Playlists", "Warmup"}), QModelIndex(dropped));
+    EXPECT_EQ(urls, droppedUrls);
+}
+
+TEST_F(DrillInSidebarPinsTest, TracksDroppedBetweenPinsOrOnAMissingPinGoNowhere) {
+    PinnedPlaylists pins(m_pConfig);
+    PinnedPlaylistModel model(&pins, m_pModel.get(), sectionsKey);
+    ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Folder A", "House"})));
+    ASSERT_TRUE(pins.pin(pathOf({"Playlists", "Warmup"})));
+    int calls = 0;
+    model.setUrlDropFunction([&](const QModelIndex&, const QList<QUrl>&) {
+        ++calls;
+        return true;
+    });
+    QMimeData data;
+    data.setUrls({QUrl::fromLocalFile(QStringLiteral("C:/a.mp3"))});
+
+    // Between pins.
+    EXPECT_FALSE(model.dropMimeData(&data, Qt::CopyAction, 1, 0, QModelIndex()));
+    // No tracks in the data.
+    QMimeData empty;
+    EXPECT_FALSE(model.dropMimeData(&empty, Qt::CopyAction, -1, -1, model.index(1, 0)));
+    // House is gone: its pin is greyed and takes nothing.
+    m_pModel->removeRows(0, 1, find({"Playlists", "Folder A"}));
+    ASSERT_TRUE(model.isMissing(0));
+    EXPECT_FALSE(model.flags(model.index(0, 0)).testFlag(Qt::ItemIsDropEnabled));
+    EXPECT_FALSE(model.dropMimeData(&data, Qt::CopyAction, -1, -1, model.index(0, 0)));
+    EXPECT_EQ(0, calls);
+}
+
+TEST_F(DrillInSidebarPinsTest, HistoryListsCanBePinnedWhenHistoryIsARootKey) {
+    PinnedPlaylists pins(m_pConfig);
+    const SidebarPath historyList = pathOf({"History", "2026-12-01"});
+    EXPECT_FALSE(pins.canPin(historyList)); // default: Playlists only
+
+    pins.setRootKeys({QStringLiteral("playlist"), QStringLiteral("history")});
+    EXPECT_EQ(QStringList({"playlist", "history"}), pins.rootKeys());
+    EXPECT_TRUE(pins.canPin(historyList));
+    EXPECT_FALSE(pins.canPin(pathOf({"History"})));
+    EXPECT_TRUE(pins.canPin(pathOf({"Playlists", "Warmup"})));
+    EXPECT_FALSE(pins.canPin(pathOf({"Crates", "Crate X"})));
+
+    ASSERT_TRUE(pins.pin(historyList));
+    PinnedPlaylistModel model(&pins, m_pModel.get(), sectionsKey);
+    ASSERT_EQ(1, model.rowCount());
+    EXPECT_EQ(QStringList({"2026-12-01"}), model.labels());
+    EXPECT_EQ(find({"History", "2026-12-01"}), model.sourceIndex(0));
+}
 
 } // namespace
 

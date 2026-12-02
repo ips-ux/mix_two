@@ -4337,6 +4337,19 @@ WPushButton#HudDeckBadgeOff:hover {
 #SidebarSectionHeader[knob="true"] {
   border: 2px solid #ff9a1f;
 }
+/* AI-generated (Claude Code). Start of AI-generated text. */
+/* A drag of playlists: the stick headers are drop targets ("Drop to
+   export"); the header under the mouse has the accent border. */
+#SidebarSectionHeader[dropTarget="true"] {
+  border: 1px dashed #ff9a1f;
+}
+#SidebarSectionHeader[dropHighlight="true"] {
+  border: 2px solid #ff9a1f;
+}
+#LibraryActionRow {
+  padding: 2px 0px;
+}
+/* End of AI-generated text. */
 /* Top of the drill-in sidebar: Library / Categories, the jump box, the
    jump results, the pinned playlists (greyed when the list is gone). */
 #SidebarPageButton {

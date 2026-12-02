@@ -48,6 +48,9 @@ class SidebarModel : public QAbstractItemModel {
             int role = Qt::EditRole) override;
     QStringList mimeTypes() const override;
     QMimeData* mimeData(const QModelIndexList& indexes) const override;
+    /// The drag ID of a playlist or folder item ("playlist:<id>",
+    /// "folder:<id>"), else empty.
+    QString dragIdOf(const QModelIndex& index) const;
     Qt::DropActions supportedDragActions() const override {
         // The drop only moves an item inside its feature. The view must not
         // remove the dragged row itself after a move.

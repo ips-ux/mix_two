@@ -942,6 +942,13 @@ WLibrarySidebar {
 #SidebarSectionHeader[knob="true"] {
   padding: 1px 2px;
 }
+/* AI-generated (Claude Code). Start of AI-generated text. */
+/* The row of the button "Export playlist to device" above the track list.
+   The colours of the stick drop targets are in the colour schemes. */
+#LibraryActionRow {
+  padding: 2px 0px;
+}
+/* End of AI-generated text. */
 /* Top of the drill-in sidebar: Library / Categories, the jump box, the
    jump results (name and a path line), the pinned playlists. */
 #SidebarPageButton {

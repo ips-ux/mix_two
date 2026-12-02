@@ -52,6 +52,17 @@ class DlgDeviceExport : public QDialog {
     QSharedPointer<DeviceLibraryPlusExportRequest> makeRequest(const QString& stickRoot) const;
     // End of AI-generated text.
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// Chooses the stick at `stickRoot` (added to the list when it is not in
+    /// it, as a folder from "Browse..." is) and selects these playlists with
+    /// the mode "Selected crates and playlists" (a drop on a stick in the
+    /// sidebar, the menu "Export to device"). Unknown playlists are ignored.
+    void setInitialStickAndPlaylists(const QString& stickRoot, const QList<int>& playlistIds);
+
+    /// The root of the stick that the dialog shows now, else empty.
+    QString selectedStickRoot() const;
+    // End of AI-generated text.
+
     /// Reads the sticks, the crates and the playlists again.
     void refresh();
 

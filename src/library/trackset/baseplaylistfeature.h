@@ -9,6 +9,7 @@
 #include <optional>
 
 #include "library/dao/playlistdao.h"
+#include "library/sidebar/sidebarexport.h"
 #include "library/trackset/basetracksetfeature.h"
 #include "track/trackid.h"
 #include "util/parented_ptr.h"
@@ -96,6 +97,9 @@ class BasePlaylistFeature : public BaseTrackSetFeature {
     /// the item cannot be pinned), 0 = not pinned, 1 = pinned.
     using PinStateFunction = std::function<int(const QModelIndex&)>;
     void setPinStateFunction(PinStateFunction pinState);
+    /// Mix Two: the connected sticks for the menu "Export to device".
+    using StickListFunction = std::function<QList<sidebarexport::StickTarget>()>;
+    void setStickListFunction(StickListFunction stickList);
     // End of AI-generated text.
 
   signals:
@@ -109,6 +113,11 @@ class BasePlaylistFeature : public BaseTrackSetFeature {
     void exportAllPlaylistsToDevice();
     /// Mix Two: the export of a playlist to a stick was requested.
     void exportPlaylistToDevice(int playlistId);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// Mix Two: "Export to device > <stick>": the export dialog with the stick
+    /// and the playlists chosen.
+    void exportPlaylistsToStick(const QList<int>& playlistIds, const QString& stickRoot);
+    // End of AI-generated text.
 
   protected slots:
     virtual void slotDeletePlaylist();
@@ -139,6 +148,10 @@ class BasePlaylistFeature : public BaseTrackSetFeature {
     /// drill-in sidebar on).
     void addPinToMenu(QMenu* pMenu, const QModelIndex& index);
     PinStateFunction m_pinState;
+    /// Adds the submenu "Export to device": one entry per connected stick,
+    /// then "Choose..." (the export dialog with no stick chosen).
+    void addExportToDeviceMenu(QMenu* pMenu, int playlistId);
+    StickListFunction m_stickList;
     // End of AI-generated text.
     struct IdAndLabel {
         int id;
@@ -192,7 +205,6 @@ class BasePlaylistFeature : public BaseTrackSetFeature {
     parented_ptr<QAction> m_pExportPlaylistToEngineAction;
 #endif
     parented_ptr<QAction> m_pExportAllPlaylistsToDeviceAction;
-    parented_ptr<QAction> m_pExportPlaylistToDeviceAction;
 
     PlaylistTableModel* m_pPlaylistTableModel;
     QSet<int> m_playlistIdsOfSelectedTrack;

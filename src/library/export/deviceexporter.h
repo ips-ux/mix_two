@@ -69,6 +69,13 @@ class DeviceExporter : public QWidget {
     // End of AI-generated text.
 
     // AI-generated (Claude Code). Start of AI-generated text.
+    /// Shows the dialog of the export with the stick at `stickRoot` and these
+    /// playlists chosen (a drop on a stick in the sidebar, or the menu
+    /// "Export to device > <stick>"). An empty root chooses no stick.
+    void slotRequestExportToStick(const QList<int>& playlistIds, const QString& stickRoot);
+    // End of AI-generated text.
+
+    // AI-generated (Claude Code). Start of AI-generated text.
   signals:
     /// The export or the update to Device Library Plus wrote the library of
     /// the stick at `root`.

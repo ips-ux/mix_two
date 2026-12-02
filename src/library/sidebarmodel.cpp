@@ -5,6 +5,7 @@
 #include <QUrl>
 
 #include "library/libraryfeature.h"
+#include "library/sidebar/sidebarexport.h"
 #include "library/treeitem.h"
 #include "moc_sidebarmodel.cpp"
 #include "util/assert.h"
@@ -514,25 +515,30 @@ QStringList SidebarModel::mimeTypes() const {
     return {QString::fromLatin1(kNodeMimeType)};
 }
 
-QMimeData* SidebarModel::mimeData(const QModelIndexList& indexes) const {
-    for (const QModelIndex& index : indexes) {
-        if (!index.isValid() || index.internalPointer() == this) {
-            continue;
-        }
-        const TreeItem* pTreeItem = static_cast<TreeItem*>(index.internalPointer());
-        LibraryFeature* pFeature = pTreeItem ? pTreeItem->feature() : nullptr;
-        if (!pFeature) {
-            continue;
-        }
-        const QString dragId = pFeature->dragIdOfChild(index);
-        if (dragId.isEmpty()) {
-            continue;
-        }
-        auto* pMimeData = new QMimeData();
-        pMimeData->setData(QString::fromLatin1(kNodeMimeType), dragId.toUtf8());
-        return pMimeData;
+QString SidebarModel::dragIdOf(const QModelIndex& index) const {
+    if (!index.isValid() || index.model() != this || index.internalPointer() == this) {
+        return QString();
     }
-    return nullptr;
+    const TreeItem* pTreeItem = static_cast<TreeItem*>(index.internalPointer());
+    LibraryFeature* pFeature = pTreeItem ? pTreeItem->feature() : nullptr;
+    return pFeature ? pFeature->dragIdOfChild(index) : QString();
+}
+
+QMimeData* SidebarModel::mimeData(const QModelIndexList& indexes) const {
+    // Every dragged item, one drag ID per line.
+    QStringList dragIds;
+    for (const QModelIndex& index : indexes) {
+        const QString dragId = dragIdOf(index);
+        if (!dragId.isEmpty() && !dragIds.contains(dragId)) {
+            dragIds.append(dragId);
+        }
+    }
+    if (dragIds.isEmpty()) {
+        return nullptr;
+    }
+    auto* pMimeData = new QMimeData();
+    pMimeData->setData(QString::fromLatin1(kNodeMimeType), sidebarexport::encodeNodeIds(dragIds));
+    return pMimeData;
 }
 
 bool SidebarModel::dragMoveAcceptNode(const QModelIndex& index, const QString& dragId) const {

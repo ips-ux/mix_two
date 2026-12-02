@@ -9,6 +9,9 @@
 #include <QList>
 #include <QPersistentModelIndex>
 #include <QPointer>
+#include <QString>
+#include <QStringList>
+#include <functional>
 
 class SidebarBreadcrumb;
 
@@ -48,6 +51,30 @@ class SidebarLevelModel : public QAbstractListModel {
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
     Qt::ItemFlags flags(const QModelIndex& index) const override;
 
+    /// The drag ID of a source item (a playlist or folder node), else empty.
+    using DragIdFunction = std::function<QString(const QModelIndex& source)>;
+    /// Can the item `dragId` go into the source item `target`? With `commit`
+    /// it is moved; else it is only asked.
+    using NodeDropFunction = std::function<bool(
+            const QModelIndex& target, const QString& dragId, bool commit)>;
+    /// Turns on the drag of rows (several at once) and the drop of dragged
+    /// sidebar items on a row (a playlist or a folder into a folder).
+    void setNodeDragFunctions(DragIdFunction dragId, NodeDropFunction drop);
+    QStringList mimeTypes() const override;
+    QMimeData* mimeData(const QModelIndexList& indexes) const override;
+    Qt::DropActions supportedDragActions() const override;
+    Qt::DropActions supportedDropActions() const override;
+    bool canDropMimeData(const QMimeData* pData,
+            Qt::DropAction action,
+            int row,
+            int column,
+            const QModelIndex& parent) const override;
+    bool dropMimeData(const QMimeData* pData,
+            Qt::DropAction action,
+            int row,
+            int column,
+            const QModelIndex& parent) override;
+
   signals:
     // The parent of the shown level was removed or the source was reset.
     // The level is empty until the next setLevel() / showLevel().
@@ -82,6 +109,15 @@ class SidebarLevelModel : public QAbstractListModel {
     bool m_removing = false;
     bool m_lostByReset = false;
     int m_knobRow = -1;
+    // The source item of the row that takes dropped sidebar items (with the
+    // dragged IDs in `pNodeIds`), else invalid.
+    QModelIndex nodeDropTarget(const QMimeData* pData,
+            int row,
+            const QModelIndex& parent,
+            QStringList* pNodeIds) const;
+
+    DragIdFunction m_dragIdFunction;
+    NodeDropFunction m_nodeDropFunction;
 };
 
 // End of AI-generated text.

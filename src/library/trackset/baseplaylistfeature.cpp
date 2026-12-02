@@ -194,16 +194,6 @@ void BasePlaylistFeature::initActions() {
             &QAction::triggered,
             this,
             &BasePlaylistFeature::exportAllPlaylistsToDevice);
-    m_pExportPlaylistToDeviceAction = make_parented<QAction>(tr("Export to a USB stick"), this);
-    connect(m_pExportPlaylistToDeviceAction,
-            &QAction::triggered,
-            this,
-            [this]() {
-                int playlistId = playlistIdFromIndex(m_lastRightClickedIndex);
-                if (playlistId != kInvalidPlaylistId) {
-                    emit exportPlaylistToDevice(playlistId);
-                }
-            });
 }
 
 void BasePlaylistFeature::connectPlaylistDAO() {
@@ -359,6 +349,32 @@ void BasePlaylistFeature::addPinToMenu(QMenu* pMenu, const QModelIndex& index) {
             emit pinPlaylistRequested(item, !pinned);
         }
     });
+}
+
+void BasePlaylistFeature::setStickListFunction(StickListFunction stickList) {
+    m_stickList = std::move(stickList);
+}
+
+void BasePlaylistFeature::addExportToDeviceMenu(QMenu* pMenu, int playlistId) {
+    QMenu* pExportMenu = pMenu->addMenu(tr("Export to device"));
+    const QList<sidebarexport::StickTarget> sticks =
+            m_stickList ? m_stickList() : QList<sidebarexport::StickTarget>();
+    const QList<sidebarexport::ExportMenuEntry> entries = sidebarexport::exportMenuEntries(sticks);
+    for (const auto& entry : entries) {
+        QAction* pAction = pExportMenu->addAction(entry.text);
+        if (entry.stickRoot.isEmpty()) {
+            pAction->setToolTip(tr("Choose the stick in the export dialog."));
+            connect(pAction, &QAction::triggered, this, [this, playlistId]() {
+                emit exportPlaylistToDevice(playlistId);
+            });
+        } else {
+            pAction->setToolTip(entry.stickRoot);
+            const QString root = entry.stickRoot;
+            connect(pAction, &QAction::triggered, this, [this, playlistId, root]() {
+                emit exportPlaylistsToStick({playlistId}, root);
+            });
+        }
+    }
 }
 
 void BasePlaylistFeature::addPlaylistArtworkToMenu(QMenu* pMenu, int playlistId) {

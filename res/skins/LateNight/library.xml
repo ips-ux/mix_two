@@ -124,6 +124,41 @@
                 </Children>
               </WidgetGroup><!-- LibSidebarContainer -->
 
+              <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+              <!-- The track list with a button row above it. The row shows
+                   while a playlist or a history list is in the track list. -->
+              <WidgetGroup>
+                <ObjectName>LibraryTableBox</ObjectName>
+                <Layout>vertical</Layout>
+                <SizePolicy>me,me</SizePolicy>
+                <Children>
+                  <WidgetGroup>
+                    <ObjectName>LibraryActionRow</ObjectName>
+                    <Layout>horizontal</Layout>
+                    <SizePolicy>me,f</SizePolicy>
+                    <Children>
+                      <PushButton>
+                        <ObjectName>ExportPlaylistToDevice</ObjectName>
+                        <Tooltip>Opens the export to a USB stick with this playlist.</Tooltip>
+                        <Size>200f,24f</Size>
+                        <NumberStates>1</NumberStates>
+                        <State>
+                          <Number>0</Number>
+                          <Text>Export playlist to device</Text>
+                          <Alignment>center</Alignment>
+                        </State>
+                        <Connection>
+                          <ConfigKey>[Library],export_playlist_to_device</ConfigKey>
+                        </Connection>
+                      </PushButton>
+                      <WidgetGroup><Size>1me,1f</Size></WidgetGroup>
+                    </Children>
+                    <Connection>
+                      <ConfigKey>[Library],playlist_selected</ConfigKey>
+                      <BindProperty>visible</BindProperty>
+                    </Connection>
+                  </WidgetGroup>
+              <!-- End of AI-generated text. -->
               <!-- Library Table-->
               <Library>
                 <ShowButtonText>false</ShowButtonText>
@@ -133,6 +168,10 @@
                      other colors are the defaults. -->
                 <SignalColor><Variable name="SignalColor_12"/></SignalColor>
               </Library>
+              <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+                </Children>
+              </WidgetGroup><!-- LibraryTableBox -->
+              <!-- End of AI-generated text. -->
 
             </Children>
           </Splitter><!-- LibrarySplitter -->

@@ -10,6 +10,8 @@
 #include <QAbstractListModel>
 #include <QList>
 #include <QPersistentModelIndex>
+#include <QUrl>
+#include <functional>
 
 #include "library/sidebar/sidebarpath.h"
 
@@ -37,6 +39,23 @@ class PinnedPlaylistModel : public QAbstractListModel {
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
     Qt::ItemFlags flags(const QModelIndex& index) const override;
     Qt::DropActions supportedDropActions() const override;
+
+    /// Adds dropped tracks (URLs) to the playlist of a source item.
+    using UrlDropFunction =
+            std::function<bool(const QModelIndex& source, const QList<QUrl>& urls)>;
+    /// Turns on the drop of tracks on a pin: the tracks go into its playlist.
+    void setUrlDropFunction(UrlDropFunction drop);
+    QStringList mimeTypes() const override;
+    bool canDropMimeData(const QMimeData* pData,
+            Qt::DropAction action,
+            int row,
+            int column,
+            const QModelIndex& parent) const override;
+    bool dropMimeData(const QMimeData* pData,
+            Qt::DropAction action,
+            int row,
+            int column,
+            const QModelIndex& parent) override;
     // Moves one pin (count 1); `destinationChild` as in QAbstractItemModel.
     bool moveRows(const QModelIndex& sourceParent,
             int sourceRow,
@@ -54,6 +73,10 @@ class PinnedPlaylistModel : public QAbstractListModel {
     QAbstractItemModel* m_pSource;
     SidebarPath::KeyFunction m_keyFunction;
     QList<QPersistentModelIndex> m_items;
+    // The source item of the pin row that takes dropped tracks, else invalid.
+    QModelIndex urlDropTarget(const QMimeData* pData, int row, const QModelIndex& parent) const;
+
+    UrlDropFunction m_urlDropFunction;
 };
 
 // End of AI-generated text.
