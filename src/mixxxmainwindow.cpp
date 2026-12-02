@@ -7,6 +7,11 @@
 #include <QOpenGLContext>
 #include <QTimer>
 #include <QUrl>
+// AI-generated (Claude Code). Start of AI-generated text.
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#endif
+// End of AI-generated text.
 
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
 #include <QGLFormat>
@@ -1646,6 +1651,32 @@ void MixxxMainWindow::closeEvent(QCloseEvent *event) {
     }
     QMainWindow::closeEvent(event);
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+#ifdef Q_OS_WIN
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+bool MixxxMainWindow::nativeEvent(const QByteArray& eventType, void* message, long* result) {
+#else
+bool MixxxMainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr* result) {
+#endif
+    if (!m_initialized && !m_waitingForOpenGL &&
+            eventType == QByteArrayLiteral("windows_generic_MSG") &&
+            QApplication::activeModalWidget()) {
+        const auto* pMessage = static_cast<const MSG*>(message);
+        if (pMessage->message == WM_CLOSE) {
+            // The same as closeEvent() during the start-up. The window
+            // closes after the dialog, when the start-up is complete.
+            qInfo() << "Close request during the start-up: the window closes"
+                    << "when the start-up is complete";
+            m_closeRequestedDuringStartup = true;
+            *result = 0;
+            return true;
+        }
+    }
+    return QMainWindow::nativeEvent(eventType, message, result);
+}
+#endif
+// End of AI-generated text.
 
 void MixxxMainWindow::checkDirectRendering() {
     // IF

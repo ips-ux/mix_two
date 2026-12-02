@@ -104,6 +104,18 @@ class MixxxMainWindow : public QMainWindow {
     /// Event filter to block certain events (eg. tooltips if tooltips are disabled)
     bool eventFilter(QObject *obj, QEvent *event) override;
     void closeEvent(QCloseEvent *event) override;
+    // AI-generated (Claude Code). Start of AI-generated text.
+#ifdef Q_OS_WIN
+    /// A modal dialog of the start-up (the music folder dialog) blocks this
+    /// window, and Qt then drops a close request of the system: closeEvent()
+    /// does not get it. This keeps that request for the end of the start-up.
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    bool nativeEvent(const QByteArray& eventType, void* message, long* result) override;
+#else
+    bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
+#endif
+#endif
+    // End of AI-generated text.
 
   private:
     void initializeWindow();
