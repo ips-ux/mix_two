@@ -13,6 +13,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QShowEvent>
 #include <QSet>
 #include <QStandardPaths>
 #include <QStorageInfo>
@@ -25,6 +26,7 @@
 #include "library/rekordbox/devicelibraryplusstick.h"
 #include "library/trackcollection.h"
 #include "library/trackcollectionmanager.h"
+#include "util/cmdlineargs.h"
 #include "library/trackset/crate/crateid.h"
 #include "moc_dlgdeviceexport.cpp"
 
@@ -524,6 +526,44 @@ void DlgDeviceExport::setInitialStickAndPlaylists(
 
 QString DlgDeviceExport::selectedStickRoot() const {
     return currentStickRoot();
+}
+// End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
+QStringList DlgDeviceExport::groupBoxStyleReport() const {
+    QStringList lines;
+    const auto groups = findChildren<QGroupBox*>();
+    for (const QGroupBox* pGroup : groups) {
+        QStringList chain;
+        for (const QWidget* pWidget = pGroup; pWidget; pWidget = pWidget->parentWidget()) {
+            chain.append(QStringLiteral("%1(%2):%3")
+                            .arg(QString::fromLatin1(pWidget->metaObject()->className()),
+                                    pWidget->objectName(),
+                                    QString::number(pWidget->styleSheet().size())));
+        }
+        lines.append(QStringLiteral(
+                "group box %1 style %2 title \"%3\" text %4 styled %5 sheets %6")
+                        .arg(pGroup->objectName(),
+                                QString::fromLatin1(pGroup->style()->metaObject()->className()),
+                                pGroup->title(),
+                                pGroup->palette().color(QPalette::WindowText).name(),
+                                pGroup->testAttribute(Qt::WA_StyleSheet)
+                                        ? QStringLiteral("yes")
+                                        : QStringLiteral("no"),
+                                chain.join(QStringLiteral(" < "))));
+    }
+    return lines;
+}
+
+void DlgDeviceExport::showEvent(QShowEvent* pEvent) {
+    QDialog::showEvent(pEvent);
+    if (!CmdlineArgs::Instance().getDeveloper()) {
+        return;
+    }
+    const QStringList lines = groupBoxStyleReport();
+    for (const QString& line : lines) {
+        qInfo() << "DlgDeviceExport look:" << line;
+    }
 }
 // End of AI-generated text.
 

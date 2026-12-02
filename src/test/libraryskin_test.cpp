@@ -8,6 +8,7 @@
 
 #include <QAbstractButton>
 #include <QApplication>
+#include <iostream>
 #include <QFile>
 #include <QGroupBox>
 #include <QImage>
@@ -46,6 +47,27 @@ int maxLightness(const QImage& image, const QRect& area) {
         }
     }
     return result;
+}
+
+/// The rules of the skin draw the group boxes: a dark frame and light titles.
+void expectDarkGroupBoxes(DlgDeviceExport* pDialog, const char* when) {
+    const auto groups = pDialog->findChildren<QGroupBox*>();
+    ASSERT_EQ(3, groups.size()) << when;
+    for (QGroupBox* pGroup : groups) {
+        const std::string title = pGroup->title().toStdString() + " " + when;
+        EXPECT_GT(pGroup->palette().color(QPalette::WindowText).lightness(), 128) << title;
+        const QImage image = pGroup->grab().toImage();
+        const qreal ratio = image.devicePixelRatio();
+        // The left frame line half-way down: the rule's dark grey.
+        const QColor frame = image.pixelColor(0, image.height() / 2);
+        EXPECT_LT(frame.lightness(), 80) << title << " frame " << frame.name().toStdString();
+        // The title row has light text.
+        const int titleHeight = static_cast<int>(
+                (pGroup->fontMetrics().height() + 12) * ratio);
+        EXPECT_GT(maxLightness(image, QRect(0, 0, static_cast<int>(120 * ratio), titleHeight)),
+                160)
+                << title;
+    }
 }
 
 class LibrarySkinTest : public LibraryTest,
@@ -87,23 +109,59 @@ TEST_P(LibrarySkinTest, TheExportDialogGroupBoxesHaveTheDarkFrameAndLightTitles)
     pDialog->resize(600, 700);
     pDialog->show();
     QApplication::processEvents();
+    expectDarkGroupBoxes(pDialog, "made in the skin");
+    delete pDialog;
+}
 
-    const auto groups = pDialog->findChildren<QGroupBox*>();
-    ASSERT_EQ(3, groups.size());
-    for (QGroupBox* pGroup : groups) {
-        const std::string title = pGroup->title().toStdString();
-        EXPECT_GT(pGroup->palette().color(QPalette::WindowText).lightness(), 128) << title;
-        const QImage image = pGroup->grab().toImage();
-        const qreal ratio = image.devicePixelRatio();
-        // The left frame line half-way down: the rule's dark grey.
-        const QColor frame = image.pixelColor(0, image.height() / 2);
-        EXPECT_LT(frame.lightness(), 80) << title << " frame " << frame.name().toStdString();
-        // The title row has light text.
-        const int titleHeight = static_cast<int>(
-                (pGroup->fontMetrics().height() + 12) * ratio);
-        EXPECT_GT(maxLightness(image, QRect(0, 0, static_cast<int>(120 * ratio), titleHeight)),
-                160)
-                << title;
+// A dialog made and shown once before the skin had its sheet, and a dialog
+// made under a parent outside the skin and moved into it later.
+TEST_P(LibrarySkinTest, TheExportDialogTakesTheSheetThatCameAfterIt) {
+    const QString sheet = m_skin.styleSheet();
+    m_skin.setStyleSheet(QString());
+    QApplication::processEvents();
+    auto* pEarly = new DlgDeviceExport(m_pLibrary, config(), trackCollectionManager());
+    pEarly->resize(600, 700);
+    pEarly->show();
+    QApplication::processEvents();
+    pEarly->hide();
+    m_skin.setStyleSheet(sheet);
+    QApplication::processEvents();
+    pEarly->show();
+    QApplication::processEvents();
+    expectDarkGroupBoxes(pEarly, "made before the sheet");
+    delete pEarly;
+
+    QWidget outside;
+    auto* pMoved = new DlgDeviceExport(&outside, config(), trackCollectionManager());
+    pMoved->resize(600, 700);
+    pMoved->show();
+    QApplication::processEvents();
+    pMoved->hide();
+    pMoved->setParent(m_pLibrary, pMoved->windowFlags());
+    pMoved->show();
+    QApplication::processEvents();
+    expectDarkGroupBoxes(pMoved, "moved into the skin");
+    delete pMoved;
+}
+
+// The lines that the dialog logs with --developer when it shows.
+TEST_P(LibrarySkinTest, TheExportDialogReportsTheLookOfEachGroupBox) {
+    auto* pDialog = new DlgDeviceExport(m_pLibrary, config(), trackCollectionManager());
+    pDialog->show();
+    QApplication::processEvents();
+    const QStringList lines = pDialog->groupBoxStyleReport();
+    ASSERT_EQ(3, lines.size());
+    const QString skinSheet =
+            QStringLiteral("(Mixxx):%1").arg(m_skin.styleSheet().size());
+    for (const QString& line : lines) {
+        std::cout << line.toStdString() << std::endl;
+        EXPECT_TRUE(line.startsWith(QStringLiteral("group box DeviceExportGroup style ")))
+                << line.toStdString();
+        EXPECT_TRUE(line.contains(QStringLiteral(" text #dddddd "))) << line.toStdString();
+        EXPECT_TRUE(line.contains(QStringLiteral(" styled yes "))) << line.toStdString();
+        EXPECT_TRUE(line.contains(QStringLiteral("mixxx::DlgDeviceExport(DlgDeviceExport):0")))
+                << line.toStdString();
+        EXPECT_TRUE(line.contains(skinSheet)) << line.toStdString();
     }
     delete pDialog;
 }

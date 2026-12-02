@@ -4,6 +4,7 @@
 #include <QList>
 #include <QSharedPointer>
 #include <QString>
+#include <QStringList>
 
 #include "preferences/usersettings.h"
 #include "track/trackid.h"
@@ -65,6 +66,17 @@ class DlgDeviceExport : public QDialog {
 
     /// Reads the sticks, the crates and the playlists again.
     void refresh();
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// One line per group box: its object name, the class of its style, its
+    /// title, its text colour, and the length of the style sheet of the box
+    /// and of each widget above it up to the top. With --developer the dialog
+    /// logs these lines when it shows (the look of the group boxes).
+    QStringList groupBoxStyleReport() const;
+
+  protected:
+    void showEvent(QShowEvent* pEvent) override;
+    // End of AI-generated text.
 
   signals:
     /// The user wants the export. The request has the stick, the crates and
