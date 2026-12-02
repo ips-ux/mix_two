@@ -19,6 +19,8 @@
 /// later update is shown but not enabled.
 class LibraryTableModel;
 
+class ControlProxy;
+
 class CategoriesTreeModel : public TreeItemModel {
     Q_OBJECT
   public:
@@ -75,9 +77,13 @@ class CategoriesFeature final : public LibraryFeature {
     /// Shows the library tracks that match the current drill filter (only
     /// with a library: the tests have none).
     void showTracks();
+    /// The DJ's key notation (`[Library],key_notation`); OpenKey when the
+    /// control has no valid value.
+    KeyUtils::KeyNotation keyNotation() const;
 
     QSqlDatabase m_database;
     parented_ptr<CategoriesTreeModel> m_pSidebarModel;
+    parented_ptr<ControlProxy> m_pKeyNotation;
     DrillFilter m_currentFilter;
     /// The track list of a pick (child of this feature), made on first use.
     LibraryTableModel* m_pTrackModel = nullptr;

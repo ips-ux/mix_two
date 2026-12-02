@@ -6,6 +6,8 @@
 #include <gtest/gtest.h>
 
 #include <QFile>
+#include <QIcon>
+#include <QImage>
 #include <QSharedPointer>
 #include <QSignalSpy>
 #include <QSqlError>
@@ -14,12 +16,18 @@
 #include <memory>
 #include <vector>
 
+#include "control/controlproxy.h"
 #include "library/basetrackcache.h"
 #include "library/categories/categoriesfeature.h"
 #include "library/categories/drillfilter.h"
 #include "library/dao/trackschema.h"
+#include "library/library_prefs.h"
 #include "library/librarytablemodel.h"
+#include "library/rekordbox/devicelibraryplusmapping.h"
 #include "library/searchquery.h"
+#include "library/sidebar/sidebarbreadcrumb.h"
+#include "library/sidebar/sidebarknob.h"
+#include "library/sidebar/sidebarsections.h"
 #include "library/sidebarmodel.h"
 #include "library/trackcollection.h"
 #include "library/trackcollectionmanager.h"
@@ -53,6 +61,17 @@ std::string str(const QStringList& list) {
 //  6  Kid 1000      Thousand        Techno
 //  7  (empty)       (empty)         House
 //  8  Zed           Gone            Trance     (deleted)
+//
+// The number fields (slice 2; key = key_id, Lancelot in brackets):
+//  #  key            bpm      rating  color             year
+//  1  A minor (8A)   128.0    5       F870F8 Pink       1997
+//  2  C major (8B)   127.6    3       FF0000 (-> Red)   2001-05-04
+//  3  A minor (8A)   127.996  0       NULL              ''
+//  4  NULL           0        NULL    F80900 Red        NULL
+//  5  G# minor (1A)  90.0     5       NULL              1997
+//  6  B major (1B)   174.5    1       1EE000 Green      2010
+//  7  0 (invalid)    NULL     3       000000 (black)    abc
+//  8  E minor (9A)   140.0    4       9808F8 Purple     1980   (deleted)
 class CategoriesTest : public LibraryTest {
   protected:
     void SetUp() override {
@@ -74,6 +93,15 @@ class CategoriesTest : public LibraryTest {
         m_ids.append(makeTrack(6, "Kid 1000", "Thousand", "Techno"));
         m_ids.append(makeTrack(7, "", "", "House"));
         m_ids.append(makeTrack(8, "Zed", "Gone", "Trance"));
+        using namespace mixxx::track::io::key;
+        setNumbers(1, int(A_MINOR), 128.0, 5, 0xF870F8, QStringLiteral("1997"));
+        setNumbers(2, int(C_MAJOR), 127.6, 3, 0xFF0000, QStringLiteral("2001-05-04"));
+        setNumbers(3, int(A_MINOR), 127.996, 0, QVariant(), QStringLiteral(""));
+        setNumbers(4, QVariant(), 0.0, QVariant(), 0xF80900, QVariant());
+        setNumbers(5, int(G_SHARP_MINOR), 90.0, 5, QVariant(), QStringLiteral("1997"));
+        setNumbers(6, int(B_MAJOR), 174.5, 1, 0x1EE000, QStringLiteral("2010"));
+        setNumbers(7, int(INVALID), QVariant(), 3, 0x000000, QStringLiteral("abc"));
+        setNumbers(8, int(E_MINOR), 140.0, 4, 0x9808F8, QStringLiteral("1980"));
         QSqlQuery query(database());
         ASSERT_TRUE(query.exec(QStringLiteral("UPDATE library SET mixxx_deleted=1 WHERE id=%1")
                                        .arg(id(8).toString())))
@@ -178,6 +206,49 @@ class CategoriesTest : public LibraryTest {
         query.bindValue(QStringLiteral(":id"), trackId.toVariant());
         EXPECT_TRUE(query.exec()) << query.lastError().text().toStdString();
         return trackId;
+    }
+
+    /// Writes the number fields of track `n` (a null QVariant = NULL). The
+    /// key text is the traditional name of the key ID.
+    void setNumbers(int n,
+            const QVariant& keyId,
+            const QVariant& bpm,
+            const QVariant& rating,
+            const QVariant& color,
+            const QVariant& year) {
+        // The track in memory gets the key and the BPM as the analyser
+        // gives them (the keys blob and the beat grid: the app loads a
+        // track's key and BPM from them, not from key_id and bpm). It is
+        // saved when its pointer goes; the exact columns are written after.
+        {
+            const TrackPointer pTrack = trackCollectionManager()->getTrackById(id(n));
+            ASSERT_TRUE(pTrack) << n;
+            if (!keyId.isNull() && keyId.toInt() > 0) {
+                pTrack->setKey(static_cast<mixxx::track::io::key::ChromaticKey>(keyId.toInt()),
+                        mixxx::track::io::key::USER);
+            }
+            if (!bpm.isNull() && bpm.toDouble() > 0) {
+                pTrack->trySetBpm(bpm.toDouble());
+            }
+        }
+        QVariant keyText;
+        if (!keyId.isNull() && keyId.toInt() > 0) {
+            keyText = KeyUtils::keyToString(
+                    static_cast<mixxx::track::io::key::ChromaticKey>(keyId.toInt()),
+                    KeyUtils::KeyNotation::Traditional);
+        }
+        QSqlQuery query(database());
+        query.prepare(QStringLiteral(
+                "UPDATE library SET key=:key, key_id=:keyId, bpm=:bpm, rating=:rating, "
+                "color=:color, year=:year WHERE id=:id"));
+        query.bindValue(QStringLiteral(":key"), keyText);
+        query.bindValue(QStringLiteral(":keyId"), keyId);
+        query.bindValue(QStringLiteral(":bpm"), bpm);
+        query.bindValue(QStringLiteral(":rating"), rating);
+        query.bindValue(QStringLiteral(":color"), color);
+        query.bindValue(QStringLiteral(":year"), year);
+        query.bindValue(QStringLiteral(":id"), id(n).toVariant());
+        EXPECT_TRUE(query.exec()) << query.lastError().text().toStdString();
     }
 
     /// The track IDs that the track source gives for the search text and
@@ -296,6 +367,115 @@ TEST_F(CategoriesValuesTest, ThePathSoFarLimitsTheValues) {
 }
 
 // ---------------------------------------------------------------------------
+// Slice 2: the values of the number categories (Key, BPM, Rating, Colour,
+// Year). The value is the number as text; the empty value is "(none)".
+
+namespace {
+
+QList<int> countsOf(const QList<CategoryValue>& values) {
+    QList<int> list;
+    for (const auto& value : values) {
+        list.append(value.trackCount);
+    }
+    return list;
+}
+
+/// `n` full stars, then empty stars up to five.
+QString stars(int n) {
+    return QString(n, QChar(0x2605)) + QString(5 - n, QChar(0x2606));
+}
+
+QStringList labelsOf(CategoryField field,
+        const QList<CategoryValue>& values,
+        KeyUtils::KeyNotation notation) {
+    QStringList list;
+    for (const auto& value : values) {
+        list.append(categoryValueLabel(field, value.value, notation));
+    }
+    return list;
+}
+
+} // namespace
+
+TEST_F(CategoriesValuesTest, KeysAreKeyIdsInTheLancelotWheelOrder) {
+    const QList<CategoryValue> values = categoryValues(
+            database(), CategoryField::Key, DrillFilter(), KeyUtils::KeyNotation::Lancelot);
+    // 1A = G# minor (21), 1B = B major (12), 8A = A minor (22), 8B = C major (1);
+    // no key and the invalid key 0 are "(none)".
+    EXPECT_EQ(QStringList({"21", "12", "22", "1", ""}), valuesOf(values))
+            << str(valuesOf(values));
+    EXPECT_EQ(QList<int>({1, 1, 2, 1, 2}), countsOf(values));
+    EXPECT_EQ(QStringList({"1A", "1B", "8A", "8B", "(none)"}),
+            labelsOf(CategoryField::Key, values, KeyUtils::KeyNotation::Lancelot));
+}
+
+TEST_F(CategoriesValuesTest, KeysFollowTheOpenKeyWheelWithOpenKeyNotation) {
+    const QList<CategoryValue> values = categoryValues(
+            database(), CategoryField::Key, DrillFilter(), KeyUtils::KeyNotation::OpenKey);
+    // 1d = C major, 1m = A minor, 6d = B major, 6m = G# minor.
+    EXPECT_EQ(QStringList({"1", "22", "12", "21", ""}), valuesOf(values))
+            << str(valuesOf(values));
+    EXPECT_EQ(QStringList({"1d", "1m", "6d", "6m", "(none)"}),
+            labelsOf(CategoryField::Key, values, KeyUtils::KeyNotation::OpenKey));
+}
+
+TEST_F(CategoriesValuesTest, BpmIsTheWholeNumberOfTheBpmInHundredthsLowestFirst) {
+    const QList<CategoryValue> values = categoryValues(database(), CategoryField::Bpm);
+    // 127.6 is in 127 (the whole part, not rounded up); 127.996 shows as
+    // 128.00 and is in 128; BPM 0 and no BPM are "(none)"; 90 before 127
+    // (by number, not by text).
+    EXPECT_EQ(QStringList({"90", "127", "128", "174", ""}), valuesOf(values))
+            << str(valuesOf(values));
+    EXPECT_EQ(QList<int>({1, 1, 2, 1, 2}), countsOf(values));
+    EXPECT_EQ(QStringList({"90", "127", "128", "174", "(none)"}),
+            labelsOf(CategoryField::Bpm, values, KeyUtils::KeyNotation::OpenKey));
+}
+
+TEST_F(CategoriesValuesTest, RatingsShowAsStarsMostStarsFirst) {
+    const QList<CategoryValue> values = categoryValues(database(), CategoryField::Rating);
+    // Rating 0 and no rating are "(none)"; the deleted track (4 stars) is out.
+    EXPECT_EQ(QStringList({"5", "3", "1", ""}), valuesOf(values)) << str(valuesOf(values));
+    EXPECT_EQ(QList<int>({2, 2, 1, 2}), countsOf(values));
+    EXPECT_EQ(QStringList({stars(5), stars(3), stars(1), QStringLiteral("(none)")}),
+            labelsOf(CategoryField::Rating, values, KeyUtils::KeyNotation::OpenKey));
+}
+
+TEST_F(CategoriesValuesTest, ColoursAreTheRekordboxColoursByIdThenNone) {
+    const QList<CategoryValue> values = categoryValues(database(), CategoryField::Colour);
+    // FF0000 and F80900 are both nearest to Red (2); black and no colour are
+    // "(none)".
+    EXPECT_EQ(QStringList({"1", "2", "5", ""}), valuesOf(values)) << str(valuesOf(values));
+    EXPECT_EQ(QList<int>({1, 2, 1, 3}), countsOf(values));
+    EXPECT_EQ(QStringList({"Pink", "Red", "Green", "(none)"}),
+            labelsOf(CategoryField::Colour, values, KeyUtils::KeyNotation::OpenKey));
+    EXPECT_EQ(QStringList({"Pink", "Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple"}),
+            QStringList({categoryValueLabel(CategoryField::Colour, QStringLiteral("1")),
+                    categoryValueLabel(CategoryField::Colour, QStringLiteral("2")),
+                    categoryValueLabel(CategoryField::Colour, QStringLiteral("3")),
+                    categoryValueLabel(CategoryField::Colour, QStringLiteral("4")),
+                    categoryValueLabel(CategoryField::Colour, QStringLiteral("5")),
+                    categoryValueLabel(CategoryField::Colour, QStringLiteral("6")),
+                    categoryValueLabel(CategoryField::Colour, QStringLiteral("7")),
+                    categoryValueLabel(CategoryField::Colour, QStringLiteral("8"))}));
+}
+
+TEST_F(CategoriesValuesTest, YearsAreTheFirstFourDigitsLowestFirst) {
+    const QList<CategoryValue> values = categoryValues(database(), CategoryField::Year);
+    // "2001-05-04" is in 2001; empty, NULL and "abc" are "(none)".
+    EXPECT_EQ(QStringList({"1997", "2001", "2010", ""}), valuesOf(values))
+            << str(valuesOf(values));
+    EXPECT_EQ(QList<int>({2, 1, 1, 3}), countsOf(values));
+}
+
+TEST_F(CategoriesValuesTest, ANumberLevelBelowAPathHasOnlyTheValuesOfThePath) {
+    const QList<CategoryValue> values = categoryValues(database(),
+            CategoryField::Bpm,
+            DrillFilter().append(CategoryField::Genre, QStringLiteral("House")));
+    // House = tracks 1, 2, 5, 7.
+    EXPECT_EQ(QStringList({"90", "127", "128", ""}), valuesOf(values)) << str(valuesOf(values));
+}
+
+// ---------------------------------------------------------------------------
 // The drill filter
 
 using CategoriesDrillFilterTest = CategoriesTest;
@@ -348,6 +528,76 @@ TEST_F(CategoriesDrillFilterTest, TwoStepsMustBothMatch) {
             ids({2}));
 }
 
+TEST_F(CategoriesDrillFilterTest, TheNumberFieldsHaveTheirColumns) {
+    EXPECT_EQ(QStringLiteral("key_id"), categoryColumn(CategoryField::Key));
+    EXPECT_EQ(QStringLiteral("bpm"), categoryColumn(CategoryField::Bpm));
+    EXPECT_EQ(QStringLiteral("rating"), categoryColumn(CategoryField::Rating));
+    EXPECT_EQ(QStringLiteral("color"), categoryColumn(CategoryField::Colour));
+    EXPECT_EQ(QStringLiteral("year"), categoryColumn(CategoryField::Year));
+}
+
+TEST_F(CategoriesDrillFilterTest, AKeyMatchesOnlyThatKeyNotItsNeighbours) {
+    // C major (8B) is next to A minor (8A) on the wheel: not matched.
+    expectSqlAndMatchGive(DrillFilter().append(CategoryField::Key, QStringLiteral("22")),
+            ids({1, 3}));
+    expectSqlAndMatchGive(DrillFilter().append(CategoryField::Key, QStringLiteral("1")),
+            ids({2}));
+}
+
+TEST_F(CategoriesDrillFilterTest, NoKeyMatchesANullAndTheInvalidKey) {
+    expectSqlAndMatchGive(DrillFilter().append(CategoryField::Key, QString()), ids({4, 7}));
+}
+
+TEST_F(CategoriesDrillFilterTest, AWholeBpmMatchesItsHundredthsRange) {
+    // 127.6 in 127; 128.0 and 127.996 (128.00) in 128, not in 127.
+    expectSqlAndMatchGive(DrillFilter().append(CategoryField::Bpm, QStringLiteral("127")),
+            ids({2}));
+    expectSqlAndMatchGive(DrillFilter().append(CategoryField::Bpm, QStringLiteral("128")),
+            ids({1, 3}));
+    expectSqlAndMatchGive(DrillFilter().append(CategoryField::Bpm, QStringLiteral("174")),
+            ids({6}));
+}
+
+TEST_F(CategoriesDrillFilterTest, NoBpmMatchesBpmZeroAndNull) {
+    expectSqlAndMatchGive(DrillFilter().append(CategoryField::Bpm, QString()), ids({4, 7}));
+}
+
+TEST_F(CategoriesDrillFilterTest, ARatingMatchesThoseStarsAndNoneMatchesZeroAndNull) {
+    expectSqlAndMatchGive(DrillFilter().append(CategoryField::Rating, QStringLiteral("5")),
+            ids({1, 5}));
+    expectSqlAndMatchGive(DrillFilter().append(CategoryField::Rating, QString()), ids({3, 4}));
+}
+
+TEST_F(CategoriesDrillFilterTest, AColourMatchesEveryRgbNearestToIt) {
+    expectSqlAndMatchGive(DrillFilter().append(CategoryField::Colour, QStringLiteral("2")),
+            ids({2, 4}));
+    expectSqlAndMatchGive(DrillFilter().append(CategoryField::Colour, QStringLiteral("1")),
+            ids({1}));
+}
+
+TEST_F(CategoriesDrillFilterTest, NoColourMatchesNullAndBlack) {
+    expectSqlAndMatchGive(DrillFilter().append(CategoryField::Colour, QString()), ids({3, 5, 7}));
+}
+
+TEST_F(CategoriesDrillFilterTest, AYearMatchesTheFirstFourDigits) {
+    expectSqlAndMatchGive(DrillFilter().append(CategoryField::Year, QStringLiteral("1997")),
+            ids({1, 5}));
+    expectSqlAndMatchGive(DrillFilter().append(CategoryField::Year, QStringLiteral("2001")),
+            ids({2}));
+    expectSqlAndMatchGive(DrillFilter().append(CategoryField::Year, QString()), ids({3, 4, 7}));
+}
+
+TEST_F(CategoriesDrillFilterTest, ATextStepAndANumberStepMustBothMatch) {
+    expectSqlAndMatchGive(DrillFilter()
+                                  .append(CategoryField::Genre, QStringLiteral("House"))
+                                  .append(CategoryField::Rating, QStringLiteral("5")),
+            ids({1, 5}));
+    expectSqlAndMatchGive(DrillFilter()
+                                  .append(CategoryField::Genre, QStringLiteral("House"))
+                                  .append(CategoryField::Bpm, QStringLiteral("128")),
+            ids({1}));
+}
+
 // ---------------------------------------------------------------------------
 // The track source: the drill filter AND the search text
 
@@ -395,6 +645,23 @@ TEST_F(CategoriesTrackCacheTest, ATrackChangedInMemoryIsMatchedByItsNewValue) {
                     DrillFilter().append(CategoryField::Artist, QStringLiteral("Air"))));
 }
 
+TEST_F(CategoriesTrackCacheTest, ANumberStepAndTheSearchTextJoin) {
+    const DrillFilter bpm128 = DrillFilter().append(CategoryField::Bpm, QStringLiteral("128"));
+    ASSERT_EQ(ids({1, 3}), filtered(QString(), bpm128));
+    EXPECT_EQ(ids({1}), filtered(QStringLiteral("daft"), bpm128));
+}
+
+TEST_F(CategoriesTrackCacheTest, ATrackWithANewColourInMemoryIsMatchedByIt) {
+    const TrackPointer pAir = trackCollectionManager()->getTrackById(id(3));
+    ASSERT_TRUE(pAir);
+    pAir->setColor(mixxx::RgbColor::optional(mixxx::RgbColor::code_t{0xF870F8}));
+
+    EXPECT_EQ(ids({1, 3}),
+            filtered(QString(), DrillFilter().append(CategoryField::Colour, QStringLiteral("1"))));
+    EXPECT_EQ(ids({5, 7}),
+            filtered(QString(), DrillFilter().append(CategoryField::Colour, QString())));
+}
+
 TEST_F(CategoriesTrackCacheTest, TheLibraryTableModelUsesItsDrillFilter) {
     LibraryTableModel model(nullptr, trackCollectionManager(), "mixxx.db.model.test_categories");
     model.setTableModel();
@@ -426,12 +693,33 @@ class CategoriesFeatureTest : public CategoriesTest {
     void SetUp() override {
         CategoriesTest::SetUp();
         m_pConfig = UserSettingsPointer(new UserSettings(QString()));
+        // The DJ's key notation (the Library makes this control in the app).
+        // The test library may have made the control already.
+        if (!ControlObject::exists(mixxx::library::prefs::kKeyNotationConfigKey)) {
+            m_pKeyNotationControl = std::make_unique<ControlObject>(
+                    mixxx::library::prefs::kKeyNotationConfigKey);
+        }
+        m_pKeyNotation = std::make_unique<ControlProxy>(
+                mixxx::library::prefs::kKeyNotationConfigKey);
+        m_oldKeyNotation = m_pKeyNotation->get();
+        m_pKeyNotation->set(static_cast<double>(KeyUtils::KeyNotation::Lancelot));
         m_pFeature = std::make_unique<CategoriesFeature>(nullptr, m_pConfig, database());
     }
 
     void TearDown() override {
         m_pFeature.reset();
+        m_pKeyNotation->set(m_oldKeyNotation);
+        m_pKeyNotation.reset();
+        m_pKeyNotationControl.reset();
         CategoriesTest::TearDown();
+    }
+
+    QStringList childData(const QModelIndex& parent) const {
+        QStringList data;
+        for (int row = 0; row < model()->rowCount(parent); ++row) {
+            data.append(model()->index(row, 0, parent).data(TreeItemModel::kDataRole).toString());
+        }
+        return data;
     }
 
     QAbstractItemModel* model() const {
@@ -474,6 +762,9 @@ class CategoriesFeatureTest : public CategoriesTest {
     }
 
     UserSettingsPointer m_pConfig;
+    std::unique_ptr<ControlObject> m_pKeyNotationControl;
+    std::unique_ptr<ControlProxy> m_pKeyNotation;
+    double m_oldKeyNotation = 0;
     std::unique_ptr<CategoriesFeature> m_pFeature;
 };
 
@@ -511,7 +802,9 @@ TEST_F(CategoriesFeatureTest, TheEntriesAreArtistAlbumGenreThenTheLaterCategorie
                       "Colour",
                       "Year"}),
             labels);
-    EXPECT_EQ(QStringList({"artist", "album", "genre"}), enabled);
+    // Slice 2: every category but the two tag ones.
+    EXPECT_EQ(QStringList({"artist", "album", "genre", "key", "bpm", "rating", "colour", "year"}),
+            enabled);
 }
 
 TEST_F(CategoriesFeatureTest, TheSidebarModelShowsEveryEntryAndEnablesOnlyTheReadyOnes) {
@@ -529,7 +822,7 @@ TEST_F(CategoriesFeatureTest, TheSidebarModelShowsEveryEntryAndEnablesOnlyTheRea
             childLabels(QModelIndex()));
     for (int row = 0; row < model()->rowCount(); ++row) {
         const QModelIndex index = model()->index(row, 0);
-        const bool expectEnabled = row < 3;
+        const bool expectEnabled = row < 3 || row > 4; // not By Tag (Classic), By Tag
         EXPECT_EQ(expectEnabled, bool(model()->flags(index) & Qt::ItemIsEnabled))
                 << index.data().toString().toStdString();
     }
@@ -543,7 +836,10 @@ TEST_F(CategoriesFeatureTest, TheLibrarySidebarModelKeepsTheLaterCategoriesDisab
     ASSERT_TRUE(featureIndex.isValid());
     ASSERT_EQ(10, sidebar.rowCount(featureIndex));
     EXPECT_TRUE(sidebar.flags(sidebar.index(0, 0, featureIndex)) & Qt::ItemIsEnabled);
-    EXPECT_FALSE(sidebar.flags(sidebar.index(5, 0, featureIndex)) & Qt::ItemIsEnabled);
+    EXPECT_FALSE(sidebar.flags(sidebar.index(3, 0, featureIndex)) & Qt::ItemIsEnabled);
+    EXPECT_FALSE(sidebar.flags(sidebar.index(4, 0, featureIndex)) & Qt::ItemIsEnabled);
+    // Slice 2: Key is enabled.
+    EXPECT_TRUE(sidebar.flags(sidebar.index(5, 0, featureIndex)) & Qt::ItemIsEnabled);
 }
 
 TEST_F(CategoriesFeatureTest, SelectingCategoriesShowsTheEditor) {
@@ -627,6 +923,206 @@ TEST_F(CategoriesFeatureTest, ALaterPickShowsANewArtistOfTheLibrary) {
 
     EXPECT_EQ(QStringList({"Air", "Bonobo", "Daft Punk", "Kid 100%", "O\"Neil Trio", "(none)"}),
             childLabels(open({"Artist"})));
+}
+
+// ---------------------------------------------------------------------------
+// Slice 2: the number categories in the feature
+
+TEST_F(CategoriesFeatureTest, KeyListsTheKeysInTheDjsNotationAndWheelOrder) {
+    const QModelIndex key = open({"Key"});
+    ASSERT_TRUE(key.isValid());
+    EXPECT_EQ(QStringList({"1A", "1B", "8A", "8B", "(none)"}), childLabels(key));
+    EXPECT_EQ(QStringList({"21", "12", "22", "1", ""}), childData(key));
+}
+
+TEST_F(CategoriesFeatureTest, KeyFollowsAChangeOfTheNotation) {
+    m_pKeyNotation->set(static_cast<double>(KeyUtils::KeyNotation::OpenKey));
+    EXPECT_EQ(QStringList({"1d", "1m", "6d", "6m", "(none)"}), childLabels(open({"Key"})));
+}
+
+TEST_F(CategoriesFeatureTest, PickingAKeySetsItsIdAndHasNoChildren) {
+    const QModelIndex am = open({"Key", "8A"});
+    ASSERT_TRUE(am.isValid());
+    EXPECT_EQ(DrillFilter().append(CategoryField::Key, QStringLiteral("22")),
+            m_pFeature->currentDrillFilter());
+    EXPECT_EQ(0, model()->rowCount(am));
+}
+
+TEST_F(CategoriesFeatureTest, BpmListsWholeNumbersThenNone) {
+    EXPECT_EQ(QStringList({"90", "127", "128", "174", "(none)"}), childLabels(open({"BPM"})));
+    open({"BPM", "(none)"});
+    EXPECT_EQ(DrillFilter().append(CategoryField::Bpm, QString()),
+            m_pFeature->currentDrillFilter());
+}
+
+TEST_F(CategoriesFeatureTest, RatingListsStarsMostFirst) {
+    const QModelIndex rating = open({"Rating"});
+    EXPECT_EQ(QStringList({stars(5), stars(3), stars(1), QStringLiteral("(none)")}),
+            childLabels(rating));
+    EXPECT_EQ(QStringList({"5", "3", "1", ""}), childData(rating));
+}
+
+TEST_F(CategoriesFeatureTest, ColourListsTheColourNamesWithASwatch) {
+    SidebarModel sidebar;
+    sidebar.addLibraryFeature(m_pFeature.get());
+    const QModelIndex colour = open({"Colour"});
+    ASSERT_TRUE(colour.isValid());
+    EXPECT_EQ(QStringList({"Pink", "Red", "Green", "(none)"}), childLabels(colour));
+    EXPECT_EQ(QStringList({"1", "2", "5", ""}), childData(colour));
+
+    // The swatch is the rekordbox colour, as the sidebar shows it.
+    const QModelIndex featureIndex = sidebar.index(0, 0);
+    const QModelIndex sidebarColour = sidebar.index(8, 0, featureIndex);
+    ASSERT_EQ(QStringLiteral("Colour"), sidebarColour.data().toString());
+    ASSERT_EQ(4, sidebar.rowCount(sidebarColour));
+    const QIcon pink = qvariant_cast<QIcon>(
+            sidebar.index(0, 0, sidebarColour).data(Qt::DecorationRole));
+    ASSERT_FALSE(pink.isNull());
+    const QImage image = pink.pixmap(16, 16).toImage();
+    EXPECT_EQ(mixxx::rekordbox::dlpColorRgb(1).value() & 0xffffffu, image.pixel(8, 8) & 0xffffffu);
+    // "(none)" has no swatch.
+    EXPECT_TRUE(qvariant_cast<QIcon>(sidebar.index(3, 0, sidebarColour).data(Qt::DecorationRole))
+                        .isNull());
+}
+
+TEST_F(CategoriesFeatureTest, YearListsYearsLowestFirstAndAPickFilters) {
+    EXPECT_EQ(QStringList({"1997", "2001", "2010", "(none)"}), childLabels(open({"Year"})));
+    open({"Year", "2001"});
+    EXPECT_EQ(DrillFilter().append(CategoryField::Year, QStringLiteral("2001")),
+            m_pFeature->currentDrillFilter());
+}
+
+// ---------------------------------------------------------------------------
+// Slice 2: the knob and the breadcrumb over the real Categories sidebar
+
+class CategoriesKnobTest : public CategoriesFeatureTest {
+  protected:
+    void SetUp() override {
+        CategoriesFeatureTest::SetUp();
+        m_pSidebar = std::make_unique<SidebarModel>();
+        m_pSidebar->addLibraryFeature(m_pFeature.get());
+        m_pSections = std::make_unique<SidebarSections>(m_pSidebar.get(), keyOf);
+        m_pSections->setLibrary(QStringLiteral("Categories"), QStringList(), QString());
+        m_pSections->setLibraryRootKey(QStringLiteral("categories"));
+        m_pSections->setLibraryHeaderShown(false);
+        m_pKnob = std::make_unique<SidebarKnob>(m_pSections.get(), []() {
+            return qint64(1000);
+        });
+        m_pKnob->setTopSelections({QStringLiteral("Library"), QStringLiteral("Categories")});
+        // As the widget does: a press clicks the item, so the feature makes
+        // its children and shows its tracks.
+        m_pKnob->setActivateHook([this](const QModelIndex& index) {
+            m_pSidebar->clicked(index);
+        });
+    }
+
+    void TearDown() override {
+        m_pKnob.reset();
+        m_pSections.reset();
+        m_pSidebar.reset();
+        CategoriesFeatureTest::TearDown();
+    }
+
+    /// The key of a sidebar item as the drill-in widget makes it: the icon
+    /// name of the feature item, else the item data, else the label.
+    static QString keyOf(const QModelIndex& index) {
+        if (!index.parent().isValid()) {
+            const QString iconName = index.data(SidebarModel::IconNameRole).toString();
+            if (!iconName.isEmpty()) {
+                return iconName;
+            }
+        }
+        const QString data = index.data(SidebarModel::DataRole).toString();
+        return data.isEmpty() ? index.data(Qt::DisplayRole).toString() : data;
+    }
+
+    QStringList orderLabels() const {
+        QStringList labels;
+        for (const auto& item : m_pKnob->order()) {
+            labels.append(item.label);
+        }
+        return labels;
+    }
+
+    void moveTo(const QString& label) {
+        const int target = orderLabels().indexOf(label);
+        ASSERT_GE(target, 0) << label.toStdString() << " in " << str(orderLabels());
+        m_pKnob->move(target - m_pKnob->position());
+        ASSERT_EQ(label, m_pKnob->cursor().label);
+    }
+
+    SidebarBreadcrumb* breadcrumb() const {
+        return m_pSections->breadcrumb(0);
+    }
+
+    std::unique_ptr<SidebarModel> m_pSidebar;
+    std::unique_ptr<SidebarSections> m_pSections;
+    std::unique_ptr<SidebarKnob> m_pKnob;
+};
+
+TEST_F(CategoriesKnobTest, TheKnobTurnsOverEveryCategoryButTheTagOnes) {
+    EXPECT_EQ(QStringList({"Library",
+                      "Categories",
+                      "Artist",
+                      "Album",
+                      "Genre",
+                      "Key",
+                      "BPM",
+                      "Rating",
+                      "Colour",
+                      "Year"}),
+            orderLabels());
+}
+
+TEST_F(CategoriesKnobTest, PressOnKeyDrillsInWithTheKeysInWheelOrder) {
+    moveTo(QStringLiteral("Key"));
+    m_pKnob->press();
+
+    ASSERT_NE(nullptr, breadcrumb());
+    EXPECT_EQ(QStringList({"Categories", "Key"}), breadcrumb()->labels());
+    EXPECT_EQ(QStringList({"Library", "Categories", "1A", "1B", "8A", "8B", "(none)"}),
+            orderLabels());
+    EXPECT_EQ(QStringLiteral("1A"), m_pKnob->cursor().label);
+}
+
+TEST_F(CategoriesKnobTest, PressOnAKeyShowsItsTracksAndTheLevelStays) {
+    moveTo(QStringLiteral("Key"));
+    m_pKnob->press();
+    moveTo(QStringLiteral("8A"));
+
+    m_pKnob->press();
+
+    EXPECT_EQ(QStringList({"Categories", "Key"}), breadcrumb()->labels());
+    EXPECT_EQ(DrillFilter().append(CategoryField::Key, QStringLiteral("22")),
+            m_pFeature->currentDrillFilter());
+}
+
+TEST_F(CategoriesKnobTest, BackFromTheRatingLevelPutsTheCursorOnRating) {
+    moveTo(QStringLiteral("Rating"));
+    m_pKnob->press();
+    ASSERT_EQ(QStringList({"Categories", "Rating"}), breadcrumb()->labels());
+    EXPECT_EQ(QStringList({"Library",
+                      "Categories",
+                      stars(5),
+                      stars(3),
+                      stars(1),
+                      QStringLiteral("(none)")}),
+            orderLabels());
+
+    EXPECT_TRUE(m_pKnob->back());
+    EXPECT_EQ(QStringList({"Categories"}), breadcrumb()->labels());
+    EXPECT_EQ(QStringLiteral("Rating"), m_pKnob->cursor().label);
+}
+
+TEST_F(CategoriesKnobTest, ColourAndBpmAndYearDrillInByTheKnob) {
+    for (const QString& category :
+            {QStringLiteral("Colour"), QStringLiteral("BPM"), QStringLiteral("Year")}) {
+        moveTo(category);
+        m_pKnob->press();
+        EXPECT_EQ(QStringList({"Categories", category}), breadcrumb()->labels())
+                << category.toStdString();
+        EXPECT_TRUE(m_pKnob->back());
+    }
 }
 
 // End of AI-generated text.

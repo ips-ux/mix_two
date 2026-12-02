@@ -1,9 +1,15 @@
 // AI-generated (Claude Code). Start of AI-generated text.
 #include "library/categories/categoriesfeature.h"
 
+#include <QIcon>
+#include <QPixmap>
+
+#include "control/controlproxy.h"
 #include "library/library.h"
+#include "library/library_prefs.h"
 #include "library/librarytablemodel.h"
 #include "library/treeitem.h"
+#include "library/rekordbox/devicelibraryplusmapping.h"
 #include "moc_categoriesfeature.cpp"
 
 const QString CategoriesFeature::kEditorViewName = QStringLiteral("TAGSEDITOR");
@@ -21,6 +27,22 @@ QList<CategoryField> levelFieldsOf(const QString& categoryKey) {
     }
     if (categoryKey == QLatin1String("genre")) {
         return {CategoryField::Genre, CategoryField::Artist};
+    }
+    // The number categories: one value level, then the tracks.
+    if (categoryKey == QLatin1String("key")) {
+        return {CategoryField::Key};
+    }
+    if (categoryKey == QLatin1String("bpm")) {
+        return {CategoryField::Bpm};
+    }
+    if (categoryKey == QLatin1String("rating")) {
+        return {CategoryField::Rating};
+    }
+    if (categoryKey == QLatin1String("colour")) {
+        return {CategoryField::Colour};
+    }
+    if (categoryKey == QLatin1String("year")) {
+        return {CategoryField::Year};
     }
     return {};
 }
@@ -65,11 +87,11 @@ QList<CategoriesFeature::Entry> CategoriesFeature::entries() {
             {QStringLiteral("genre"), tr("Genre"), true},
             {QStringLiteral("bytagclassic"), tr("By Tag (Classic)"), false},
             {QStringLiteral("bytag"), tr("By Tag"), false},
-            {QStringLiteral("key"), tr("Key"), false},
-            {QStringLiteral("bpm"), tr("BPM"), false},
-            {QStringLiteral("rating"), tr("Rating"), false},
-            {QStringLiteral("colour"), tr("Colour"), false},
-            {QStringLiteral("year"), tr("Year"), false},
+            {QStringLiteral("key"), tr("Key"), true},
+            {QStringLiteral("bpm"), tr("BPM"), true},
+            {QStringLiteral("rating"), tr("Rating"), true},
+            {QStringLiteral("colour"), tr("Colour"), true},
+            {QStringLiteral("year"), tr("Year"), true},
     };
 }
 
@@ -78,7 +100,11 @@ CategoriesFeature::CategoriesFeature(Library* pLibrary,
         const QSqlDatabase& database)
         : LibraryFeature(pLibrary, pConfig, QStringLiteral("categories")),
           m_database(database),
-          m_pSidebarModel(make_parented<CategoriesTreeModel>(this)) {
+          m_pSidebarModel(make_parented<CategoriesTreeModel>(this)),
+          m_pKeyNotation(make_parented<ControlProxy>(
+                  mixxx::library::prefs::kKeyNotationConfigKey,
+                  this,
+                  ControlFlag::NoAssertIfMissing)) {
     std::unique_ptr<TreeItem> pRoot = TreeItem::newRoot(this);
     QStringList disabledKeys;
     for (const auto& entry : entries()) {
@@ -173,12 +199,24 @@ void CategoriesFeature::activateChild(const QModelIndex& anyIndex) {
     }
     if (depth < fields.size()) {
         std::vector<std::unique_ptr<TreeItem>> rows;
-        const QList<CategoryValue> values = categoryValues(m_database, fields[depth], filter);
+        const CategoryField field = fields[depth];
+        const KeyUtils::KeyNotation notation = keyNotation();
+        const QList<CategoryValue> values =
+                categoryValues(m_database, field, filter, notation);
         rows.reserve(values.size());
         for (const auto& value : values) {
-            rows.push_back(std::make_unique<TreeItem>(
-                    value.value.isEmpty() ? tr("(none)") : value.value,
-                    value.value));
+            auto pItem = std::make_unique<TreeItem>(
+                    categoryValueLabel(field, value.value, notation), value.value);
+            if (field == CategoryField::Colour && !value.value.isEmpty()) {
+                // A swatch of the rekordbox colour.
+                const auto rgb = mixxx::rekordbox::dlpColorRgb(value.value.toInt());
+                if (rgb) {
+                    QPixmap swatch(16, 16);
+                    swatch.fill(QColor::fromRgb(*rgb));
+                    pItem->setIcon(QIcon(swatch));
+                }
+            }
+            rows.push_back(std::move(pItem));
         }
         m_pSidebarModel->insertTreeItemRows(std::move(rows), 0, parent);
     }
@@ -186,6 +224,15 @@ void CategoriesFeature::activateChild(const QModelIndex& anyIndex) {
     m_currentFilter = filter;
     emit drillFilterChanged(m_currentFilter);
     showTracks();
+}
+
+KeyUtils::KeyNotation CategoriesFeature::keyNotation() const {
+    // The notation of the Key column, read at each pick so that a change in
+    // the preferences shows on the next one.
+    const KeyUtils::KeyNotation notation =
+            KeyUtils::keyNotationFromNumericValue(m_pKeyNotation->get());
+    return notation == KeyUtils::KeyNotation::Invalid ? KeyUtils::KeyNotation::OpenKey
+                                                      : notation;
 }
 
 void CategoriesFeature::showTracks() {

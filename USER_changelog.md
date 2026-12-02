@@ -22,6 +22,19 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Categories page: Key, BPM, Rating, Colour and Year
+
+You can now select Key, BPM, Rating, Colour and Year on the Categories
+page. Each one shows its values. Select a value to see its tracks. Key
+shows the keys in the key notation of your preferences, in the order of
+the key wheel. BPM shows whole numbers: a track with 127.60 BPM is in 127.
+Rating shows stars, the most stars first. Colour shows the eight rekordbox
+colours with a colour sample. A track colour goes to the nearest rekordbox
+colour. Year uses the first four digits of the year. Tracks with no value
+are in "(none)". By Tag (Classic) and By Tag are still gray.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Categories page and dialogs: fixes
 
 A click, a double click or a push on the knob on Artist, Album or Genre

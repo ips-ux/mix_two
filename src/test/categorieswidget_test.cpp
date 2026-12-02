@@ -342,4 +342,45 @@ TEST_F(CategoriesWidgetTest, TheConfirmDeletionButtonsTakeTheSkinRule) {
     EXPECT_EQ(QColor(0xdd, 0xdd, 0x00), pYes->palette().color(QPalette::ButtonText));
 }
 
+// Slice 2: a number category through the same click path. The notation of
+// the key labels is the DJ's (`[Library],key_notation`).
+TEST_F(CategoriesWidgetTest, AClickOnKeyListsTheKeysAndAClickOnAKeyPicksIt) {
+    QSqlQuery query(internalCollection()->database());
+    ASSERT_TRUE(query.exec(QStringLiteral(
+            "UPDATE library SET key_id=22, rating=5 WHERE artist='Daft Punk'")))
+            << query.lastError().text().toStdString();
+    ASSERT_TRUE(query.exec(QStringLiteral("UPDATE library SET key_id=1 WHERE artist='Air'")))
+            << query.lastError().text().toStdString();
+    ControlProxy notation(mixxx::library::prefs::kKeyNotationConfigKey);
+    const double oldNotation = notation.get();
+    notation.set(static_cast<double>(KeyUtils::KeyNotation::Lancelot));
+    showPage(QStringLiteral("Categories"));
+
+    clickRow(QStringLiteral("Key"));
+    EXPECT_EQ(QStringList({QStringLiteral("8A"), QStringLiteral("8B")}), labels());
+
+    clickRow(QStringLiteral("8A"));
+    EXPECT_EQ(DrillFilter().append(CategoryField::Key, QStringLiteral("22")),
+            m_pCategories->currentDrillFilter());
+    // A value has no level below it: the Key level stays.
+    EXPECT_EQ(QStringList({QStringLiteral("8A"), QStringLiteral("8B")}), labels());
+    notation.set(oldNotation);
+}
+
+TEST_F(CategoriesWidgetTest, AClickOnRatingListsStarsAndAClickPicksThem) {
+    QSqlQuery query(internalCollection()->database());
+    ASSERT_TRUE(query.exec(QStringLiteral(
+            "UPDATE library SET rating=5 WHERE artist='Daft Punk'")))
+            << query.lastError().text().toStdString();
+    const QString fiveStars = QString(5, QChar(0x2605));
+    showPage(QStringLiteral("Categories"));
+
+    clickRow(QStringLiteral("Rating"));
+    EXPECT_EQ(QStringList({fiveStars, QStringLiteral("(none)")}), labels());
+
+    clickRow(fiveStars);
+    EXPECT_EQ(DrillFilter().append(CategoryField::Rating, QStringLiteral("5")),
+            m_pCategories->currentDrillFilter());
+}
+
 // End of AI-generated text.
