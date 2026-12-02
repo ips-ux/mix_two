@@ -75,6 +75,59 @@
 
 #include "mp3guessenc.h"
 #include "bit_utils.h"
+#ifdef _WIN32
+/* AI-generated (Claude Code). Start of AI-generated text.
+ * Mix Two: the file name is UTF-8. The narrow functions of Windows read a
+ * file name in the ANSI code page, so they do not find a file that has other
+ * characters in its name. These functions change the name to UTF-16 and use
+ * the wide functions. End of AI-generated text. */
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+
+static wchar_t *mp3g_wide_name(const char *file)
+{
+    wchar_t *wide;
+    int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, file, -1, NULL, 0);
+    if (count <= 0)
+        return NULL;
+    wide = (wchar_t *)malloc(count * sizeof(wchar_t));
+    if (wide == NULL)
+        return NULL;
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, file, -1, wide, count) <= 0)
+    {
+        free(wide);
+        return NULL;
+    }
+    return wide;
+}
+
+static int mp3g_stat_utf8(const char *file, struct _stati64 *file_stat)
+{
+    int result;
+    wchar_t *wide = mp3g_wide_name(file);
+    if (wide == NULL)
+        return -1;
+    result = _wstati64(wide, file_stat);
+    free(wide);
+    return result;
+}
+
+static FILE *mp3g_fopen_utf8(const char *file)
+{
+    FILE *stream;
+    wchar_t *wide = mp3g_wide_name(file);
+    if (wide == NULL)
+        return NULL;
+    stream = _wfopen(wide, L"rb");
+    free(wide);
+    return stream;
+}
+#endif /* _WIN32 */
 #ifdef CODENAME
 #include "decode.h"
 #include "scrambled.h"
@@ -2761,7 +2814,11 @@ int mp3guessenc_timing_shift_case(const char *file)
 
     /* is `input_file' a regular file? */
 //    if (stat(argv[optind],&fileStat))
+#ifdef _WIN32
+    if (mp3g_stat_utf8(file,&fileStat))
+#else
     if (stat(file,&fileStat))
+#endif
     {
         printf("Error getting file attributes for `%s' (does it exist?), exiting.\n",file);
         return EXIT_CODE_STAT_ERROR;
@@ -2813,7 +2870,11 @@ int mp3guessenc_timing_shift_case(const char *file)
     si.filesize = fileStat.st_size;
 
 //    input_file = fopen(argv[optind],"rb");
+#ifdef _WIN32
+    input_file = mp3g_fopen_utf8(file);
+#else
     input_file = fopen(file,"rb");
+#endif
 /*    
     if (input_file == NULL)
     {

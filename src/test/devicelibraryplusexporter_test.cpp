@@ -37,6 +37,7 @@
 #include "track/bpm.h"
 #include "track/cue.h"
 #include "track/track.h"
+#include "util/mp3timingshift.h"
 #include "waveform/waveform.h"
 
 namespace mixxx {
@@ -553,6 +554,21 @@ TEST_F(DeviceLibraryPlusExporterTest, WritesArtwork) {
             library.rows(QStringLiteral("SELECT image_id FROM content ORDER BY content_id")));
     EXPECT_FALSE(QFileInfo::exists(onStick(QStringLiteral("/PIONEER/Artwork/00001/b2.jpg"))));
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+TEST_F(DeviceLibraryPlusExporterTest, TimingShiftReadsAFileWithANonAsciiName) {
+    // The export gives the cue and grid offset of an MP3 from the encoder
+    // case. A file name with other than ASCII characters must give the same
+    // case as the same file with an ASCII name, not "file not found".
+    const QString asciiCopy = toComputer(kCoverMp3File, QStringLiteral("a"),
+            QStringLiteral("cover-test-jpg.mp3"));
+    const QString nonAsciiCopy = toComputer(kCoverMp3File, QString::fromUtf8("b-øé€"));
+    const int asciiCase = mp3guessencTimingShiftCase(asciiCopy);
+    ASSERT_GE(asciiCase, 0) << "The ASCII copy gives an error";
+    EXPECT_EQ(asciiCase, mp3guessencTimingShiftCase(nonAsciiCopy));
+    EXPECT_EQ(rekordboxTimingOffsetMs(asciiCopy), rekordboxTimingOffsetMs(nonAsciiCopy));
+}
+// End of AI-generated text.
 
 TEST_F(DeviceLibraryPlusExporterTest, ReExportUpdatesSameRow) {
     const QString source = toComputer(QStringLiteral("artist.mp3"));
