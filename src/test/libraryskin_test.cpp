@@ -18,7 +18,9 @@
 #include <QListWidget>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QListView>
 #include <QScrollArea>
+#include <QStandardItemModel>
 #include <QToolButton>
 
 #include "library/export/dlgdeviceexport.h"
@@ -249,6 +251,34 @@ TEST_P(LibrarySkinTest, TheTagLevelsEditorHasDarkPanelsAndALightTitle) {
                 << pButton->text().toStdString();
     }
     delete pEditor;
+}
+
+// The tick box of a "By Tag (Classic)" row, unticked: dark, not the light
+// system box.
+TEST_P(LibrarySkinTest, AnUntickedBoxOfALevelListIsDark) {
+    auto* pList = new QListView(m_pLibrary);
+    pList->setObjectName(QStringLiteral("SidebarLevelList"));
+    auto* pModel = new QStandardItemModel(pList);
+    auto* pItem = new QStandardItem(QString());
+    pItem->setCheckable(true);
+    pItem->setCheckState(Qt::Unchecked);
+    pModel->appendRow(pItem);
+    pList->setModel(pModel);
+    pList->resize(200, 100);
+    pList->show();
+    QApplication::processEvents();
+
+    // The row has no text: only the box is drawn on the list's dark colour.
+    const QRect row = pList->visualRect(pModel->index(0, 0));
+    ASSERT_FALSE(row.isEmpty());
+    const QImage image = pList->viewport()->grab().toImage();
+    const qreal ratio = image.devicePixelRatio();
+    const QRect area(static_cast<int>(row.left() * ratio),
+            static_cast<int>(row.top() * ratio),
+            static_cast<int>(row.width() * ratio),
+            static_cast<int>(row.height() * ratio));
+    EXPECT_LT(maxLightness(image, area), 128);
+    delete pList;
 }
 
 // The buttons of a level column show their whole text.

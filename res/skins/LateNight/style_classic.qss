@@ -3627,6 +3627,18 @@ WPushButton#HudDeckBadgeOff:hover {
 #SidebarLevelList::item:selected {
   background-color: #5e4507;
 }
+/* Mix Two: the tick boxes of a "By Tag (Classic)" level, as the library's
+   Played box (not the light system box). */
+#SidebarLevelList::indicator {
+  width: 12px;
+  height: 12px;
+}
+#SidebarLevelList::indicator:unchecked {
+  image: url(skins:LateNight/classic/buttons/btn__lib_checkbox.svg);
+}
+#SidebarLevelList::indicator:checked {
+  image: url(skins:LateNight/classic/buttons/btn__lib_checkbox_checked.svg);
+}
 #SidebarSectionHeader {
   color: #d2d2d2;
   background-color: #1e1e1e;
