@@ -721,4 +721,15 @@ reapplying those migrations.
       INSERT INTO tag_levels (position, name) VALUES (3, 'Level 4');
     </sql>
   </revision>
+  <revision version="48" min_compatible="3">
+    <description>
+      Mix Two: the hash of the My Tags of each track in the record of a
+      stick (tag_hash, for kind 0), so that an export can tell the DJ about
+      My Tag changes on the stick. A row from before has no tag hash: the
+      compare ignores the tags of that row. Older versions ignore the column.
+    </description>
+    <sql>
+      ALTER TABLE stick_state ADD COLUMN tag_hash BLOB DEFAULT NULL;
+    </sql>
+  </revision>
 </schema>

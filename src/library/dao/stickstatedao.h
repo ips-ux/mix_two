@@ -30,18 +30,22 @@ enum class StickStateMark {
     Declined = 2,
 };
 
-/// The record of one track of a stick: the hash of its ANLZ files and the
-/// hash of its rows in the `cue` table of the Device Library Plus.
+/// The record of one track of a stick: the hash of its ANLZ files, the
+/// hash of its rows in the `cue` table of the Device Library Plus and the
+/// hash of its My Tags.
 struct StickTrackState {
     /// From the root of the stick, with a leading '/'.
     QString stickPath;
     QByteArray anlzHash;
     QByteArray cueHash;
+    /// The hash of the My Tags of the track (stickTagHash()). Empty in a
+    /// record from before the tag hash: then the compare ignores the tags.
+    QByteArray tagHash;
     StickStateMark mark = StickStateMark::Exported;
 
-    /// The hash that the compare uses: both hashes together.
+    /// The hash that the compare uses: the three hashes together.
     QByteArray combinedHash() const {
-        return anlzHash + cueHash;
+        return anlzHash + cueHash + tagHash;
     }
 };
 

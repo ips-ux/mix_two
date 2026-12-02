@@ -22,6 +22,15 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Warning before an export: My Tag changes
+
+The warning before an export now also finds My Tag changes on the stick.
+For example, you give a track a My Tag in rekordbox after the export.
+Use Update from stick to take the tags into your library first. Mix Two
+finds these changes only after the next export to the stick.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### My Tag in the older device library
 
 An export with the older device library also writes `exportExt.pdb`. This

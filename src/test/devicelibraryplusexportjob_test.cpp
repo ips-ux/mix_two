@@ -1785,4 +1785,34 @@ TEST_F(DeviceLibraryPlusExportJobTest, ExportsTheTagsAsMyTag) {
 }
 // End of AI-generated text.
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// The record of the export holds the hash of the My Tags that it wrote, so
+// the check before the next export finds a My Tag change on the stick.
+TEST_F(DeviceLibraryPlusExportJobTest, GivesTheTagHashOfEachExportedTrack) {
+    TrackPointer pTrack = addTrack(QStringLiteral("artist.mp3"), QStringLiteral("a"));
+    ASSERT_TRUE(pTrack);
+    storeWaveform(pTrack);
+    TagDao& tags = internalCollection()->tagDao();
+    const QList<TagLevel> levels = tags.levels();
+    ASSERT_FALSE(levels.isEmpty());
+    const int house = tags.createTag(levels[0].id, QStringLiteral("House"));
+    ASSERT_GT(house, 0);
+    ASSERT_TRUE(tags.setTrackTag({pTrack->getId()}, house, true));
+
+    const Outcome outcome = runJob(request());
+    ASSERT_EQ(1, outcome.completedCount) << qPrintable(outcome.failure);
+    ASSERT_EQ(1, outcome.summary.stickTracks.size());
+    const StickTrackState& state = outcome.summary.stickTracks.first();
+
+    QString error;
+    auto pDb = DeviceLibraryPlusDb::open(m_stick.path(), &error);
+    ASSERT_TRUE(pDb) << qPrintable(error);
+    const QList<DlpContentRef> rows = pDb->listContents();
+    ASSERT_EQ(1, rows.size());
+    EXPECT_EQ(state.tagHash, rekordbox::stickTagHash({{0, levels[0].name, QStringLiteral("House")}}));
+    EXPECT_EQ(state.tagHash, rekordbox::stickTagHash(rekordbox::stickMyTagsOf(*pDb).value(rows[0].id)));
+    EXPECT_NE(state.tagHash, rekordbox::stickTagHash({}));
+}
+// End of AI-generated text.
+
 } // namespace mixxx

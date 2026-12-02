@@ -290,3 +290,34 @@ TEST_F(SchemaManagerTest, HotCueBankListsAreEmptyAfterTheUpgrade) {
     EXPECT_FALSE(query.exec(insert));
 }
 // End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
+TEST_F(SchemaManagerTest, StickStateKeepsItsRowsWithNoTagHashAfterTheUpgrade) {
+    // A library of the version before the tag hash, with one record.
+    {
+        SchemaManager schemaManager(dbConnection());
+        ASSERT_EQ(SchemaManager::Result::UpgradeSucceeded,
+                schemaManager.upgradeToSchemaVersion(
+                        47, MixxxDb::kDefaultSchemaFile));
+        QSqlQuery query(dbConnection());
+        ASSERT_TRUE(query.exec(
+                "INSERT INTO stick_state (volume, device_name, kind, item, anlz_hash, "
+                "cue_hash, mark) VALUES ('v', 'STICK', 0, '/Contents/a.mp3', x'01', x'02', 0)"));
+        EXPECT_FALSE(query.exec("SELECT tag_hash FROM stick_state"));
+    }
+
+    SchemaManager schemaManager(dbConnection());
+    ASSERT_EQ(SchemaManager::Result::UpgradeSucceeded,
+            schemaManager.upgradeToSchemaVersion(
+                    48, MixxxDb::kDefaultSchemaFile));
+
+    // The row stays, with no tag hash.
+    QSqlQuery query(dbConnection());
+    ASSERT_TRUE(query.exec("SELECT item, anlz_hash, tag_hash FROM stick_state"));
+    ASSERT_TRUE(query.next());
+    EXPECT_EQ(QStringLiteral("/Contents/a.mp3"), query.value(0).toString());
+    EXPECT_EQ(QByteArray("\x01"), query.value(1).toByteArray());
+    EXPECT_TRUE(query.value(2).isNull());
+    EXPECT_FALSE(query.next());
+}
+// End of AI-generated text.

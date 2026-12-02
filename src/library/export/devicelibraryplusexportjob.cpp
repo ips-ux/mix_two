@@ -801,11 +801,12 @@ void DeviceLibraryPlusExportJob::run() {
         return;
     }
     // AI-generated (Claude Code). Start of AI-generated text.
-    // The hashes of the exported tracks, with their path and their cue rows
-    // in the library that finish() writes.
+    // The hashes of the exported tracks, with their path, their cue rows and
+    // their My Tags in the library that finish() writes.
     QList<StickTrackState> stickTracks;
     if (!anlzHashes.isEmpty()) {
         const QHash<qint64, QByteArray> cueHashes = pDb->cueRowHashes();
+        const QHash<qint64, QList<rekordbox::StickTag>> myTags = rekordbox::stickMyTagsOf(*pDb);
         const QList<rekordbox::DlpContentRef> rows = pDb->listContents();
         for (const rekordbox::DlpContentRef& row : rows) {
             const auto it = anlzHashes.constFind(row.id);
@@ -816,6 +817,7 @@ void DeviceLibraryPlusExportJob::run() {
             state.stickPath = row.path;
             state.anlzHash = it.value();
             state.cueHash = rekordbox::stickCueHash(cueHashes, row.id);
+            state.tagHash = rekordbox::stickTagHash(myTags.value(row.id));
             stickTracks.append(state);
         }
     }

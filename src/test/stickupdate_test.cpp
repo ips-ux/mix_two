@@ -256,6 +256,39 @@ StickTrackState hashes(const QString& path, const char* anlz) {
     return state;
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// A taken My Tag change records the tag hash of now with the mark Taken: the
+// next export does not warn about it again.
+TEST(StickUpdateStateTest, ATakenTagChangeRecordsTheTagHashOfNow) {
+    const QString a = QStringLiteral("/Contents/A/a.mp3");
+    StickTrackDiff diff;
+    StickTrackChange change;
+    change.stickTrack.stickPath = a;
+    change.tagsChanged = true;
+    diff.changes.append(change);
+    diff.tracksCompared = 1;
+    StickUpdateChoice choice;
+    StickTakePicks picks;
+    picks.tags = true;
+    choice.tracks.append({0, picks});
+    QHash<QString, StickTrackState> now;
+    StickTrackState hashesOfA = hashes(a, "1");
+    hashesOfA.tagHash = stickTagHash({{0, QStringLiteral("Genre"), QStringLiteral("House")}});
+    now.insert(a, hashesOfA);
+
+    const StickStateRecord record = stickStateAfterUpdate(diff, {}, choice, now);
+    ASSERT_EQ(record.tracks.size(), 1);
+    EXPECT_EQ(record.tracks[0].mark, StickStateMark::Taken);
+    EXPECT_EQ(record.tracks[0].tagHash, hashesOfA.tagHash);
+    EXPECT_FALSE(record.tracks[0].tagHash.isEmpty());
+
+    // The check before the next export compares with this record.
+    StickStateNow stickNow;
+    stickNow.tracks = now;
+    EXPECT_TRUE(stickChangesBeforeExport(record.tracks, {}, stickNow).isEmpty());
+}
+// End of AI-generated text.
+
 TEST(StickUpdateStateTest, TakenAndDeclinedChangesGetTheirMark) {
     const QString a = QStringLiteral("/Contents/A/a.mp3");
     const QString b = QStringLiteral("/Contents/A/b.mp3");

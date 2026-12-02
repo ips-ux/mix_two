@@ -436,13 +436,20 @@ QByteArray stickAnlzHash(const QString& stickRoot, const QString& analyzePath);
 /// no rows.
 QByteArray stickCueHash(const QHash<qint64, QByteArray>& cueRowHashes, qint64 contentId);
 
+// AI-generated (Claude Code). Start of AI-generated text.
+/// The hash of the My Tags of a track: for each level 1-4, the sorted tag
+/// names without case. The order of the tags and the letter case do not
+/// change it. A track with no tag has the hash of no tags, not an empty hash.
+QByteArray stickTagHash(const QList<StickTag>& tags);
+// End of AI-generated text.
+
 /// What the stick holds now, for the compare with the record.
 struct StickStateNow {
     /// The device name of the Device Library Plus; empty for a stick with
     /// only the legacy library.
     QString deviceName;
-    /// The hashes of the tracks by stick path (anlzHash, cueHash; the mark is
-    /// not used).
+    /// The hashes of the tracks by stick path (anlzHash, cueHash, tagHash;
+    /// the mark is not used).
     QHash<QString, StickTrackState> tracks;
     /// The names of the histories on the stick.
     QStringList historyNames;

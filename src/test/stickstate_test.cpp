@@ -67,6 +67,18 @@ TEST_F(StickStateDaoTest, RecordsAndReadsTheTracksOfOneStick) {
     EXPECT_EQ(tracks[1].mark, StickStateMark::Exported);
 }
 
+TEST_F(StickStateDaoTest, RecordsTheTagHash) {
+    StickTrackState tagged = state(kPathA, "a1", "ca");
+    tagged.tagHash = QByteArray("ta");
+    ASSERT_TRUE(m_dao.recordTracks(m_key, {tagged, state(kPathB, "b1", "cb")}));
+    const QList<StickTrackState> tracks = m_dao.tracks(m_key);
+    ASSERT_EQ(tracks.size(), 2);
+    EXPECT_EQ(tracks[0].tagHash, QByteArray("ta"));
+    EXPECT_EQ(tracks[0].combinedHash(), QByteArray("a1cata"));
+    // A record without a tag hash reads as an empty hash.
+    EXPECT_TRUE(tracks[1].tagHash.isEmpty());
+}
+
 TEST_F(StickStateDaoTest, AStickWithNoDeviceNameHasARecordOfItsVolume) {
     // A stick of rekordbox can have no device name: the volume alone is the
     // key. A null and an empty name are the same key.
@@ -446,6 +458,103 @@ TEST(StickStateBeforeExportTest, DeclinedOrGoneTracksGiveNoWarning) {
             now);
     EXPECT_TRUE(changes.isEmpty());
     EXPECT_TRUE(stickChangesNotTakenText(changes).isEmpty());
+}
+
+TEST(StickStateTagHashTest, TheTagHashIgnoresOrderAndCase) {
+    const QList<StickTag> tags{{0, QStringLiteral("Genre"), QStringLiteral("House")},
+            {0, QStringLiteral("Genre"), QStringLiteral("Techno")},
+            {2, QStringLiteral("Situation"), QStringLiteral("Peak")}};
+    const QByteArray hash = stickTagHash(tags);
+    EXPECT_FALSE(hash.isEmpty());
+    // No tag: the hash of no tags, not an empty hash.
+    EXPECT_FALSE(stickTagHash({}).isEmpty());
+    EXPECT_NE(stickTagHash({}), hash);
+    // Other order and other letter case: the same hash.
+    EXPECT_EQ(stickTagHash({{2, QStringLiteral("Situation"), QStringLiteral("peak")},
+                      {0, QStringLiteral("Genre"), QStringLiteral("TECHNO")},
+                      {0, QStringLiteral("Genre"), QStringLiteral("house")}}),
+            hash);
+    // The same name in another level: another hash.
+    EXPECT_NE(stickTagHash({{0, QStringLiteral("Genre"), QStringLiteral("House")},
+                      {0, QStringLiteral("Genre"), QStringLiteral("Techno")},
+                      {1, QStringLiteral("Components"), QStringLiteral("Peak")}}),
+            hash);
+    // Names that only a join would make the same: another hash.
+    EXPECT_NE(stickTagHash({{0, QString(), QStringLiteral("a,b")}}),
+            stickTagHash({{0, QString(), QStringLiteral("a")}, {0, QString(), QStringLiteral("b")}}));
+}
+
+// A My Tag that rekordbox gives to a track on the stick after the export
+// changes the tag hash of the track, and the check before the next export
+// finds it.
+TEST_F(StickStateStickTest, AChangedMyTagOnTheStickGivesAWarning) {
+    makeStick();
+    QString error;
+    const auto pathsA = [](const QString&) {
+        return QSet<QString>{kPathA};
+    };
+    const auto before = readStickStateNow(root(), pathsA, &error);
+    ASSERT_TRUE(before) << qPrintable(error);
+    const StickTrackState recorded = before->tracks.value(kPathA);
+    EXPECT_EQ(recorded.tagHash, stickTagHash({}));
+
+    {
+        auto pDb = DeviceLibraryPlusDb::open(root(), &error);
+        ASSERT_TRUE(pDb) << qPrintable(error);
+        DlpMyTag category;
+        category.id = 1;
+        category.sequenceNo = 1;
+        category.name = QStringLiteral("Genre");
+        category.attribute = 1;
+        pDb->addMyTag(category);
+        DlpMyTag house;
+        house.id = 10;
+        house.parentId = 1;
+        house.sequenceNo = 1;
+        house.name = QStringLiteral("House");
+        pDb->addMyTag(house);
+        pDb->setMyTagContents(m_ids[0], {10});
+        ASSERT_TRUE(pDb->lastErrorMessage().isEmpty()) << qPrintable(pDb->lastErrorMessage());
+        ASSERT_TRUE(pDb->save(&error)) << qPrintable(error);
+    }
+
+    const auto after = readStickStateNow(root(), pathsA, &error);
+    ASSERT_TRUE(after) << qPrintable(error);
+    const StickTrackState now = after->tracks.value(kPathA);
+    EXPECT_EQ(now.anlzHash, recorded.anlzHash);
+    EXPECT_EQ(now.cueHash, recorded.cueHash);
+    EXPECT_EQ(now.tagHash,
+            stickTagHash({{0, QStringLiteral("Genre"), QStringLiteral("House")}}));
+    const auto changes =
+            stickChangesBeforeExport({recorded}, {QStringLiteral("HISTORY 001")}, *after);
+    EXPECT_EQ(changes.changedTracks, QStringList{kPathA});
+    EXPECT_TRUE(stickChangesNotTakenText(changes).contains(QStringLiteral("My Tags")));
+}
+
+TEST(StickStateBeforeExportTest, AChangedTagHashIsAChange) {
+    StickTrackState recordedA = state(kPathA, "a1", "ca");
+    recordedA.tagHash = QByteArray("t1");
+    StickTrackState nowA = recordedA;
+    nowA.tagHash = QByteArray("t2");
+    StickStateNow now;
+    now.tracks.insert(kPathA, nowA);
+    EXPECT_EQ(stickChangesBeforeExport({recordedA}, {}, now).changedTracks, QStringList{kPathA});
+    now.tracks.insert(kPathA, recordedA);
+    EXPECT_TRUE(stickChangesBeforeExport({recordedA}, {}, now).isEmpty());
+}
+
+// A record from before the tag hash has no tag hash: the tags of the stick
+// are not a change, but the ANLZ files still are.
+TEST(StickStateBeforeExportTest, ARecordWithoutATagHashIgnoresTheTags) {
+    StickTrackState nowA = state(kPathA, "a1", "ca");
+    nowA.tagHash = QByteArray("t2");
+    StickStateNow now;
+    now.tracks.insert(kPathA, nowA);
+    EXPECT_TRUE(stickChangesBeforeExport({state(kPathA, "a1", "ca")}, {}, now).isEmpty());
+    nowA.anlzHash = QByteArray("a2");
+    now.tracks.insert(kPathA, nowA);
+    EXPECT_EQ(stickChangesBeforeExport({state(kPathA, "a1", "ca")}, {}, now).changedTracks,
+            QStringList{kPathA});
 }
 } // namespace mixxx::rekordbox
 // End of AI-generated text.

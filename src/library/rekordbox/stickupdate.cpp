@@ -1227,6 +1227,26 @@ QByteArray stickCueHash(const QHash<qint64, QByteArray>& cueRowHashes, qint64 co
     return QCryptographicHash::hash(QByteArray(), QCryptographicHash::Sha256);
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+QByteArray stickTagHash(const QList<StickTag>& tags) {
+    // Each name with its size, so that a join cannot make two lists the
+    // same; each level with its number.
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    const QList<QSet<QString>> sets = foldedTagSets(tags);
+    for (int level = 0; level < sets.size(); ++level) {
+        QStringList names(sets[level].cbegin(), sets[level].cend());
+        names.sort();
+        hash.addData(QByteArray(
+                QByteArray::number(level) + ':' + QByteArray::number(names.size()) + ':'));
+        for (const QString& name : std::as_const(names)) {
+            const QByteArray bytes = name.toUtf8();
+            hash.addData(QByteArray(QByteArray::number(bytes.size()) + ':' + bytes));
+        }
+    }
+    return hash.result();
+}
+// End of AI-generated text.
+
 namespace {
 
 /// Adds the names of `histories` to `pNow`, each name once.
@@ -1259,6 +1279,10 @@ std::optional<StickStateNow> readStickStateNow(const QString& stickRoot,
         const QList<DlpContentRef> rows = pDb->listContents();
         const QHash<qint64, QByteArray> cues =
                 paths.isEmpty() ? QHash<qint64, QByteArray>() : pDb->cueRowHashes();
+        // AI-generated (Claude Code). Start of AI-generated text.
+        const QHash<qint64, QList<StickTag>> myTags =
+                paths.isEmpty() ? QHash<qint64, QList<StickTag>>() : stickMyTagsOf(*pDb);
+        // End of AI-generated text.
         for (const DlpContentRef& row : rows) {
             if (!paths.contains(row.path)) {
                 continue;
@@ -1267,6 +1291,7 @@ std::optional<StickStateNow> readStickStateNow(const QString& stickRoot,
             state.stickPath = row.path;
             state.anlzHash = stickAnlzHash(root, row.analysisDataFilePath);
             state.cueHash = stickCueHash(cues, row.id);
+            state.tagHash = stickTagHash(myTags.value(row.id));
             now.tracks.insert(row.path, state);
         }
         // The histories come from the same copy of the database: a second
@@ -1293,6 +1318,7 @@ std::optional<StickStateNow> readStickStateNow(const QString& stickRoot,
             state.stickPath = track.stickPath;
             state.anlzHash = stickAnlzHash(root, track.analyzePath);
             state.cueHash = stickCueHash({}, track.contentId);
+            state.tagHash = stickTagHash(track.myTags);
             now.tracks.insert(track.stickPath, state);
         }
     }
@@ -1339,16 +1365,27 @@ StickChangesNotTaken stickChangesBeforeExport(const QList<StickTrackState>& reco
         const QSet<QString>& seenHistories,
         const StickStateNow& now) {
     QHash<QString, QByteArray> exportedHashes;
+    // A record from before the tag hash has none: then the tags of the
+    // stick now do not count for that track.
+    QSet<QString> withoutTagHash;
     for (const StickTrackState& state : recorded) {
         exportedHashes.insert(state.stickPath, state.combinedHash());
+        if (state.tagHash.isEmpty()) {
+            withoutTagHash.insert(state.stickPath);
+        }
     }
     return findStickChangesNotTaken(
             exportedHashes,
-            [&now](const QString& stickPath) {
+            [&now, &withoutTagHash](const QString& stickPath) {
                 const auto it = now.tracks.constFind(stickPath);
-                return it == now.tracks.constEnd() || it.value().anlzHash.isEmpty()
-                        ? QByteArray()
-                        : it.value().combinedHash();
+                if (it == now.tracks.constEnd() || it.value().anlzHash.isEmpty()) {
+                    return QByteArray();
+                }
+                StickTrackState state = it.value();
+                if (withoutTagHash.contains(stickPath)) {
+                    state.tagHash.clear();
+                }
+                return state.combinedHash();
             },
             seenHistories,
             now.historyNames);
@@ -1393,7 +1430,7 @@ QString stickChangesNotTakenText(const StickChangesNotTaken& changes) {
     }
     QStringList parts;
     if (!changes.changedTracks.isEmpty()) {
-        parts.append(text("%n track(s) with changed cues or beat grids",
+        parts.append(text("%n track(s) with changed cues, beat grids or My Tags",
                 static_cast<int>(changes.changedTracks.size())));
     }
     if (!changes.newHistories.isEmpty()) {

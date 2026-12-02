@@ -25,8 +25,9 @@ bool StickStateDao::recordTracks(const StickStateKey& key, const QList<StickTrac
     QSqlQuery query(m_database);
     query.prepare(QStringLiteral(
             "INSERT OR REPLACE INTO stick_state "
-            "(volume, device_name, kind, item, anlz_hash, cue_hash, mark) "
-            "VALUES (:volume, :device_name, :kind, :item, :anlz_hash, :cue_hash, :mark)"));
+            "(volume, device_name, kind, item, anlz_hash, cue_hash, tag_hash, mark) "
+            "VALUES (:volume, :device_name, :kind, :item, :anlz_hash, :cue_hash, :tag_hash, "
+            ":mark)"));
     for (const StickTrackState& track : tracks) {
         query.bindValue(QStringLiteral(":volume"), key.volume);
         query.bindValue(QStringLiteral(":device_name"), deviceNameOf(key));
@@ -34,6 +35,7 @@ bool StickStateDao::recordTracks(const StickStateKey& key, const QList<StickTrac
         query.bindValue(QStringLiteral(":item"), track.stickPath);
         query.bindValue(QStringLiteral(":anlz_hash"), track.anlzHash);
         query.bindValue(QStringLiteral(":cue_hash"), track.cueHash);
+        query.bindValue(QStringLiteral(":tag_hash"), track.tagHash);
         query.bindValue(QStringLiteral(":mark"), static_cast<int>(track.mark));
         if (!query.exec()) {
             LOG_FAILED_QUERY(query);
@@ -67,7 +69,7 @@ bool StickStateDao::recordHistories(const StickStateKey& key, const QStringList&
 QList<StickTrackState> StickStateDao::tracks(const StickStateKey& key) const {
     QSqlQuery query(m_database);
     query.prepare(QStringLiteral(
-            "SELECT item, anlz_hash, cue_hash, mark FROM stick_state "
+            "SELECT item, anlz_hash, cue_hash, tag_hash, mark FROM stick_state "
             "WHERE volume = :volume AND device_name = :device_name AND kind = :kind "
             "ORDER BY item"));
     query.bindValue(QStringLiteral(":volume"), key.volume);
@@ -83,7 +85,8 @@ QList<StickTrackState> StickStateDao::tracks(const StickStateKey& key) const {
         track.stickPath = query.value(0).toString();
         track.anlzHash = query.value(1).toByteArray();
         track.cueHash = query.value(2).toByteArray();
-        const int mark = query.value(3).toInt();
+        track.tagHash = query.value(3).toByteArray();
+        const int mark = query.value(4).toInt();
         track.mark = mark == static_cast<int>(StickStateMark::Taken)
                 ? StickStateMark::Taken
                 : mark == static_cast<int>(StickStateMark::Declined)
