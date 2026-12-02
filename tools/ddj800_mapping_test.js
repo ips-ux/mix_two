@@ -1013,6 +1013,30 @@ check("instant double checks leave both sides at 0", values["[Skin],left_deck_al
 }
 // End of AI-generated text.
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// LOAD with the drill-in sidebar on and the load prompt closed loads the
+// selected track (the sidebar style does not change LOAD).
+{
+    const lib = "[Library]";
+    values[key(lib, "sidebar_drillin")] = 1;
+    values[key(lib, "load_prompt")] = 0;
+    for (const focus of [2, P.FOCUS_TRACKS_TABLE]) {
+        values[key(lib, "focused_widget")] = focus;
+        // The fake clock is gone here: clear the last push so this LOAD is
+        // a single push, not an instant double.
+        P.decks[0].lastLoadPress = 0;
+        n = sets.length;
+        send(0x96, 0x46, 0x7F);
+        send(0x96, 0x46, 0x00);
+        check("drill-in sidebar: LOAD (focus " + focus + ") -> LoadSelectedTrack on [Channel1]",
+            did(n, "[Channel1]", "LoadSelectedTrack", 1) && !did(n, lib, "load_prompt_load")
+            && !did(n, "[Channel1]", "CloneFromDeck"));
+    }
+    values[key(lib, "sidebar_drillin")] = 0;
+    values[key(lib, "focused_widget")] = 0;
+}
+// End of AI-generated text.
+
 // Every bound handler runs without throwing (press and release).
 let thrown = 0;
 for (const k of Object.keys(handlers)) {

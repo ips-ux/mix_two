@@ -234,4 +234,42 @@ TEST_F(ConfigObjectTest, RelativeResourcePathFromCommandLineIsAbsolute) {
 }
 // End of AI-generated text.
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// Every default keyboard mapping lists [Library],GoBack with no key, so the
+// DJ can set one in the keyboard file (as AddToQueued). It has no default
+// key: Backspace, Esc and Left go up inside the drill-in sidebar already,
+// and a global Backspace would fire while the DJ types in the search box.
+class LibraryKeyboardMappingTest : public MixxxTest {};
+
+TEST_F(LibraryKeyboardMappingTest, EveryDefaultMappingHasGoBackWithNoKey) {
+    const QDir dir(config()->getResourcePath() + QStringLiteral("keyboard"));
+    const QStringList files =
+            dir.entryList({QStringLiteral("*.kbd.cfg")}, QDir::Files, QDir::Name);
+    ASSERT_EQ(12, files.size()) << files.join(' ').toStdString();
+    const ConfigKey goBack(QStringLiteral("[Library]"), QStringLiteral("GoBack"));
+    for (const QString& name : files) {
+        const QString path = dir.filePath(name);
+        // The raw line: "GoBack" alone in the [Library] section.
+        QFile file(path);
+        ASSERT_TRUE(file.open(QIODevice::ReadOnly | QIODevice::Text)) << path.toStdString();
+        QString group;
+        bool found = false;
+        while (!file.atEnd()) {
+            const QString line = QString::fromUtf8(file.readLine()).trimmed();
+            if (line.startsWith(QLatin1Char('['))) {
+                group = line;
+            } else if (group == goBack.group && line == goBack.item) {
+                found = true;
+            }
+        }
+        EXPECT_TRUE(found) << name.toStdString() << ": no unbound GoBack line in [Library]";
+        // The loaded mapping has the entry with an empty key.
+        ConfigObject<ConfigValueKbd> kbdConfig(path, QString(), QString());
+        const QMultiHash<ConfigValueKbd, ConfigKey> transposed = kbdConfig.transpose();
+        EXPECT_TRUE(transposed.values(ConfigValueKbd(QKeySequence())).contains(goBack))
+                << name.toStdString();
+    }
+}
+// End of AI-generated text.
+
 } // namespace
