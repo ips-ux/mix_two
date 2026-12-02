@@ -280,6 +280,9 @@ TEST_F(CategoriesWidgetTest, ADoubleClickOnGenreDrillsIn) {
 // next level and must not pick the row under the pointer there. The events
 // come as the system sends them: press, release, double click, release.
 TEST_F(CategoriesWidgetTest, TheSecondClickOfADoubleClickPicksNothingOnTheNextLevel) {
+    // Artist is the third row, so the next level needs three rows for the
+    // pointer to meet one; a third artist gives it that.
+    makeTrack(9, QStringLiteral("Zomby"), QStringLiteral("Dedication"), QStringLiteral("Dubstep"));
     showPage(QStringLiteral("Categories"));
     const QModelIndex artist = rowIndex(QStringLiteral("Artist"));
     ASSERT_TRUE(artist.isValid());
@@ -289,7 +292,8 @@ TEST_F(CategoriesWidgetTest, TheSecondClickOfADoubleClickPicksNothingOnTheNextLe
     QTest::mouseRelease(pViewport, Qt::LeftButton, Qt::NoModifier, pos);
     settle();
     const DrillFilter drilled = m_pCategories->currentDrillFilter();
-    ASSERT_EQ(QStringList({QStringLiteral("Air"), QStringLiteral("Daft Punk")}), labels());
+    ASSERT_EQ(QStringList({QStringLiteral("Air"), QStringLiteral("Daft Punk"), QStringLiteral("Zomby")}),
+            labels());
     // The next level has a row under the pointer.
     ASSERT_TRUE(list()->indexAt(pos).isValid());
 
@@ -311,7 +315,8 @@ TEST_F(CategoriesWidgetTest, TheSecondClickOfADoubleClickPicksNothingOnTheNextLe
     settle();
 
     EXPECT_EQ(drilled, m_pCategories->currentDrillFilter());
-    EXPECT_EQ(QStringList({QStringLiteral("Air"), QStringLiteral("Daft Punk")}), labels());
+    EXPECT_EQ(QStringList({QStringLiteral("Air"), QStringLiteral("Daft Punk"), QStringLiteral("Zomby")}),
+            labels());
 
     // A later single click picks as before.
     clickRow(QStringLiteral("Daft Punk"));
