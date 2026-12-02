@@ -150,10 +150,16 @@ WTagEditor::WTagEditor(QWidget* pParent, TrackCollection* pTrackCollection)
           m_pColumnsHost(nullptr),
           m_pColumnsLayout(nullptr),
           m_reloadPending(false) {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The skin styles the editor by these names (a dark look in LateNight).
+    setObjectName(QStringLiteral("TagEditor"));
+    setAttribute(Qt::WA_StyledBackground, true);
+    // End of AI-generated text.
     auto* pLayout = new QVBoxLayout(this);
 
     auto* pTop = new QHBoxLayout();
     auto* pTitle = new QLabel(tr("Tag levels"), this);
+    pTitle->setObjectName(QStringLiteral("TagEditorTitle"));
     QFont titleFont = pTitle->font();
     titleFont.setBold(true);
     pTitle->setFont(titleFont);
@@ -172,9 +178,11 @@ WTagEditor::WTagEditor(QWidget* pParent, TrackCollection* pTrackCollection)
     pLayout->addLayout(pTop);
 
     auto* pScroll = new QScrollArea(this);
+    pScroll->setObjectName(QStringLiteral("TagEditorScroll"));
     pScroll->setWidgetResizable(true);
     pScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     m_pColumnsHost = new QWidget(pScroll);
+    m_pColumnsHost->setObjectName(QStringLiteral("TagEditorColumns"));
     m_pColumnsLayout = new QHBoxLayout(m_pColumnsHost);
     m_pColumnsLayout->setAlignment(Qt::AlignLeft);
     pScroll->setWidget(m_pColumnsHost);
@@ -225,6 +233,7 @@ void WTagEditor::reload() {
 
 QWidget* WTagEditor::makeColumn(const TagEditorLevel& level, int levelCount) {
     auto* pColumn = new QFrame(m_pColumnsHost);
+    pColumn->setObjectName(QStringLiteral("TagEditorLevel"));
     pColumn->setFrameShape(QFrame::StyledPanel);
     pColumn->setFixedWidth(kColumnWidth);
     auto* pLayout = new QVBoxLayout(pColumn);

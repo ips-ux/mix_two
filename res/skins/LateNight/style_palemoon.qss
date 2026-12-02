@@ -4559,3 +4559,53 @@ QMessageBox#LibraryDialog QPushButton:disabled {
 }
 /* End of AI-generated text. */
 
+/* Mix Two: the tag levels editor (the Tags item and the Categories root). */
+#TagEditor,
+#TagEditorScroll,
+#TagEditorScroll > QWidget,
+#TagEditorColumns {
+  background-color: #151517;
+  color: #ddd;
+}
+#TagEditorScroll {
+  border: none;
+}
+#TagEditor QLabel {
+  background-color: transparent;
+  color: #ddd;
+}
+#TagEditor QLabel:disabled {
+  color: #666;
+}
+#TagEditor QFrame#TagEditorLevel {
+  background-color: #1c1c1f;
+  border: 1px solid #333;
+}
+#TagEditor QListWidget {
+  background-color: #0f0f0f;
+  alternate-background-color: #0a0a0a;
+  color: #ddd;
+  border: 1px solid #333;
+  selection-color: #fff;
+  selection-background-color: #2c454f;
+}
+#TagEditor QPushButton,
+#TagEditor QToolButton {
+  background-color: #2a2a2a;
+  color: #ddd;
+  border: 1px solid #444;
+  padding: 2px 6px;
+}
+#TagEditor QPushButton:hover,
+#TagEditor QToolButton:hover {
+  border-color: #257b82;
+}
+#TagEditor QPushButton:pressed,
+#TagEditor QToolButton:pressed {
+  background-color: #2c454f;
+}
+#TagEditor QPushButton:disabled,
+#TagEditor QToolButton:disabled {
+  color: #666;
+  border-color: #333;
+}

@@ -30,6 +30,9 @@ dark buttons and light text. This includes the questions of the stick view
 
 The export dialog shows the group titles Stick, Tracks and Format in light
 text, with a dark frame line.
+
+The tag levels editor is dark in LateNight: dark panels, dark lists and a
+light "Tag levels" title.
 <!-- End of AI-generated text. -->
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->

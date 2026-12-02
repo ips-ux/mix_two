@@ -154,6 +154,43 @@ TEST_P(LibrarySkinTest, ALibraryInputDialogIsDark) {
     pDialog->hide();
 }
 
+TEST_P(LibrarySkinTest, TheTagLevelsEditorHasDarkPanelsAndALightTitle) {
+    auto* pEditor = new WTagEditor(m_pLibrary, internalCollection());
+    pEditor->resize(800, 500);
+    pEditor->show();
+    QApplication::processEvents();
+
+    QLabel* pTitle = nullptr;
+    for (QLabel* pLabel : pEditor->findChildren<QLabel*>()) {
+        if (pLabel->text() == QStringLiteral("Tag levels")) {
+            pTitle = pLabel;
+        }
+    }
+    ASSERT_NE(nullptr, pTitle);
+    EXPECT_GT(pTitle->palette().color(QPalette::WindowText).lightness(), 128);
+
+    auto* pScroll = pEditor->findChild<QScrollArea*>();
+    ASSERT_NE(nullptr, pScroll);
+    ASSERT_NE(nullptr, pScroll->widget());
+    const QImage host = pScroll->widget()->grab().toImage();
+    EXPECT_LT(host.pixelColor(host.width() - 2, host.height() - 2).lightness(), 64);
+    const QImage viewport = pScroll->viewport()->grab().toImage();
+    EXPECT_LT(viewport.pixelColor(viewport.width() - 2, viewport.height() - 2).lightness(), 64);
+
+    for (QListWidget* pList : pEditor->findChildren<QListWidget*>()) {
+        EXPECT_LT(pList->palette().color(QPalette::Base).lightness(), 64);
+        EXPECT_GT(pList->palette().color(QPalette::Text).lightness(), 128);
+    }
+    for (QAbstractButton* pButton : pEditor->findChildren<QAbstractButton*>()) {
+        if (!pButton->isEnabled()) {
+            continue; // grey on purpose
+        }
+        EXPECT_GT(pButton->palette().color(QPalette::ButtonText).lightness(), 128)
+                << pButton->text().toStdString();
+    }
+    delete pEditor;
+}
+
 INSTANTIATE_TEST_SUITE_P(Library,
         LibrarySkinTest,
         ::testing::Values("palemoon", "classic"));
