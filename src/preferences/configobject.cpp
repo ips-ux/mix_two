@@ -142,6 +142,15 @@ ConfigValue::ConfigValue(double dValue)
 ConfigValueKbd::ConfigValueKbd(const QKeySequence& keys)
         : m_keys(std::move(keys)) {
     QTextStream(&value) << m_keys.toString();
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // A text that QKeySequence cannot read (for example a comment line in a
+    // keyboard mapping) gives a sequence of unknown keys with an empty text.
+    // Keep the key sequence and the text the same, so that such an entry
+    // equals an entry with no key.
+    if (value.isEmpty()) {
+        m_keys = QKeySequence();
+    }
+    // End of AI-generated text.
 }
 
 template<class ValueType>

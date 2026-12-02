@@ -1,6 +1,9 @@
 #include "preferences/configobject.h"
 
+#include <QFile>
+#include <QKeySequence>
 #include <QString>
+#include <QTemporaryDir>
 
 #include "test/mixxxtest.h"
 
@@ -170,5 +173,45 @@ TEST_F(ConfigObjectTest, Save) {
                         -1));
     }
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// A key text that QKeySequence cannot read (for example the comment line
+// "// DEVELOPER MENU" in the default keyboard mappings) must give the same
+// value as an entry with no key: the key sequence and the text agree.
+TEST_F(ConfigObjectTest, KbdValueFromUnreadableTextEqualsEmptyValue) {
+    const ConfigValueKbd unreadable(QKeySequence(QStringLiteral("DEVELOPER MENU")));
+    const ConfigValueKbd empty{QKeySequence()};
+    EXPECT_QSTRING_EQ(empty.value, unreadable.value);
+    EXPECT_TRUE(unreadable == empty);
+}
+
+// A keyboard mapping with an entry that has no key and an entry that has an
+// unreadable key loads, and the real shortcuts still map to their controls.
+TEST_F(ConfigObjectTest, KbdMappingWithEmptyAndUnreadableEntriesLoads) {
+    QTemporaryDir dir;
+    ASSERT_TRUE(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("test.kbd.cfg"));
+    {
+        QFile file(path);
+        ASSERT_TRUE(file.open(QIODevice::WriteOnly | QIODevice::Text));
+        file.write(
+                "[KeyboardShortcuts]\n"
+                "// DEVELOPER MENU\n"
+                "OptionsMenu_EnableShortcuts Ctrl+`\n"
+                "\n"
+                "[Library]\n"
+                "EditItem r\n"
+                "AddToQueued\n");
+    }
+    ConfigObject<ConfigValueKbd> kbdConfig(path, QString(), QString());
+    const QMultiHash<ConfigValueKbd, ConfigKey> transposed = kbdConfig.transpose();
+    const QList<ConfigKey> rKeys =
+            transposed.values(ConfigValueKbd(QKeySequence(QStringLiteral("r"))));
+    ASSERT_EQ(1, rKeys.size());
+    EXPECT_EQ(ConfigKey(QStringLiteral("[Library]"), QStringLiteral("EditItem")),
+            rKeys.first());
+    EXPECT_EQ(2, transposed.values(ConfigValueKbd(QKeySequence())).size());
+}
+// End of AI-generated text.
 
 } // namespace
