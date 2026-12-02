@@ -3,6 +3,7 @@
 
 #include <rekordbox_anlz.h>
 
+#include <QRegularExpression>
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -305,7 +306,7 @@ StickLibraries readStickLibraries(const QString& root, bool readLegacyToo, QStri
     std::unique_ptr<DeviceLibraryPlusDb> pDb;
     QString error;
     if (QFileInfo(root + kPlusFile).isFile()) {
-        pDb = DeviceLibraryPlusDb::open(root, &error);
+        pDb = DeviceLibraryPlusDb::open(stickRootForOpen(root), &error);
         if (!pDb && error.isEmpty()) {
             error = text("Cannot read exportLibrary.db.");
         }
@@ -457,13 +458,29 @@ int sizeOf(const QList<AnlzCue>& cues) {
 
 } // namespace
 
+// AI-generated (Claude Code). Start of AI-generated text.
+QString stickRootForOpen(const QString& stickRoot) {
+    const QString root = cleanRoot(stickRoot);
+    // cleanRoot() removes the last '/': "E:/" becomes "E:", which is the
+    // current folder of the drive, not its root; "/" becomes "".
+    static const QRegularExpression kDriveOnly(QStringLiteral("^[A-Za-z]:$"));
+    if (root.isEmpty() || kDriveOnly.match(root).hasMatch()) {
+        return root + QLatin1Char('/');
+    }
+    return root;
+}
+// End of AI-generated text.
+
 StickTrackDiff compareStickWithLibrary(const QList<StickTrackRef>& stickTracks,
         qint64 mixTwoMasterDbId,
         const StickUpdateReaders& readers) {
     StickTrackDiff diff;
     for (const StickTrackRef& track : stickTracks) {
         std::optional<qint64> libraryTrackId;
-        if (track.masterDbId == mixTwoMasterDbId && track.masterContentId > 0) {
+        // A new profile has the library ID 0, and rows of another program
+        // can have 0 too: 0 is not an ID of this library.
+        if (mixTwoMasterDbId > 0 && track.masterDbId == mixTwoMasterDbId &&
+                track.masterContentId > 0) {
             libraryTrackId = track.masterContentId;
         } else if (readers.findLibraryTrack) {
             libraryTrackId = readers.findLibraryTrack(track);
@@ -994,7 +1011,7 @@ std::optional<StickStateNow> readStickStateNow(const QString& stickRoot,
     StickStateNow now;
     if (QFileInfo(root + kPlusFile).isFile()) {
         QString error;
-        auto pDb = DeviceLibraryPlusDb::open(root, &error);
+        auto pDb = DeviceLibraryPlusDb::open(stickRootForOpen(root), &error);
         if (!pDb) {
             if (pError) {
                 *pError = error;

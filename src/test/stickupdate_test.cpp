@@ -3,6 +3,8 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+
 #include <QCryptographicHash>
 #include <QDir>
 #include <QDirIterator>
@@ -348,7 +350,7 @@ class StickUpdateHistoryTest : public testing::Test {
             content.fileName = content.path.section(QLatin1Char('/'), -1);
             content.fileSize = 1000;
             content.fileType = 1;
-            content.masterDbId = kMixTwoDbId;
+            content.masterDbId = m_rowMasterDbId;
             content.masterContentId = 100 + m_ids.size();
             content.dateAdded = QStringLiteral("2026-11-26");
             content.dateCreated = QStringLiteral("2026-11-26");
@@ -417,6 +419,8 @@ class StickUpdateHistoryTest : public testing::Test {
     QTemporaryDir m_stick;
     QTemporaryDir m_scratch;
     QList<qint64> m_ids;
+    /// The masterDbId of the rows that fillLibrary() writes.
+    qint64 m_rowMasterDbId = kMixTwoDbId;
 };
 
 const QStringList kHistory001Paths = {
@@ -499,6 +503,55 @@ TEST_F(StickUpdateHistoryTest, AStickWithNoLibraryIsAnError) {
     EXPECT_FALSE(error.isEmpty());
 }
 
+// A new profile has the library ID 0, and a stick that another program
+// wrote can have rows with masterDbId 0: the IDs are not the same library.
+TEST_F(StickUpdateHistoryTest, AnEmptyLibraryListsEveryStickTrackAsNotInTheLibrary) {
+    m_rowMasterDbId = 0;
+    makePlusStick();
+    QString error;
+    const auto tracks = readStickTracks(root(), &error);
+    ASSERT_TRUE(tracks) << qPrintable(error);
+    ASSERT_EQ(tracks->size(), 3);
+
+    // The readers of an empty library: no track ID, no file, no analysis.
+    StickUpdateReaders emptyLibrary;
+    emptyLibrary.findLibraryTrack = [](const StickTrackRef&) -> std::optional<qint64> {
+        return std::nullopt;
+    };
+    emptyLibrary.readLibraryAnalysis = [](qint64) -> std::optional<StickTrackAnalysis> {
+        return std::nullopt;
+    };
+    emptyLibrary.readStickAnalysis = [](const StickTrackRef&,
+                                             int) -> std::optional<StickTrackAnalysis> {
+        return StickTrackAnalysis();
+    };
+    const qint64 newProfileDbId = 0;
+    const auto diff = compareStickWithLibrary(*tracks, newProfileDbId, emptyLibrary);
+
+    EXPECT_EQ(diff.notInLibrary.size(), 3);
+    EXPECT_EQ(diff.tracksNotInLibrary, 3);
+    EXPECT_TRUE(diff.unreadable.isEmpty()) << qPrintable(diff.unreadable.join(QLatin1Char(' ')));
+    const auto items = stickUpdateItems(diff, {});
+    EXPECT_EQ(std::count_if(items.cbegin(),
+                      items.cend(),
+                      [](const StickUpdateItem& item) {
+                          return item.kind == StickUpdateItemKind::AddStickTrack;
+                      }),
+            3);
+    const QString summary = stickUpdateSummaryText(QStringLiteral("STICK"), diff, {});
+    EXPECT_FALSE(summary.contains(QStringLiteral("no changes"))) << qPrintable(summary);
+}
+
+// The update read nothing from a stick at a drive root: "E:/" became "E:",
+// the current folder of the drive, and the open of the library failed.
+TEST(StickUpdateRootTest, ADriveRootKeepsItsSlashForTheOpen) {
+    EXPECT_EQ(stickRootForOpen(QStringLiteral("E:/")), QStringLiteral("E:/"));
+    EXPECT_EQ(stickRootForOpen(QStringLiteral("E:")), QStringLiteral("E:/"));
+    EXPECT_EQ(stickRootForOpen(QStringLiteral("E:\\")), QStringLiteral("E:/"));
+    EXPECT_EQ(stickRootForOpen(QStringLiteral("/")), QStringLiteral("/"));
+    EXPECT_EQ(stickRootForOpen(QStringLiteral("Z:/scratch/stick/")), QStringLiteral("Z:/scratch/stick"));
+    EXPECT_EQ(stickRootForOpen(QStringLiteral("/media/STICK")), QStringLiteral("/media/STICK"));
+}
 // The warning of the export.
 
 TEST(StickUpdateWarningTest, OnlyChangedFilesAndNewHistoriesAreListed) {

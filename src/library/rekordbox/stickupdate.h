@@ -129,9 +129,13 @@ struct StickTrackDiff {
 /// keeps whole ms.
 constexpr quint32 kStickUpdateToleranceMs = 1;
 
+/// The root of a stick as DeviceLibraryPlusDb::open() needs it: a drive root
+/// keeps its '/' ("E:/"), other folders have no '/' at the end.
+QString stickRootForOpen(const QString& stickRoot);
+
 /// Compares each stick track that is in the library with the library. A
-/// track is in the library when its masterDbId is `mixTwoMasterDbId` and its
-/// masterContentId is a track ID; else findLibraryTrack() decides.
+/// track is in the library when its masterDbId is `mixTwoMasterDbId` (not 0)
+/// and its masterContentId is a track ID; else findLibraryTrack() decides.
 StickTrackDiff compareStickWithLibrary(const QList<StickTrackRef>& stickTracks,
         qint64 mixTwoMasterDbId,
         const StickUpdateReaders& readers);

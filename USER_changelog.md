@@ -22,6 +22,14 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Hermes implementer subagent). Start of AI-generated text. -->
+### Corrections from the live check
+
+Update from stick now lists the tracks of a stick at a drive root, for example
+E:. Before, it read no track from the stick and showed "no changes". A new
+profile does not count the stick tracks as tracks of its library.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Hermes implementer subagent). Start of AI-generated text. -->
 ### My Tag goes to the stick
 
 The export to a Device Library Plus stick now writes your tags as rekordbox
