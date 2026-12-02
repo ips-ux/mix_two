@@ -203,6 +203,13 @@ int DeviceLibraryPlusExportJob::defaultPrepareThreadCount() {
 }
 // End of AI-generated text.
 
+// AI-generated (Hermes implementer subagent). Start of AI-generated text.
+void DeviceLibraryPlusExportJob::setDiskPathObserver(
+        std::function<void(const QString&)> observer) {
+    m_diskPathObserver = std::move(observer);
+}
+// End of AI-generated text.
+
 bool DeviceLibraryPlusExportJob::callInMainThread(const char* slotName, int index) {
     // The object lives in the main thread, so the call waits for it. Called
     // from the thread of the object, the call would wait for itself.
@@ -529,6 +536,9 @@ void DeviceLibraryPlusExportJob::run() {
     if (stick.fileSystem == rekordbox::DlpFileSystem::Fat32) {
         options.maxFileSize = rekordbox::kFat32MaxFileSize;
     }
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    options.diskPathObserver = m_diskPathObserver;
+    // End of AI-generated text.
     DeviceLibraryPlusExporter exporter(pDb.get(), options);
     if (!exporter.prepare(&error)) {
         emit failed(messageOrDefault(error));
@@ -828,8 +838,14 @@ void DeviceLibraryPlusExportJob::run() {
     // Only files that this export replaced can be kept.
     const bool replacedFiles = exporter.replacedFileCount() > 0;
     // End of AI-generated text.
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    // The files that earlier exports kept stay while the Device Library on
+    // the stick can use them.
+    const bool keptFiles = exporter.keptFileCount() > 0;
+    // End of AI-generated text.
     if (!exporter.finish(&error, [&] {
             emit jobProgress(++progress);
+            bool legacyUsesOldFiles = false;
             if (m_request.writeLegacyLibrary) {
                 summary.legacyLibraryError = rekordbox::writeLegacyLibraryFromDlp(*pDb,
                         m_request.stickRoot,
@@ -837,16 +853,24 @@ void DeviceLibraryPlusExportJob::run() {
                         m_legacyWriter,
                         &summary.legacyClampedTracks);
                 emit jobProgress(++progress);
-                summary.keptReplacedFiles =
-                        replacedFiles && !summary.legacyLibraryError.isEmpty();
+                legacyUsesOldFiles = !summary.legacyLibraryError.isEmpty();
             } else {
-                summary.keptReplacedFiles = replacedFiles && QFileInfo(legacyPath).isFile();
+                legacyUsesOldFiles = QFileInfo(legacyPath).isFile();
             }
-            return !summary.keptReplacedFiles;
+            summary.keptReplacedFiles = replacedFiles && legacyUsesOldFiles;
+            return !((replacedFiles || keptFiles) && legacyUsesOldFiles);
         })) {
         emit failed(messageOrDefault(error));
         return;
     }
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    if (m_diskPathObserver) {
+        m_diskPathObserver(pDb->stickFilePath());
+        if (m_request.writeLegacyLibrary && summary.legacyLibraryError.isEmpty()) {
+            m_diskPathObserver(legacyPath);
+        }
+    }
+    // End of AI-generated text.
 
     // AI-generated (Claude Code). Start of AI-generated text.
     // The deck settings go to the stick after the library. A failure does
@@ -854,6 +878,11 @@ void DeviceLibraryPlusExportJob::run() {
     if (m_request.deckSettings) {
         const QString pioneerDir =
                 existingPathOrDefault(m_request.stickRoot, QStringLiteral("PIONEER"));
+        // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+        if (m_diskPathObserver) {
+            m_diskPathObserver(pioneerDir);
+        }
+        // End of AI-generated text.
         QString settingsError;
         if (!rekordbox::writeDeckSettingsFiles(
                     pioneerDir, *m_request.deckSettings, &settingsError)) {

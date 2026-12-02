@@ -298,6 +298,9 @@ bool DeviceLibraryPlusExporter::prepare(QString* pErrorMessage) {
         m_imagePaths.insert(imageId, stickPath);
         m_nextImageNumber = std::max(m_nextImageNumber, artworkNumber(stickPath) + 1);
     }
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    m_kept = dlpReadKeptFiles(m_root);
+    // End of AI-generated text.
     if (!m_pDb->lastErrorMessage().isEmpty() || !m_pDb->beginBatch()) {
         return failWithDbError(pErrorMessage);
     }
@@ -459,6 +462,7 @@ DlpTrackResult DeviceLibraryPlusExporter::commitTrack(
     // 4. The audio file. A copy never replaces a file (targetOf()).
     const QString audioFile = absolutePath(target.stickPath);
     if (target.needsCopy) {
+        observe(audioFile);
         const QString reason = copyAudio(location, audioFile);
         if (!reason.isEmpty()) {
             return skip(copyFailedMessage(reason));
@@ -487,7 +491,11 @@ DlpTrackResult DeviceLibraryPlusExporter::commitTrack(
         }
     }
     if (anlzFolder.isEmpty()) {
-        anlzFolder = dlpAnlzFolder(target.stickPath, m_usedAnlzFolderKeys, m_root);
+        // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+        // The row gets the letter case of the folders on the stick.
+        anlzFolder = diskStickPath(dlpAnlzFolder(target.stickPath, m_usedAnlzFolderKeys, m_root));
+        // End of AI-generated text.
+        observe(absolutePath(anlzFolder));
         if (!writeAnlzFileSet(anlzFiles, absolutePath(anlzFolder), &error)) {
             return skip(error);
         }
@@ -879,6 +887,7 @@ std::optional<qint64> DeviceLibraryPlusExporter::bankListImageOf(
     // bN_m.jpg (best guess: no rekordbox stick with list artwork was
     // examined).
     const QString stickPath = freeArtworkPath();
+    observe(absolutePath(stickPath));
     if (!writeArtwork(bytes, absolutePath(stickPath))) {
         qWarning() << "Device Library Plus export: cannot write the artwork of a hot cue bank list";
         return oldImageId;
@@ -912,6 +921,17 @@ bool DeviceLibraryPlusExporter::finish(
         return false;
     }
     if (allowCleanup && !allowCleanup()) {
+        // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+        // The stick keeps a record of the files, so that a later export can
+        // remove them.
+        if (replacedFileCount() > 0) {
+            DlpReplacedFiles kept = m_kept;
+            kept.anlzFolders += m_replaced.anlzFolders;
+            kept.imagePaths += m_replaced.imagePaths;
+            kept.audioPaths += m_replaced.audioPaths;
+            dlpWriteKeptFiles(m_root, kept);
+        }
+        // End of AI-generated text.
         return true;
     }
     // Rulings R17 and R18: the new library is on the stick. Remove the
@@ -933,11 +953,26 @@ bool DeviceLibraryPlusExporter::finish(
     for (const qint64 imageId : sharedImageIds) {
         sharedImageKeys.insert(dlpPathKey(m_imagePaths.value(imageId)));
     }
+    // End of AI-generated text.
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    // The files that earlier exports kept go with the replaced files. The
+    // record keeps only the files that are still there.
+    const bool hadKeptFiles = keptFileCount() > 0;
+    m_replaced.anlzFolders += m_kept.anlzFolders;
+    m_replaced.imagePaths += m_kept.imagePaths;
+    m_replaced.audioPaths += m_kept.audioPaths;
+    // End of AI-generated text.
     m_replaced.imagePaths.removeIf([&sharedImageKeys](const QString& path) {
         return sharedImageKeys.contains(dlpPathKey(path));
     });
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    QStringList notRemoved;
+    const int removed = dlpRemoveReplacedFiles(
+            m_root, m_replaced, rows, m_imagePaths, &notRemoved, m_options.diskPathObserver);
+    if (hadKeptFiles || !notRemoved.isEmpty()) {
+        dlpWriteKeptFiles(m_root, dlpKeptFilesOf(notRemoved));
+    }
     // End of AI-generated text.
-    const int removed = dlpRemoveReplacedFiles(m_root, m_replaced, rows, m_imagePaths);
     qDebug() << "Device Library Plus export: removed" << removed << "replaced files";
     return true;
 }
@@ -1038,7 +1073,11 @@ DeviceLibraryPlusExporter::Target DeviceLibraryPlusExporter::targetOf(const QStr
     // size of the track is the track (spec 7.3).
     const QString safeName = fatSafeName(QFileInfo(location).fileName());
     for (int number = 1;; ++number) {
-        const QString candidate = dlpAudioStickPath(artist, album, numberedFileName(safeName, number));
+        // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+        // The row gets the letter case of the folders on the stick.
+        const QString candidate = diskStickPath(
+                dlpAudioStickPath(artist, album, numberedFileName(safeName, number)));
+        // End of AI-generated text.
         const QString key = dlpPathKey(candidate);
         const QFileInfo onStick(absolutePath(candidate));
         // AI-generated (Claude Code). Start of AI-generated text.
@@ -1071,9 +1110,52 @@ DeviceLibraryPlusExporter::Target DeviceLibraryPlusExporter::targetOf(const QStr
     }
 }
 
-QString DeviceLibraryPlusExporter::absolutePath(const QString& stickPath) const {
-    return m_root + stickPath;
+// AI-generated (Hermes implementer subagent). Start of AI-generated text.
+void DeviceLibraryPlusExporter::observe(const QString& diskPath) const {
+    if (m_options.diskPathObserver) {
+        m_options.diskPathObserver(diskPath);
+    }
 }
+// End of AI-generated text.
+
+QString DeviceLibraryPlusExporter::absolutePath(const QString& stickPath) const {
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    return m_root + diskStickPath(stickPath);
+    // End of AI-generated text.
+}
+
+// AI-generated (Hermes implementer subagent). Start of AI-generated text.
+QString DeviceLibraryPlusExporter::diskStickPath(const QString& stickPath) const {
+    const QStringList names = stickPath.split(QLatin1Char('/'), Qt::SkipEmptyParts);
+    QString resolved;
+    bool onDisk = true;
+    for (int i = 0; i < names.size(); ++i) {
+        const QString& name = names.at(i);
+        if (onDisk) {
+            const QString key = dlpPathKey(resolved + QLatin1Char('/') + name);
+            const auto it = m_diskFolders.constFind(key);
+            if (it != m_diskFolders.constEnd()) {
+                resolved = *it;
+                continue;
+            }
+            const QString parent = m_root + (resolved.isEmpty() ? QStringLiteral("/") : resolved);
+            const QString found = dlpFindPathNoCase(parent, name);
+            if (!found.isEmpty()) {
+                const QFileInfo info(found);
+                resolved += QLatin1Char('/') + info.fileName();
+                if (i + 1 < names.size() && info.isDir()) {
+                    m_diskFolders.insert(key, resolved);
+                }
+                continue;
+            }
+            // The rest of the names are not on the stick.
+            onDisk = false;
+        }
+        resolved += QLatin1Char('/') + name;
+    }
+    return resolved;
+}
+// End of AI-generated text.
 
 std::optional<qint64> DeviceLibraryPlusExporter::olderRowOf(const Track& track) const {
     const auto own = m_ownRows.constFind(track.getId().toVariant().toLongLong());
@@ -1093,7 +1175,10 @@ std::optional<qint64> DeviceLibraryPlusExporter::olderRowOf(const Track& track) 
 
 QString DeviceLibraryPlusExporter::freeArtworkPath() {
     for (;; ++m_nextImageNumber) {
-        const QString smallPath = kArtworkFolder + QStringLiteral("/b%1.jpg").arg(m_nextImageNumber);
+        // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+        const QString smallPath =
+                diskStickPath(kArtworkFolder) + QStringLiteral("/b%1.jpg").arg(m_nextImageNumber);
+        // End of AI-generated text.
         if (!isTaken(QFileInfo(absolutePath(smallPath))) &&
                 !isTaken(QFileInfo(absolutePath(mediumArtworkPath(smallPath))))) {
             return smallPath;
@@ -1148,6 +1233,7 @@ std::optional<qint64> DeviceLibraryPlusExporter::imageOf(const DlpExportTrack& i
     }
     // Other bytes: a new image, with a number that no row and no file has.
     const QString stickPath = freeArtworkPath();
+    observe(absolutePath(stickPath));
     if (!writeArtwork(bytes, absolutePath(stickPath))) {
         pWarnings->append(artworkFailedMessage());
         // The row keeps its image; its files did not change.

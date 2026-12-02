@@ -3140,6 +3140,7 @@ if(BUILD_TESTING)
     src/test/legacytodlp_test.cpp
     src/test/legacystickflow_test.cpp
     src/test/exportloop_test.cpp
+    src/test/exportpaths_test.cpp
     src/test/devicelibraryplusmapping_test.cpp
     src/test/devicelibraryplusstick_test.cpp
     src/test/anlzwaveform_test.cpp

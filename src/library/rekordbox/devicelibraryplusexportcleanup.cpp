@@ -3,10 +3,12 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QSaveFile>
 #include <QSet>
 #include <QtDebug>
 
 #include "library/rekordbox/devicelibraryplusmapping.h"
+#include "library/rekordbox/devicelibraryplusstick.h"
 
 namespace mixxx {
 namespace rekordbox {
@@ -73,7 +75,8 @@ int dlpRemoveReplacedFiles(const QString& stickRoot,
         const DlpReplacedFiles& replaced,
         const QList<DlpContentRef>& rows,
         const QHash<qint64, QString>& imagePaths,
-        QStringList* pNotRemoved) {
+        QStringList* pNotRemoved,
+        const std::function<void(const QString&)>& diskPathObserver) {
     if (stickRoot.trimmed().isEmpty()) {
         return 0;
     }
@@ -94,6 +97,20 @@ int dlpRemoveReplacedFiles(const QString& stickRoot,
         }
     }
 
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    // Each path goes through the folders of the stick without letter case,
+    // so that a stick with `pioneer/usbanlz` loses the files there.
+    const auto diskPath = [&stickRoot](const QString& stickPath) {
+        return dlpStickPathNoCase(stickRoot, stickPath);
+    };
+    const auto remove = [&](const QString& stickPath) {
+        const QString path = diskPath(stickPath);
+        if (diskPathObserver && QFileInfo::exists(path)) {
+            diskPathObserver(path);
+        }
+        return removeFile(path, stickPath, pNotRemoved);
+    };
+    // End of AI-generated text.
     int removed = 0;
     QSet<QString> done;
     for (const QString& folder : replaced.anlzFolders) {
@@ -103,19 +120,19 @@ int dlpRemoveReplacedFiles(const QString& stickRoot,
             continue;
         }
         done.insert(key);
-        if (QFileInfo(stickRoot + folder).isSymLink()) {
+        if (QFileInfo(diskPath(folder)).isSymLink()) {
             continue;
         }
         for (const QString& name : kAnlzFileNames) {
             const QString filePath = folder + QLatin1Char('/') + name;
-            if (removeFile(stickRoot + filePath, filePath, pNotRemoved)) {
+            if (remove(filePath)) {
                 ++removed;
             }
         }
-        removeEmptyFolder(stickRoot + folder);
+        removeEmptyFolder(diskPath(folder));
         const QString parent = folderOf(folder);
         if (isBelow(parent, kAnlzRootKey)) {
-            removeEmptyFolder(stickRoot + parent);
+            removeEmptyFolder(diskPath(parent));
         }
     }
     for (const QString& smallPath : replaced.imagePaths) {
@@ -127,7 +144,7 @@ int dlpRemoveReplacedFiles(const QString& stickRoot,
         done.insert(key);
         const QString mediumPath = smallPath.chopped(4) + QStringLiteral("_m.jpg");
         for (const QString& path : {smallPath, mediumPath}) {
-            if (!usedImagePaths.contains(dlpPathKey(path)) && removeFile(stickRoot + path, path, pNotRemoved)) {
+            if (!usedImagePaths.contains(dlpPathKey(path)) && remove(path)) {
                 ++removed;
             }
         }
@@ -139,12 +156,117 @@ int dlpRemoveReplacedFiles(const QString& stickRoot,
             continue;
         }
         done.insert(key);
-        if (removeFile(stickRoot + audioPath, audioPath, pNotRemoved)) {
+        if (remove(audioPath)) {
             ++removed;
         }
     }
     return removed;
 }
+
+// AI-generated (Hermes implementer subagent). Start of AI-generated text.
+namespace {
+
+const QString kKeptFilesName = QStringLiteral("mixtwo-kept.txt");
+const QString kAnlzWord = QStringLiteral("anlz");
+const QString kImageWord = QStringLiteral("image");
+const QString kAudioWord = QStringLiteral("audio");
+
+void appendOnce(QStringList* pList, QSet<QString>* pKeys, const QString& stickPath) {
+    if (dlpIsSafeStickPath(stickPath) && !pKeys->contains(dlpPathKey(stickPath))) {
+        pKeys->insert(dlpPathKey(stickPath));
+        pList->append(stickPath);
+    }
+}
+
+} // namespace
+
+QString dlpKeptFilesPath(const QString& stickRoot) {
+    return dlpStickPathNoCase(stickRoot,
+            QFileInfo(DeviceLibraryPlusDb::kRelativePath).path() + QLatin1Char('/') +
+                    kKeptFilesName);
+}
+
+DlpReplacedFiles dlpReadKeptFiles(const QString& stickRoot) {
+    DlpReplacedFiles kept;
+    if (stickRoot.trimmed().isEmpty()) {
+        return kept;
+    }
+    QFile file(dlpKeptFilesPath(stickRoot));
+    if (!file.open(QIODevice::ReadOnly)) {
+        return kept;
+    }
+    QSet<QString> keys;
+    const QStringList lines = QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'));
+    for (QString line : lines) {
+        if (line.endsWith(QLatin1Char('\r'))) {
+            line.chop(1);
+        }
+        const int tab = line.indexOf(QLatin1Char('\t'));
+        if (tab < 0) {
+            continue;
+        }
+        const QString word = line.left(tab);
+        const QString stickPath = line.mid(tab + 1);
+        if (word == kAnlzWord) {
+            appendOnce(&kept.anlzFolders, &keys, stickPath);
+        } else if (word == kImageWord) {
+            appendOnce(&kept.imagePaths, &keys, stickPath);
+        } else if (word == kAudioWord) {
+            appendOnce(&kept.audioPaths, &keys, stickPath);
+        }
+    }
+    return kept;
+}
+
+bool dlpWriteKeptFiles(const QString& stickRoot, const DlpReplacedFiles& kept) {
+    if (stickRoot.trimmed().isEmpty()) {
+        return false;
+    }
+    const QString path = dlpKeptFilesPath(stickRoot);
+    if (kept.anlzFolders.isEmpty() && kept.imagePaths.isEmpty() && kept.audioPaths.isEmpty()) {
+        return !QFileInfo::exists(path) || QFile::remove(path);
+    }
+    QString text;
+    QSet<QString> keys;
+    const auto add = [&text, &keys](const QString& word, const QStringList& paths) {
+        for (const QString& stickPath : paths) {
+            if (dlpIsSafeStickPath(stickPath) && !keys.contains(dlpPathKey(stickPath))) {
+                keys.insert(dlpPathKey(stickPath));
+                text += word + QLatin1Char('\t') + stickPath + QLatin1Char('\n');
+            }
+        }
+    };
+    add(kAnlzWord, kept.anlzFolders);
+    add(kImageWord, kept.imagePaths);
+    add(kAudioWord, kept.audioPaths);
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || file.write(text.toUtf8()) < 0 || !file.commit()) {
+        qWarning() << "DeviceLibraryPlus: cannot write the list of kept files:"
+                   << file.errorString();
+        return false;
+    }
+    return true;
+}
+
+DlpReplacedFiles dlpKeptFilesOf(const QStringList& stickPaths) {
+    DlpReplacedFiles kept;
+    QSet<QString> keys;
+    for (const QString& stickPath : stickPaths) {
+        if (isBelow(stickPath, kAnlzRootKey)) {
+            appendOnce(&kept.anlzFolders, &keys, folderOf(stickPath));
+        } else if (isBelow(stickPath, kArtworkRootKey)) {
+            QString smallPath = stickPath;
+            if (dlpPathKey(smallPath).endsWith(QStringLiteral("_m.jpg"))) {
+                smallPath = smallPath.chopped(6) + QStringLiteral(".jpg");
+            }
+            appendOnce(&kept.imagePaths, &keys, smallPath);
+        } else if (isBelow(stickPath, kContentsRootKey)) {
+            appendOnce(&kept.audioPaths, &keys, stickPath);
+        }
+    }
+    return kept;
+}
+// End of AI-generated text.
 
 } // namespace rekordbox
 } // namespace mixxx

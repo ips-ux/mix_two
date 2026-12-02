@@ -817,6 +817,161 @@ TEST_F(DeviceLibraryPlusExportJobTest, KeepsNoFilesWhenTheExportReplacedNone) {
     EXPECT_FALSE(plusOnly.summary.keptReplacedFiles);
 }
 
+// AI-generated (Hermes implementer subagent). Start of AI-generated text.
+namespace {
+
+/// The folders of a stick that another program made in lower case.
+void makeLowerCaseStick(const QDir& root) {
+    ASSERT_TRUE(root.mkpath(QStringLiteral("pioneer/rekordbox")));
+    ASSERT_TRUE(root.mkpath(QStringLiteral("pioneer/usbanlz")));
+    ASSERT_TRUE(root.mkpath(QStringLiteral("pioneer/artwork/00001")));
+    ASSERT_TRUE(root.mkpath(QStringLiteral("contents")));
+}
+
+/// Each path below the stick must be in the lower-case folders of the stick.
+/// Windows does not keep the letter case apart, so the test checks the paths
+/// that the job uses.
+void expectLowerCaseFolders(const QString& stickRoot, const QStringList& diskPaths) {
+    const QString root = QDir::cleanPath(QDir::fromNativeSeparators(stickRoot)) + QLatin1Char('/');
+    for (const QString& path : diskPaths) {
+        const QString clean = QDir::cleanPath(QDir::fromNativeSeparators(path));
+        ASSERT_TRUE(clean.startsWith(root, Qt::CaseInsensitive)) << qPrintable(clean);
+        const QString relative = clean.mid(root.size());
+        EXPECT_TRUE(relative.startsWith(QStringLiteral("pioneer/")) ||
+                relative.startsWith(QStringLiteral("contents/")))
+                << qPrintable(clean);
+    }
+}
+
+QByteArray failingLegacyWriter(const rekordbox::LegacyLibrary&, QString* pError) {
+    *pError = QStringLiteral("Test writer cannot write the data.");
+    return QByteArray();
+}
+
+QByteArray goodLegacyWriter(const rekordbox::LegacyLibrary&, QString*) {
+    return QByteArray("library");
+}
+
+} // namespace
+
+TEST_F(DeviceLibraryPlusExportJobTest, WritesIntoTheFoldersOfTheStickInTheirLetterCase) {
+    makeLowerCaseStick(QDir(m_stick.path()));
+    const auto pTrack = addTrack(QStringLiteral("artist.mp3"), QStringLiteral("a"));
+    ASSERT_TRUE(pTrack);
+    storeWaveform(pTrack);
+    auto jobRequest = request();
+    jobRequest.writeLegacyLibrary = true;
+    DeviceLibraryPlusExportJob job(nullptr, trackCollectionManager(), jobRequest);
+    // The job calls the observer in its thread; the test reads the list after
+    // the job ended.
+    QStringList written;
+    job.setDiskPathObserver([&written](const QString& path) { written.append(path); });
+    const Outcome outcome = runJob(job);
+    ASSERT_EQ(1, outcome.completedCount) << qPrintable(outcome.failure);
+    EXPECT_EQ(1, outcome.summary.tracksExported);
+    // The audio copy, the ANLZ folder, the library and the legacy library.
+    EXPECT_GE(written.size(), 4) << qPrintable(written.join(QLatin1Char('\n')));
+    expectLowerCaseFolders(m_stick.path(), written);
+}
+
+TEST_F(DeviceLibraryPlusExportJobTest, RowsUseTheLetterCaseOfTheStick) {
+    makeLowerCaseStick(QDir(m_stick.path()));
+    const auto pTrack = addTrack(QStringLiteral("artist.mp3"), QStringLiteral("a"));
+    ASSERT_TRUE(pTrack);
+    storeWaveform(pTrack);
+    const Outcome outcome = runJob(request());
+    ASSERT_EQ(1, outcome.completedCount) << qPrintable(outcome.failure);
+    QString error;
+    auto pDb = DeviceLibraryPlusDb::open(m_stick.path(), &error);
+    ASSERT_TRUE(pDb) << qPrintable(error);
+    const auto rows = pDb->listContents();
+    ASSERT_EQ(1, rows.size());
+    EXPECT_TRUE(rows.first().path.startsWith(QStringLiteral("/contents/")))
+            << qPrintable(rows.first().path);
+    EXPECT_TRUE(rows.first().analysisDataFilePath.startsWith(QStringLiteral("/pioneer/usbanlz/")))
+            << qPrintable(rows.first().analysisDataFilePath);
+}
+
+TEST_F(DeviceLibraryPlusExportJobTest, NextGoodExportRemovesTheKeptFiles) {
+    const auto pTrack = addTrack(QStringLiteral("artist.mp3"), QStringLiteral("a"));
+    ASSERT_TRUE(pTrack);
+    storeWaveform(pTrack);
+    auto jobRequest = request();
+    jobRequest.writeLegacyLibrary = true;
+    const Outcome first = runJob(jobRequest, false, goodLegacyWriter);
+    ASSERT_EQ(1, first.completedCount) << qPrintable(first.failure);
+    QString error;
+    auto pDb = DeviceLibraryPlusDb::open(m_stick.path(), &error);
+    ASSERT_TRUE(pDb) << qPrintable(error);
+    const QString oldAnalysis = m_stick.path() + pDb->listContents().first().analysisDataFilePath;
+    pDb.reset();
+    ASSERT_TRUE(QFile::exists(oldAnalysis));
+    const QString record = m_stick.filePath(QStringLiteral("PIONEER/rekordbox/mixtwo-kept.txt"));
+
+    // A new hot cue gives new ANLZ files. The legacy write fails, so the
+    // old files stay, and the stick keeps a record of them.
+    pTrack->createAndAddCue(mixxx::CueType::HotCue,
+            1,
+            mixxx::audio::FramePos(5000),
+            mixxx::audio::kInvalidFramePos);
+    const Outcome failedLegacy = runJob(jobRequest, false, failingLegacyWriter);
+    ASSERT_EQ(1, failedLegacy.completedCount) << qPrintable(failedLegacy.failure);
+    EXPECT_TRUE(failedLegacy.summary.keptReplacedFiles);
+    EXPECT_TRUE(QFile::exists(oldAnalysis));
+    EXPECT_TRUE(QFile::exists(record));
+
+    // A Plus export does not change the Device Library, which can use the
+    // old files: they stay.
+    jobRequest.writeLegacyLibrary = false;
+    const Outcome plusOnly = runJob(jobRequest);
+    ASSERT_EQ(1, plusOnly.completedCount) << qPrintable(plusOnly.failure);
+    EXPECT_TRUE(QFile::exists(oldAnalysis));
+    EXPECT_TRUE(QFile::exists(record));
+
+    // A good export of both formats removes the kept files and the record.
+    jobRequest.writeLegacyLibrary = true;
+    const Outcome good = runJob(jobRequest, false, goodLegacyWriter);
+    ASSERT_EQ(1, good.completedCount) << qPrintable(good.failure);
+    EXPECT_FALSE(good.summary.keptReplacedFiles);
+    EXPECT_FALSE(QFile::exists(oldAnalysis));
+    EXPECT_FALSE(QFile::exists(record));
+    pDb = DeviceLibraryPlusDb::open(m_stick.path(), &error);
+    ASSERT_TRUE(pDb) << qPrintable(error);
+    EXPECT_TRUE(QFile::exists(m_stick.path() + pDb->listContents().first().analysisDataFilePath));
+}
+
+TEST_F(DeviceLibraryPlusExportJobTest, NextGoodExportRemovesKeptFilesFromTheFoldersOfTheStick) {
+    makeLowerCaseStick(QDir(m_stick.path()));
+    const auto pTrack = addTrack(QStringLiteral("artist.mp3"), QStringLiteral("a"));
+    ASSERT_TRUE(pTrack);
+    storeWaveform(pTrack);
+    auto jobRequest = request();
+    jobRequest.writeLegacyLibrary = true;
+    ASSERT_EQ(1, runJob(jobRequest, false, goodLegacyWriter).completedCount);
+    pTrack->createAndAddCue(mixxx::CueType::HotCue,
+            1,
+            mixxx::audio::FramePos(5000),
+            mixxx::audio::kInvalidFramePos);
+    const Outcome failedLegacy = runJob(jobRequest, false, failingLegacyWriter);
+    ASSERT_EQ(1, failedLegacy.completedCount) << qPrintable(failedLegacy.failure);
+    EXPECT_TRUE(failedLegacy.summary.keptReplacedFiles);
+
+    DeviceLibraryPlusExportJob job(nullptr, trackCollectionManager(), jobRequest, goodLegacyWriter);
+    QStringList paths;
+    job.setDiskPathObserver([&paths](const QString& path) { paths.append(path); });
+    const Outcome good = runJob(job);
+    ASSERT_EQ(1, good.completedCount) << qPrintable(good.failure);
+    QStringList removedAnalysis;
+    for (const QString& path : std::as_const(paths)) {
+        if (path.endsWith(QStringLiteral("/ANLZ0000.DAT"))) {
+            removedAnalysis.append(path);
+        }
+    }
+    EXPECT_EQ(1, removedAnalysis.size()) << qPrintable(paths.join(QLatin1Char('\n')));
+    expectLowerCaseFolders(m_stick.path(), paths);
+}
+// End of AI-generated text.
+
 TEST(DeviceLibraryPlusCompletionTextTest, ShowsOnlyTheLinesThatApply) {
     DeviceLibraryPlusExportSummary summary;
     summary.tracksExported = 3;

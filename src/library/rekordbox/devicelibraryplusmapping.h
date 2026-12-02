@@ -4,6 +4,7 @@
 #include <QDateTime>
 #include <QSet>
 #include <QString>
+#include <functional>
 #include <optional>
 
 #include "proto/keys.pb.h"
@@ -72,9 +73,15 @@ QString dlpPathKey(const QString& stickPath);
 /// When `stickRoot` (the stick root without a `/` at the end) is not empty,
 /// a folder or file that exists at that place on the stick is also used:
 /// another program, or an export that did not finish, can have files there.
+// AI-generated (Hermes implementer subagent). Start of AI-generated text.
+/// The check finds the folder in any letter case (dlpStickPathNoCase()).
+/// When `diskPathObserver` is set, the function calls it with the path on
+/// the disk of each folder that it checks (for tests).
+// End of AI-generated text.
 QString dlpAnlzFolder(const QString& stickPath,
         const QSet<QString>& usedFolderKeys,
-        const QString& stickRoot = QString());
+        const QString& stickRoot = QString(),
+        const std::function<void(const QString&)>& diskPathObserver = {});
 
 /// True when a path that the database of a stick gives can be joined to the
 /// stick root: it starts with `/`, it has no empty, `.` or `..` part, no `\`,

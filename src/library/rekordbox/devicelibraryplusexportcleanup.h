@@ -5,6 +5,7 @@
 #include <QString>
 #include <QStringList>
 #include <QtGlobal>
+#include <functional>
 
 #include "library/rekordbox/devicelibraryplusdb.h"
 
@@ -44,11 +45,42 @@ struct DlpReplacedFiles {
 /// each file that exists and that it did not remove (a file that is not
 /// there is not an error).
 // End of AI-generated text.
+// AI-generated (Hermes implementer subagent). Start of AI-generated text.
+/// Each stick path goes through the folders of the stick without letter case
+/// (dlpStickPathNoCase()). When `diskPathObserver` is set, the function
+/// calls it with the path on the disk of each file that it tries to remove
+/// (for tests).
+// End of AI-generated text.
 int dlpRemoveReplacedFiles(const QString& stickRoot,
         const DlpReplacedFiles& replaced,
         const QList<DlpContentRef>& rows,
         const QHash<qint64, QString>& imagePaths,
-        QStringList* pNotRemoved = nullptr);
+        QStringList* pNotRemoved = nullptr,
+        const std::function<void(const QString&)>& diskPathObserver = {});
+
+// AI-generated (Hermes implementer subagent). Start of AI-generated text.
+/// Mix Two: the record of kept files on the stick,
+/// `PIONEER/rekordbox/mixtwo-kept.txt` (with the letter case of the folders
+/// on the stick). An export that replaced files but must keep them (the
+/// Device Library on the stick still uses the old files) adds them to the
+/// record. The next export that can remove replaced files also removes the
+/// files of the record and then deletes the record. The record goes with the
+/// stick to another computer.
+QString dlpKeptFilesPath(const QString& stickRoot);
+
+/// The files of the record. A line that is not valid, or whose path fails
+/// dlpIsSafeStickPath(), is ignored. No record gives no files.
+DlpReplacedFiles dlpReadKeptFiles(const QString& stickRoot);
+
+/// Writes the record with these files (each path once). With no file, it
+/// deletes the record. Returns false when it cannot write or delete it.
+bool dlpWriteKeptFiles(const QString& stickRoot, const DlpReplacedFiles& kept);
+
+/// The replaced files for the file paths that dlpRemoveReplacedFiles() did
+/// not remove: the folder of an ANLZ file, the small image of an artwork file
+/// and the audio file.
+DlpReplacedFiles dlpKeptFilesOf(const QStringList& stickPaths);
+// End of AI-generated text.
 
 } // namespace rekordbox
 } // namespace mixxx

@@ -218,6 +218,12 @@ class DeviceLibraryPlusExporter {
         qint64 masterDbId = 0;
         /// A larger audio file is skipped: kFat32MaxFileSize on FAT32.
         qint64 maxFileSize = std::numeric_limits<qint64>::max();
+        // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+        /// For tests: called with the path on the disk of each audio copy,
+        /// ANLZ folder and artwork file that the export writes, and of each
+        /// file that finish() removes.
+        std::function<void(const QString&)> diskPathObserver;
+        // End of AI-generated text.
     };
 
     /// The database must stay valid while the object lives.
@@ -330,6 +336,10 @@ class DeviceLibraryPlusExporter {
     // AI-generated (Claude Code). Start of AI-generated text.
     /// If supplied, allowCleanup runs after a good save and before removal.
     /// Returning false keeps the replaced files without failing finish().
+    /// When allowCleanup returns false, the replaced files go into the record
+    /// of kept files on the stick (dlpWriteKeptFiles()). When finish() removes
+    /// replaced files, it also removes the files of that record, and then
+    /// deletes the record (it keeps in it the files that it could not remove).
     bool finish(QString* pErrorMessage, const std::function<bool()>& allowCleanup = {});
 
     /// The number of old files that this export replaced. finish() removes
@@ -337,6 +347,13 @@ class DeviceLibraryPlusExporter {
     int replacedFileCount() const {
         return static_cast<int>(m_replaced.anlzFolders.size() +
                 m_replaced.imagePaths.size() + m_replaced.audioPaths.size());
+    }
+
+    /// The number of entries in the record of kept files of earlier exports
+    /// (read by prepare()). finish() removes them with the replaced files.
+    int keptFileCount() const {
+        return static_cast<int>(m_kept.anlzFolders.size() + m_kept.imagePaths.size() +
+                m_kept.audioPaths.size());
     }
     // End of AI-generated text.
 
@@ -427,6 +444,15 @@ class DeviceLibraryPlusExporter {
     DlpTrackPlan checkTrack(const DlpExportTrack& item, QString* pSkipReason) const;
     // End of AI-generated text.
     QString absolutePath(const QString& stickPath) const;
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    /// Calls the diskPathObserver of the options, if it is set.
+    void observe(const QString& diskPath) const;
+    /// The stick path with the letter case of each folder and file that is on
+    /// the stick (a stick can have `/contents` and `/pioneer/usbanlz`). Names
+    /// that are not on the stick keep their case. The folders that it found
+    /// are kept for the rest of the export, so that a folder is read once.
+    QString diskStickPath(const QString& stickPath) const;
+    // End of AI-generated text.
     /// The row that the stick has for a track already: its own row, or the
     /// row of another program for its file on the stick (Ruling R20).
     std::optional<qint64> olderRowOf(const Track& track) const;
@@ -494,6 +520,14 @@ class DeviceLibraryPlusExporter {
     int m_offeredTrackCount = 0;
     /// The files that this export replaced; finish() removes them.
     DlpReplacedFiles m_replaced;
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    /// The files that earlier exports kept (dlpReadKeptFiles()), read by
+    /// prepare().
+    DlpReplacedFiles m_kept;
+    /// diskStickPath(): the dlpPathKey() of a stick folder and its stick path
+    /// with the letter case of the stick.
+    mutable QHash<QString, QString> m_diskFolders;
+    // End of AI-generated text.
     int m_playlistCount = 0;
     // AI-generated (Claude Code). Start of AI-generated text.
     /// The hot cues of each track that this export wrote, with the timing

@@ -15,6 +15,7 @@
 #include <cstring>
 #include <limits>
 
+#include "library/rekordbox/devicelibraryplusstick.h"
 #include "track/bitdepth.h"
 #include "track/keyutils.h"
 #include "track/taglib/trackmetadata_file.h"
@@ -325,7 +326,8 @@ bool dlpIsSafeStickPath(const QString& stickPath) {
 
 QString dlpAnlzFolder(const QString& stickPath,
         const QSet<QString>& usedFolderKeys,
-        const QString& stickRoot) {
+        const QString& stickRoot,
+        const std::function<void(const QString&)>& diskPathObserver) {
     const QByteArray digest = QCryptographicHash::hash(
             dlpPathKey(stickPath).toUtf8(), QCryptographicHash::Sha1);
     const auto b = [&](int i) {
@@ -344,7 +346,14 @@ QString dlpAnlzFolder(const QString& stickPath,
             if (stickRoot.isEmpty()) {
                 return folder;
             }
-            const QFileInfo onStick(stickRoot + folder);
+            // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+            // Another program can have the folders in other letter case.
+            const QString diskPath = dlpStickPathNoCase(stickRoot, folder);
+            if (diskPathObserver) {
+                diskPathObserver(diskPath);
+            }
+            // End of AI-generated text.
+            const QFileInfo onStick(diskPath);
             if (!onStick.exists() && !onStick.isSymLink()) {
                 return folder;
             }

@@ -21,6 +21,17 @@ Writing rules for this file (ASD-STE100):
 
 ## Unreleased (2026-10-27)
 
+<!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
+### Stick export: folders in lower case and kept files
+
+The export now uses the folders that are on the stick, in their letter
+case. A stick with `pioneer` or `contents` folders does not get a second
+`PIONEER` or `Contents` folder. The library on the stick also uses that
+letter case. When Mix Two keeps replaced files on the stick, it writes a
+list of them on the stick. The next good export of both formats removes
+those files.
+<!-- End of AI-generated text. -->
+
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Drill-in sidebar: the saved place survives a restart
 

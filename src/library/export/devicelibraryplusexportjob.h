@@ -109,6 +109,13 @@ class DeviceLibraryPlusExportJob : public QThread {
     static constexpr int kTracksAhead = 8;
     // End of AI-generated text.
 
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    /// For tests: called in the worker thread with the path on the disk of
+    /// each file and folder that the job writes or removes on the stick.
+    /// Call before start().
+    void setDiskPathObserver(std::function<void(const QString&)> observer);
+    // End of AI-generated text.
+
   signals:
     /// The maximum of the numbers that jobProgress() sends.
     void jobMaximum(int maximum);
@@ -199,6 +206,9 @@ class DeviceLibraryPlusExportJob : public QThread {
     /// -1: defaultPrepareThreadCount().
     int m_prepareThreadCount = -1;
     int m_tracksAhead = kTracksAhead;
+    // End of AI-generated text.
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    std::function<void(const QString&)> m_diskPathObserver;
     // End of AI-generated text.
 };
 
