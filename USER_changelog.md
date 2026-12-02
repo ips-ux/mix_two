@@ -36,6 +36,9 @@ light "Tag levels" title.
 
 A double click on a category row opens its list of values. The second click
 does not select a value in the new list.
+
+When you push BACK to the top of the Categories page, the categories editor
+shows again, as when you click "Categories" in the path.
 <!-- End of AI-generated text. -->
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->

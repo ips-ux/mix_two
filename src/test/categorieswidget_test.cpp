@@ -319,6 +319,30 @@ TEST_F(CategoriesWidgetTest, TheSecondClickOfADoubleClickPicksNothingOnTheNextLe
             m_pCategories->currentDrillFilter());
 }
 
+// BACK to the Categories root shows the categories editor, as the
+// breadcrumb link "Categories" does.
+TEST_F(CategoriesWidgetTest, BackToTheCategoriesRootShowsTheEditor) {
+    showPage(QStringLiteral("Categories"));
+    clickRow(QStringLiteral("Artist"));
+    clickRow(QStringLiteral("Daft Punk"));
+    QSignalSpy views(m_pCategories.get(), &LibraryFeature::switchToView);
+
+    // One level up: still in Artist, no editor.
+    EXPECT_TRUE(m_pSidebar->goBack());
+    settle();
+    EXPECT_TRUE(labels().contains(QStringLiteral("Air")))
+            << labels().join(QStringLiteral(" | ")).toStdString();
+    for (const auto& arguments : views) {
+        EXPECT_NE(CategoriesFeature::kEditorViewName, arguments.at(0).toString());
+    }
+
+    // To the root: the editor.
+    EXPECT_TRUE(m_pSidebar->goBack());
+    settle();
+    EXPECT_TRUE(labels().contains(QStringLiteral("Artist")));
+    ASSERT_FALSE(views.isEmpty());
+    EXPECT_EQ(CategoriesFeature::kEditorViewName, views.last().at(0).toString());
+}
 // End of AI-generated text.
 
 TEST_F(CategoriesWidgetTest, AKnobPressOnArtistDrillsIn) {

@@ -1604,7 +1604,24 @@ void WDrillSidebar::activateSource(const QModelIndex& source) {
 }
 
 bool WDrillSidebar::goBack() {
-    return m_pKnob && m_pKnob->back();
+    // AI-generated (Claude Code). Start of AI-generated text.
+    if (!m_pKnob) {
+        return false;
+    }
+    const SidebarBreadcrumb* pBreadcrumb =
+            m_onCategoriesPage && m_pSections ? m_pSections->breadcrumb(0) : nullptr;
+    const int depthBefore = pBreadcrumb ? pBreadcrumb->depth() : 0;
+    if (!m_pKnob->back()) {
+        return false;
+    }
+    // Up to the Categories root: the categories editor shows again, as the
+    // breadcrumb link "Categories" does.
+    if (pBreadcrumb && depthBefore > 0 && pBreadcrumb->depth() == 0 &&
+            pBreadcrumb->rootIndex().isValid()) {
+        emit clicked(pBreadcrumb->rootIndex());
+    }
+    return true;
+    // End of AI-generated text.
 }
 
 void WDrillSidebar::enterFromTracks() {
