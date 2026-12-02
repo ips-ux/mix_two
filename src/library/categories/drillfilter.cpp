@@ -3,6 +3,7 @@
 
 #include <QCoreApplication>
 #include <QHash>
+#include <QSet>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <algorithm>
@@ -31,6 +32,7 @@ QString trackValue(const TrackPointer& pTrack, CategoryField field) {
     case CategoryField::Colour:
     case CategoryField::Year:
         // The number fields go through trackBucket().
+    case CategoryField::Tag:
         break;
     }
     return QString();
@@ -48,6 +50,8 @@ bool isNumberField(CategoryField field) {
     case CategoryField::Colour:
     case CategoryField::Year:
         return true;
+    case CategoryField::Tag:
+        return false;
     }
     return false;
 }
@@ -100,6 +104,7 @@ int trackBucket(const TrackPointer& pTrack, CategoryField field) {
     case CategoryField::Artist:
     case CategoryField::Album:
     case CategoryField::Genre:
+    case CategoryField::Tag:
         break;
     }
     return 0;
@@ -127,6 +132,7 @@ QString bucketSql(CategoryField field) {
     case CategoryField::Artist:
     case CategoryField::Album:
     case CategoryField::Genre:
+    case CategoryField::Tag:
         break;
     }
     return QString();
@@ -248,10 +254,60 @@ class ExactValueNode : public QueryNode {
     QString m_sql;
 };
 
+/// The SQL of the tracks that have the tag (a list of track IDs).
+QString tagTrackIdsSql(int tagId) {
+    return QStringLiteral("SELECT track_id FROM track_tags WHERE tag_id = %1")
+            .arg(QString::number(tagId));
+}
+
+/// One tag (By Tag step, or a tag of a By Tag (Classic) group): the track
+/// has the tag. match() looks the track up in the track IDs of the tag,
+/// read once when the node is made; a tag change is written to the
+/// database at once, so the SQL and match() agree.
+class TagIdNode : public QueryNode {
+  public:
+    TagIdNode(int tagId, const QSqlDatabase& database)
+            : m_sql(QStringLiteral("id IN (%1)").arg(tagTrackIdsSql(tagId))) {
+        QSqlQuery query(database);
+        query.setForwardOnly(true);
+        if (!query.exec(tagTrackIdsSql(tagId))) {
+            qWarning() << "TagIdNode:" << query.lastError().text();
+            return;
+        }
+        while (query.next()) {
+            m_trackIds.insert(TrackId(query.value(0)));
+        }
+    }
+
+    bool match(const TrackPointer& pTrack) const override {
+        return pTrack && m_trackIds.contains(pTrack->getId());
+    }
+
+    QString toSql() const override {
+        return m_sql;
+    }
+
+  private:
+    const QString m_sql;
+    QSet<TrackId> m_trackIds;
+};
+
 } // namespace
 
 DrillFilter& DrillFilter::append(CategoryField field, const QString& value) {
     m_steps.append(DrillStep{field, value});
+    return *this;
+}
+
+DrillFilter& DrillFilter::appendTag(int tagId) {
+    m_steps.append(DrillStep{CategoryField::Tag, QString::number(tagId)});
+    return *this;
+}
+
+DrillFilter& DrillFilter::addTagGroup(const QList<int>& tagIds, TagMatch match) {
+    if (!tagIds.isEmpty()) {
+        m_tagGroups.append(TagGroup{tagIds, match});
+    }
     return *this;
 }
 
@@ -273,6 +329,8 @@ QString categoryColumn(CategoryField field) {
         return QStringLiteral("color");
     case CategoryField::Year:
         return QStringLiteral("year");
+    case CategoryField::Tag:
+        break;
     }
     return QString();
 }
@@ -281,11 +339,29 @@ std::unique_ptr<QueryNode> drillFilterNode(
         const DrillFilter& filter, const QSqlDatabase& database) {
     auto pAnd = std::make_unique<AndNode>();
     for (const auto& step : filter.steps()) {
-        if (isNumberField(step.field)) {
+        if (step.field == CategoryField::Tag) {
+            bool ok = false;
+            const int tagId = step.value.toInt(&ok);
+            pAnd->addNode(std::make_unique<TagIdNode>(ok ? tagId : -1, database));
+        } else if (isNumberField(step.field)) {
             pAnd->addNode(std::make_unique<NumberValueNode>(step.field, step.value, database));
         } else {
             pAnd->addNode(std::make_unique<ExactValueNode>(step.field, step.value, database));
         }
+    }
+    // By Tag (Classic): within a category every tick (And) or one tick (Or);
+    // the categories join by AND.
+    for (const auto& group : filter.tagGroups()) {
+        std::unique_ptr<GroupNode> pGroup;
+        if (group.match == TagMatch::Any) {
+            pGroup = std::make_unique<OrNode>();
+        } else {
+            pGroup = std::make_unique<AndNode>();
+        }
+        for (int tagId : group.tagIds) {
+            pGroup->addNode(std::make_unique<TagIdNode>(tagId, database));
+        }
+        pAnd->addNode(std::move(pGroup));
     }
     return pAnd;
 }
@@ -439,9 +515,64 @@ QString categoryValueLabel(CategoryField field,
     case CategoryField::Genre:
     case CategoryField::Bpm:
     case CategoryField::Year:
+    case CategoryField::Tag:
         break;
     }
     return value;
+}
+
+TagLevelValues nextTagLevel(const QSqlDatabase& database,
+        int fromLevelPosition,
+        const DrillFilter& path) {
+    // The tracks of the path (deleted tracks left out). The subquery reads
+    // only the library table, so the path SQL can name its columns plainly.
+    QString tracksSql = QStringLiteral("SELECT id FROM library WHERE mixxx_deleted=0");
+    if (!path.isEmpty()) {
+        const QString pathSql = drillFilterNode(path, database)->toSql();
+        if (!pathSql.isEmpty()) {
+            tracksSql += QStringLiteral(" AND (%1)").arg(pathSql);
+        }
+    }
+    QSqlQuery levels(database);
+    levels.setForwardOnly(true);
+    if (!levels.exec(QStringLiteral("SELECT id, position FROM tag_levels "
+                                    "WHERE position >= %1 ORDER BY position")
+                             .arg(QString::number(std::max(fromLevelPosition, 0))))) {
+        qWarning() << "nextTagLevel:" << levels.lastError().text();
+        return TagLevelValues();
+    }
+    QList<std::pair<int, int>> levelIds; // (id, position)
+    while (levels.next()) {
+        levelIds.append({levels.value(0).toInt(), levels.value(1).toInt()});
+    }
+    for (const auto& [levelId, position] : std::as_const(levelIds)) {
+        QSqlQuery query(database);
+        query.setForwardOnly(true);
+        // No bound values: a value text in the path SQL may hold a colon.
+        if (!query.exec(QStringLiteral(
+                    "SELECT t.id, t.position, t.name FROM tags t WHERE t.level_id = %1 "
+                    "AND t.id IN (SELECT tag_id FROM track_tags WHERE track_id IN (%2)) "
+                    "ORDER BY t.position")
+                                .arg(QString::number(levelId), tracksSql))) {
+            qWarning() << "nextTagLevel:" << query.lastError().text();
+            return TagLevelValues();
+        }
+        TagLevelValues values;
+        while (query.next()) {
+            Tag tag;
+            tag.id = query.value(0).toInt();
+            tag.levelId = levelId;
+            tag.position = query.value(1).toInt();
+            tag.name = query.value(2).toString();
+            values.tags.append(tag);
+        }
+        if (!values.tags.isEmpty()) {
+            values.levelPosition = position;
+            return values;
+        }
+        // A level with no tag in these tracks is skipped.
+    }
+    return TagLevelValues();
 }
 
 // End of AI-generated text.

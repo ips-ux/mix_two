@@ -12,6 +12,7 @@
 #include <memory>
 
 #include "track/keyutils.h"
+#include "library/dao/tagdao.h"
 
 class QueryNode;
 
@@ -32,6 +33,30 @@ enum class CategoryField {
     Colour,
     /// The calendar year: the first four digits of the year text.
     Year,
+    /// By Tag: the track has the tag whose ID is the value.
+    Tag,
+};
+
+/// By Tag (Classic): how the ticked tags of one category (tag level) join.
+/// The categories always join by AND, as on the CDJ-3000.
+enum class TagMatch {
+    /// The track has every ticked tag of the category (the default).
+    All,
+    /// The track has one or more ticked tags of the category.
+    Any,
+};
+
+/// By Tag (Classic): the ticked tags of one category.
+struct TagGroup {
+    QList<int> tagIds;
+    TagMatch match = TagMatch::All;
+
+    bool operator==(const TagGroup& other) const {
+        return tagIds == other.tagIds && match == other.match;
+    }
+    bool operator!=(const TagGroup& other) const {
+        return !(*this == other);
+    }
 };
 
 struct DrillStep {
@@ -52,15 +77,23 @@ class DrillFilter {
     DrillFilter() = default;
 
     DrillFilter& append(CategoryField field, const QString& value);
+    /// A By Tag step: the track has the tag.
+    DrillFilter& appendTag(int tagId);
+    /// A By Tag (Classic) category with its ticked tags. Groups join by AND;
+    /// a group with no tag filters nothing.
+    DrillFilter& addTagGroup(const QList<int>& tagIds, TagMatch match);
     const QList<DrillStep>& steps() const {
         return m_steps;
     }
+    const QList<TagGroup>& tagGroups() const {
+        return m_tagGroups;
+    }
     bool isEmpty() const {
-        return m_steps.isEmpty();
+        return m_steps.isEmpty() && m_tagGroups.isEmpty();
     }
 
     bool operator==(const DrillFilter& other) const {
-        return m_steps == other.m_steps;
+        return m_steps == other.m_steps && m_tagGroups == other.m_tagGroups;
     }
     bool operator!=(const DrillFilter& other) const {
         return !(*this == other);
@@ -68,10 +101,11 @@ class DrillFilter {
 
   private:
     QList<DrillStep> m_steps;
+    QList<TagGroup> m_tagGroups;
 };
 
 /// The library column of a field (`artist`, `album`, `genre`, `key_id`,
-/// `bpm`, `rating`, `color`, `year`).
+/// `bpm`, `rating`, `color`, `year`; empty for Tag).
 QString categoryColumn(CategoryField field);
 
 /// The filter as query nodes (AND of one exact match per step). The SQL of the
@@ -103,5 +137,20 @@ QList<CategoryValue> categoryValues(const QSqlDatabase& database,
 QString categoryValueLabel(CategoryField field,
         const QString& value,
         KeyUtils::KeyNotation notation = KeyUtils::KeyNotation::OpenKey);
+
+/// A By Tag level below a path.
+struct TagLevelValues {
+    /// The place of the level (0 is level 1); -1 when there is none.
+    int levelPosition = -1;
+    /// Its tags that the tracks of the path have, in the editor's order.
+    QList<Tag> tags;
+};
+
+/// The By Tag level that comes below `path`: the first level at or after
+/// `fromLevelPosition` whose tags occur in the library tracks (deleted
+/// tracks left out) that match `path`. A level with no such tag is skipped.
+TagLevelValues nextTagLevel(const QSqlDatabase& database,
+        int fromLevelPosition,
+        const DrillFilter& path = DrillFilter());
 
 // End of AI-generated text.

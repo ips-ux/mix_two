@@ -1528,7 +1528,10 @@ void WDrillSidebar::activateCursor() {
         return;
     }
     if (pressed.kind == SidebarKnobItem::Kind::Row && pressed.source.isValid() &&
-            !m_pModel->hasChildren(pressed.source)) {
+            !m_pModel->hasChildren(pressed.source) &&
+            // AI-generated (Claude Code): a press on a tick item (a By Tag
+            // (Classic) tag) only ticks it; the cursor stays in the list.
+            !(m_pModel->flags(pressed.source) & Qt::ItemIsUserCheckable)) {
         // A list: its tracks get the focus, as a double click does.
         emit setLibraryFocus(FocusWidget::TracksTable);
     }
@@ -1542,7 +1545,10 @@ void WDrillSidebar::activateListRow(WSidebarSection* pSection) {
     if (!current.isValid()) {
         return;
     }
-    const bool leaf = !current.data(SidebarLevelModel::HasChildrenRole).toBool();
+    // AI-generated (Claude Code): a tick item (a By Tag (Classic) tag) is
+    // not a list: the focus stays in the sidebar.
+    const bool leaf = !current.data(SidebarLevelModel::HasChildrenRole).toBool() &&
+            !(current.flags() & Qt::ItemIsUserCheckable);
     if (m_pKnob) {
         m_pKnob->syncToMouse(sourceIndexAtRow(pSection, current.row()));
     }

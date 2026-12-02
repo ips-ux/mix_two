@@ -263,6 +263,21 @@ bool SidebarModel::hasChildren(const QModelIndex& parent) const {
     return QAbstractItemModel::hasChildren(parent);
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+namespace {
+
+/// The index of `pItem` in its feature's own model (invalid for the root).
+QModelIndex featureModelIndexOf(const TreeItemModel* pModel, const TreeItem* pItem) {
+    if (!pItem || !pItem->hasParent()) {
+        return QModelIndex();
+    }
+    const QModelIndex parent = featureModelIndexOf(pModel, pItem->parent());
+    return pModel->index(pItem->parentRow(), 0, parent);
+}
+
+} // namespace
+// End of AI-generated text.
+
 QVariant SidebarModel::data(const QModelIndex& index, int role) const {
     if constexpr (kDebug) {
         qDebug("SidebarModel::data() row=%d column=%d pointer=%p, role=%d",
@@ -335,6 +350,17 @@ QVariant SidebarModel::data(const QModelIndex& index, int role) const {
                     ? QVariant(pFeature->nameOfChildForEdit(index))
                     : QVariant();
         }
+        // AI-generated (Claude Code). Start of AI-generated text.
+        case Qt::CheckStateRole: {
+            // A tick item of the feature (a By Tag (Classic) tag).
+            LibraryFeature* pFeature = pTreeItem->feature();
+            const TreeItemModel* pFeatureModel = pFeature ? pFeature->sidebarModel() : nullptr;
+            if (!pFeatureModel) {
+                return QVariant();
+            }
+            return featureModelIndexOf(pFeatureModel, pTreeItem).data(Qt::CheckStateRole);
+        }
+        // End of AI-generated text.
         case SidebarModel::IconNameRole:
             // TODO: Add support for icon names in tree items
         default:
@@ -481,21 +507,6 @@ LibraryFeature* featureOfNode(const SidebarModel* pModel,
 }
 } // namespace
 
-// AI-generated (Claude Code). Start of AI-generated text.
-namespace {
-
-/// The index of `pItem` in its feature's own model (invalid for the root).
-QModelIndex featureModelIndexOf(const TreeItemModel* pModel, const TreeItem* pItem) {
-    if (!pItem || !pItem->hasParent()) {
-        return QModelIndex();
-    }
-    const QModelIndex parent = featureModelIndexOf(pModel, pItem->parent());
-    return pModel->index(pItem->parentRow(), 0, parent);
-}
-
-} // namespace
-// End of AI-generated text.
-
 Qt::ItemFlags SidebarModel::flags(const QModelIndex& index) const {
     Qt::ItemFlags flags = QAbstractItemModel::flags(index);
     if (!index.isValid() || index.internalPointer() == this) {
@@ -511,9 +522,13 @@ Qt::ItemFlags SidebarModel::flags(const QModelIndex& index) const {
     // category of a later update greyed).
     if (const TreeItemModel* pFeatureModel = pFeature->sidebarModel()) {
         const QModelIndex source = featureModelIndexOf(pFeatureModel, pTreeItem);
-        if (source.isValid() && !(pFeatureModel->flags(source) & Qt::ItemIsEnabled)) {
+        const Qt::ItemFlags sourceFlags =
+                source.isValid() ? pFeatureModel->flags(source) : Qt::ItemFlags();
+        if (source.isValid() && !(sourceFlags & Qt::ItemIsEnabled)) {
             flags &= ~Qt::ItemIsEnabled;
         }
+        // A tick item (a By Tag (Classic) tag) shows its check box.
+        flags |= sourceFlags & Qt::ItemIsUserCheckable;
     }
     // End of AI-generated text.
     if (pFeature->canRenameChildInline(index)) {
@@ -526,6 +541,19 @@ Qt::ItemFlags SidebarModel::flags(const QModelIndex& index) const {
 }
 
 bool SidebarModel::setData(const QModelIndex& index, const QVariant& value, int role) {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    if (role == Qt::CheckStateRole && index.isValid() && index.internalPointer() != this) {
+        // The check box of a tick item: the feature's model sets the tick.
+        const TreeItem* pTreeItem = static_cast<TreeItem*>(index.internalPointer());
+        LibraryFeature* pFeature = pTreeItem ? pTreeItem->feature() : nullptr;
+        TreeItemModel* pFeatureModel = pFeature ? pFeature->sidebarModel() : nullptr;
+        if (!pFeatureModel) {
+            return false;
+        }
+        return pFeatureModel->setData(
+                featureModelIndexOf(pFeatureModel, pTreeItem), value, Qt::CheckStateRole);
+    }
+    // End of AI-generated text.
     if (role != Qt::EditRole || !index.isValid() || index.internalPointer() == this) {
         return false;
     }

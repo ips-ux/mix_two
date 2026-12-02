@@ -274,24 +274,24 @@ TEST_F(CategoriesWidgetTest, ADoubleClickOnGenreDrillsIn) {
 
 TEST_F(CategoriesWidgetTest, AKnobPressOnArtistDrillsIn) {
     showPage(QStringLiteral("Categories"));
-    // The cursor is on the top selection "Categories"; one step = Artist.
-    m_pSidebar->moveCursor(1);
+    // The cursor is on the top selection "Categories"; By Tag (Classic) and
+    // By Tag come first, so three steps = Artist.
+    m_pSidebar->moveCursor(3);
     m_pSidebar->activateCursor();
     settle();
     EXPECT_EQ(QStringList({QStringLiteral("Air"), QStringLiteral("Daft Punk")}), labels());
 }
 
-TEST_F(CategoriesWidgetTest, ALaterCategoryIsGreyedAndTheMouseCannotSelectIt) {
+TEST_F(CategoriesWidgetTest, EveryCategoryIsEnabled) {
+    // Categories slice 3: the last categories that were greyed (By Tag
+    // (Classic), By Tag) are enabled.
     showPage(QStringLiteral("Categories"));
-    const QModelIndex byTag = rowIndex(QStringLiteral("By Tag"));
-    ASSERT_TRUE(byTag.isValid());
-    EXPECT_FALSE(byTag.flags() & Qt::ItemIsEnabled);
-    EXPECT_FALSE(byTag.flags() & Qt::ItemIsSelectable);
-    EXPECT_TRUE(rowIndex(QStringLiteral("Artist")).flags() & Qt::ItemIsEnabled);
-
-    clickRow(QStringLiteral("By Tag"));
-    EXPECT_FALSE(list()->selectionModel()->isSelected(rowIndex(QStringLiteral("By Tag"))));
-    EXPECT_TRUE(labels().contains(QStringLiteral("Artist")));
+    for (const QString& label : labels()) {
+        const QModelIndex index = rowIndex(label);
+        ASSERT_TRUE(index.isValid()) << label.toStdString();
+        EXPECT_TRUE(index.flags() & Qt::ItemIsEnabled) << label.toStdString();
+        EXPECT_TRUE(index.flags() & Qt::ItemIsSelectable) << label.toStdString();
+    }
 }
 
 TEST_F(CategoriesWidgetTest, BackToLibraryShowsTheLastListAgainAfterItsRowsWereMadeAgain) {

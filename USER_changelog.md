@@ -22,6 +22,19 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Categories page: By Tag and By Tag (Classic)
+
+By Tag (Classic) and By Tag are now the first two categories. By Tag
+shows the tags of level 1 that your tracks have. Select a tag to see its
+tracks and the tags of the next level. A level with no tags is skipped.
+By Tag (Classic) shows your tag levels. Each level shows all its tags with
+a check box. Tick a tag to filter the tracks at once. "Match: AND" shows
+the tracks with all ticked tags of that level. Select it to change to
+"Match: OR". Different levels always join with AND. "Clear" removes the
+ticks of all levels. Mix Two does not keep the ticks after a restart.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Categories page: Key, BPM, Rating, Colour and Year
 
 You can now select Key, BPM, Rating, Colour and Year on the Categories

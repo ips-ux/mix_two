@@ -8,10 +8,13 @@
 #include <QFile>
 #include <QIcon>
 #include <QImage>
+#include <QHash>
+#include <QListView>
 #include <QSharedPointer>
 #include <QSignalSpy>
 #include <QSqlError>
 #include <QSqlQuery>
+#include <QTest>
 #include <algorithm>
 #include <memory>
 #include <vector>
@@ -20,6 +23,7 @@
 #include "library/basetrackcache.h"
 #include "library/categories/categoriesfeature.h"
 #include "library/categories/drillfilter.h"
+#include "library/dao/tagdao.h"
 #include "library/dao/trackschema.h"
 #include "library/library_prefs.h"
 #include "library/librarytablemodel.h"
@@ -28,12 +32,14 @@
 #include "library/sidebar/sidebarbreadcrumb.h"
 #include "library/sidebar/sidebarknob.h"
 #include "library/sidebar/sidebarsections.h"
+#include "library/sidebar/sidebarpages.h"
 #include "library/sidebarmodel.h"
 #include "library/trackcollection.h"
 #include "library/trackcollectionmanager.h"
 #include "mixer/playerinfo.h"
 #include "test/librarytest.h"
 #include "track/track.h"
+#include "widget/wdrillsidebar.h"
 
 namespace {
 
@@ -768,7 +774,9 @@ class CategoriesFeatureTest : public CategoriesTest {
     std::unique_ptr<CategoriesFeature> m_pFeature;
 };
 
-TEST_F(CategoriesFeatureTest, TheEntriesAreArtistAlbumGenreThenTheLaterCategories) {
+// Categories slice 3: By Tag (Classic) and By Tag move to
+// the top of the list and are enabled.
+TEST_F(CategoriesFeatureTest, TheEntriesAreByTagClassicByTagArtistAlbumGenreThenTheLaterOnes) {
     const QList<CategoriesFeature::Entry> entries = CategoriesFeature::entries();
     QStringList keys;
     QStringList labels;
@@ -780,40 +788,41 @@ TEST_F(CategoriesFeatureTest, TheEntriesAreArtistAlbumGenreThenTheLaterCategorie
             enabled.append(entry.key);
         }
     }
-    EXPECT_EQ(QStringList({"artist",
+    EXPECT_EQ(QStringList({"bytagclassic",
+                      "bytag",
+                      "artist",
                       "album",
                       "genre",
-                      "bytagclassic",
-                      "bytag",
                       "key",
                       "bpm",
                       "rating",
                       "colour",
                       "year"}),
             keys);
-    EXPECT_EQ(QStringList({"Artist",
+    EXPECT_EQ(QStringList({"By Tag (Classic)",
+                      "By Tag",
+                      "Artist",
                       "Album",
                       "Genre",
-                      "By Tag (Classic)",
-                      "By Tag",
                       "Key",
                       "BPM",
                       "Rating",
                       "Colour",
                       "Year"}),
             labels);
-    // Slice 2: every category but the two tag ones.
-    EXPECT_EQ(QStringList({"artist", "album", "genre", "key", "bpm", "rating", "colour", "year"}),
+    // Slice 3: every category.
+    EXPECT_EQ(QStringList({"bytagclassic", "bytag", "artist", "album", "genre", "key", "bpm", "rating",
+                      "colour", "year"}),
             enabled);
 }
 
-TEST_F(CategoriesFeatureTest, TheSidebarModelShowsEveryEntryAndEnablesOnlyTheReadyOnes) {
+TEST_F(CategoriesFeatureTest, TheSidebarModelShowsAndEnablesEveryEntry) {
     ASSERT_EQ(10, model()->rowCount());
-    EXPECT_EQ(QStringList({"Artist",
+    EXPECT_EQ(QStringList({"By Tag (Classic)",
+                      "By Tag",
+                      "Artist",
                       "Album",
                       "Genre",
-                      "By Tag (Classic)",
-                      "By Tag",
                       "Key",
                       "BPM",
                       "Rating",
@@ -822,24 +831,23 @@ TEST_F(CategoriesFeatureTest, TheSidebarModelShowsEveryEntryAndEnablesOnlyTheRea
             childLabels(QModelIndex()));
     for (int row = 0; row < model()->rowCount(); ++row) {
         const QModelIndex index = model()->index(row, 0);
-        const bool expectEnabled = row < 3 || row > 4; // not By Tag (Classic), By Tag
-        EXPECT_EQ(expectEnabled, bool(model()->flags(index) & Qt::ItemIsEnabled))
+        EXPECT_TRUE(model()->flags(index) & Qt::ItemIsEnabled)
                 << index.data().toString().toStdString();
     }
-    EXPECT_EQ(QStringLiteral("artist"), model()->index(0, 0).data(TreeItemModel::kDataRole));
+    EXPECT_EQ(QStringLiteral("bytagclassic"), model()->index(0, 0).data(TreeItemModel::kDataRole));
 }
 
-TEST_F(CategoriesFeatureTest, TheLibrarySidebarModelKeepsTheLaterCategoriesDisabled) {
+TEST_F(CategoriesFeatureTest, TheLibrarySidebarModelEnablesEveryCategory) {
     SidebarModel sidebar;
     sidebar.addLibraryFeature(m_pFeature.get());
     const QModelIndex featureIndex = sidebar.index(0, 0);
     ASSERT_TRUE(featureIndex.isValid());
     ASSERT_EQ(10, sidebar.rowCount(featureIndex));
     EXPECT_TRUE(sidebar.flags(sidebar.index(0, 0, featureIndex)) & Qt::ItemIsEnabled);
-    EXPECT_FALSE(sidebar.flags(sidebar.index(3, 0, featureIndex)) & Qt::ItemIsEnabled);
-    EXPECT_FALSE(sidebar.flags(sidebar.index(4, 0, featureIndex)) & Qt::ItemIsEnabled);
-    // Slice 2: Key is enabled.
-    EXPECT_TRUE(sidebar.flags(sidebar.index(5, 0, featureIndex)) & Qt::ItemIsEnabled);
+    // Slice 3: every category is enabled.
+    for (int row = 0; row < 10; ++row) {
+        EXPECT_TRUE(sidebar.flags(sidebar.index(row, 0, featureIndex)) & Qt::ItemIsEnabled) << row;
+    }
 }
 
 TEST_F(CategoriesFeatureTest, SelectingCategoriesShowsTheEditor) {
@@ -1060,9 +1068,12 @@ class CategoriesKnobTest : public CategoriesFeatureTest {
     std::unique_ptr<SidebarKnob> m_pKnob;
 };
 
-TEST_F(CategoriesKnobTest, TheKnobTurnsOverEveryCategoryButTheTagOnes) {
+TEST_F(CategoriesKnobTest, TheKnobTurnsOverEveryCategory) {
+    // Slice 3: By Tag (Classic) and By Tag are enabled and come first.
     EXPECT_EQ(QStringList({"Library",
                       "Categories",
+                      "By Tag (Classic)",
+                      "By Tag",
                       "Artist",
                       "Album",
                       "Genre",
@@ -1123,6 +1134,469 @@ TEST_F(CategoriesKnobTest, ColourAndBpmAndYearDrillInByTheKnob) {
                 << category.toStdString();
         EXPECT_TRUE(m_pKnob->back());
     }
+}
+
+// Categories slice 3: By Tag (levels) and By Tag (Classic)
+//
+// The library starts with the levels Genre, Components, Situation, Level 4.
+// Tags in the editor's order (not by name):
+//   Genre:      House, Techno, Disco, Gone
+//   Components: (no tags)
+//   Situation:  Peak, Warm up
+//   Level 4:    Vocal
+// Tracks (8 is deleted):
+//   1  House, Peak
+//   2  House, Techno, Warm up      (two tags in one level)
+//   3  Techno, Peak, Vocal
+//   4  Disco
+//   5  (no tags)
+//   6  Peak                        (no Genre tag)
+//   7  House, Vocal                (no Situation tag)
+//   8  Gone                        (deleted)
+
+class CategoriesTagTest : public CategoriesFeatureTest {
+  protected:
+    void SetUp() override {
+        CategoriesFeatureTest::SetUp();
+        TagDao& tagDao = internalCollection()->tagDao();
+        const QList<TagLevel> levels = tagDao.levels();
+        ASSERT_EQ(4, levels.size());
+        for (const auto& level : levels) {
+            m_levelIds.insert(level.name, level.id);
+        }
+        ASSERT_TRUE(m_levelIds.contains(QStringLiteral("Genre")));
+        ASSERT_TRUE(m_levelIds.contains(QStringLiteral("Situation")));
+        ASSERT_TRUE(m_levelIds.contains(QStringLiteral("Level 4")));
+        makeTag("Genre", "House", {1, 2, 7});
+        makeTag("Genre", "Techno", {2, 3});
+        makeTag("Genre", "Disco", {4});
+        makeTag("Genre", "Gone", {8});
+        makeTag("Situation", "Peak", {1, 3, 6});
+        makeTag("Situation", "Warm up", {2});
+        makeTag("Level 4", "Vocal", {3, 7});
+    }
+
+    void makeTag(const QString& level, const QString& name, std::initializer_list<int> tracks) {
+        TagDao& tagDao = internalCollection()->tagDao();
+        const int tagId = tagDao.createTag(m_levelIds.value(level), name);
+        ASSERT_GE(tagId, 0) << name.toStdString();
+        m_tagIds.insert(name, tagId);
+        QList<TrackId> trackIds;
+        for (int n : tracks) {
+            trackIds.append(id(n));
+        }
+        ASSERT_TRUE(tagDao.setTrackTag(trackIds, tagId, true)) << name.toStdString();
+    }
+
+    int tag(const QString& name) const {
+        return m_tagIds.value(name, -1);
+    }
+    int level(const QString& name) const {
+        return m_levelIds.value(name, -1);
+    }
+
+    static QStringList namesOf(const QList<Tag>& tags) {
+        QStringList names;
+        for (const auto& tag : tags) {
+            names.append(tag.name);
+        }
+        return names;
+    }
+
+    QHash<QString, int> m_levelIds;
+    QHash<QString, int> m_tagIds;
+};
+
+// The drill filter with tags --------------------------------------------------
+
+using CategoriesTagFilterTest = CategoriesTagTest;
+
+TEST_F(CategoriesTagFilterTest, TagStepsAndTagGroupsCompareByTheirTags) {
+    const DrillFilter house = DrillFilter().appendTag(tag("House"));
+    EXPECT_FALSE(house.isEmpty());
+    ASSERT_EQ(1, house.steps().size());
+    EXPECT_EQ(CategoryField::Tag, house.steps()[0].field);
+    EXPECT_EQ(house, DrillFilter().appendTag(tag("House")));
+    EXPECT_NE(house, DrillFilter().appendTag(tag("Techno")));
+
+    const DrillFilter all = DrillFilter().addTagGroup({tag("House")}, TagMatch::All);
+    EXPECT_FALSE(all.isEmpty());
+    ASSERT_EQ(1, all.tagGroups().size());
+    EXPECT_EQ(QList<int>({tag("House")}), all.tagGroups()[0].tagIds);
+    EXPECT_NE(all, DrillFilter().addTagGroup({tag("House")}, TagMatch::Any));
+}
+
+TEST_F(CategoriesTagFilterTest, ATagStepMatchesTheTracksWithThatTag) {
+    expectSqlAndMatchGive(DrillFilter().appendTag(tag("House")), ids({1, 2, 7}));
+}
+
+TEST_F(CategoriesTagFilterTest, TwoTagStepsMustBothMatch) {
+    expectSqlAndMatchGive(DrillFilter().appendTag(tag("House")).appendTag(tag("Peak")), ids({1}));
+}
+
+TEST_F(CategoriesTagFilterTest, AndWithinACategoryNeedsEveryTickedTag) {
+    expectSqlAndMatchGive(
+            DrillFilter().addTagGroup({tag("House"), tag("Techno")}, TagMatch::All), ids({2}));
+}
+
+TEST_F(CategoriesTagFilterTest, OrWithinACategoryNeedsOneTickedTag) {
+    expectSqlAndMatchGive(DrillFilter().addTagGroup({tag("House"), tag("Techno")}, TagMatch::Any),
+            ids({1, 2, 3, 7}));
+}
+
+TEST_F(CategoriesTagFilterTest, CategoriesAreJoinedByAnd) {
+    expectSqlAndMatchGive(DrillFilter()
+                                  .addTagGroup({tag("House"), tag("Techno")}, TagMatch::Any)
+                                  .addTagGroup({tag("Peak"), tag("Warm up")}, TagMatch::Any),
+            ids({1, 2, 3}));
+    expectSqlAndMatchGive(DrillFilter()
+                                  .addTagGroup({tag("House")}, TagMatch::All)
+                                  .addTagGroup({tag("Peak")}, TagMatch::All),
+            ids({1}));
+}
+
+TEST_F(CategoriesTagFilterTest, TheSearchTextNarrowsTheTickedTags) {
+    const DrillFilter anyGenre =
+            DrillFilter().addTagGroup({tag("House"), tag("Techno")}, TagMatch::Any);
+    ASSERT_EQ(ids({1, 2, 3, 7}), filtered(QString(), anyGenre));
+    EXPECT_EQ(ids({1, 2}), filtered(QStringLiteral("daft"), anyGenre));
+}
+
+// The By Tag levels -------------------------------------------------------------
+
+TEST_F(CategoriesTagFilterTest, LevelOneListsItsTagsInTheEditorOrderThatTracksHave) {
+    const TagLevelValues values = nextTagLevel(database(), 0);
+    EXPECT_EQ(0, values.levelPosition);
+    // "Gone" is only on a deleted track.
+    EXPECT_EQ(QStringList({"House", "Techno", "Disco"}), namesOf(values.tags))
+            << str(namesOf(values.tags));
+}
+
+TEST_F(CategoriesTagFilterTest, ALevelWithNoTagsInTheTracksIsSkipped) {
+    // Components (level 2) has no tags: the next level is Situation.
+    TagLevelValues values = nextTagLevel(database(), 1, DrillFilter().appendTag(tag("House")));
+    EXPECT_EQ(2, values.levelPosition);
+    EXPECT_EQ(QStringList({"Peak", "Warm up"}), namesOf(values.tags)) << str(namesOf(values.tags));
+
+    values = nextTagLevel(database(), 1, DrillFilter().appendTag(tag("Techno")));
+    EXPECT_EQ(2, values.levelPosition);
+    EXPECT_EQ(QStringList({"Peak", "Warm up"}), namesOf(values.tags)) << str(namesOf(values.tags));
+
+    // Below House > Peak (track 1) no later level has a tag; below
+    // Techno > Peak (track 3) Level 4 has Vocal.
+    values = nextTagLevel(database(), 3, DrillFilter().appendTag(tag("House")).appendTag(tag("Peak")));
+    EXPECT_EQ(-1, values.levelPosition);
+    values = nextTagLevel(database(), 3, DrillFilter().appendTag(tag("Techno")).appendTag(tag("Peak")));
+    EXPECT_EQ(3, values.levelPosition);
+    EXPECT_EQ(QStringList({"Vocal"}), namesOf(values.tags));
+}
+
+TEST_F(CategoriesTagFilterTest, TheDrillEndsWhenNoLaterLevelHasTags) {
+    const TagLevelValues values = nextTagLevel(database(), 1, DrillFilter().appendTag(tag("Disco")));
+    EXPECT_EQ(-1, values.levelPosition);
+    EXPECT_TRUE(values.tags.isEmpty());
+}
+
+// The feature: By Tag ---------------------------------------------------------------
+
+using CategoriesByTagTest = CategoriesTagTest;
+
+TEST_F(CategoriesByTagTest, ByTagListsTheLevelOneTagsInTheEditorOrder) {
+    const QModelIndex byTag = open({"By Tag"});
+    ASSERT_TRUE(byTag.isValid());
+    EXPECT_EQ(QStringList({"House", "Techno", "Disco"}), childLabels(byTag))
+            << str(childLabels(byTag));
+    EXPECT_TRUE(m_pFeature->drillFilterOf(byTag).isEmpty());
+}
+
+TEST_F(CategoriesByTagTest, PickingATagFiltersItsTracksAndListsTheNextLevelWithTags) {
+    QSignalSpy changed(m_pFeature.get(), &CategoriesFeature::drillFilterChanged);
+    const QModelIndex house = open({"By Tag", "House"});
+    ASSERT_TRUE(house.isValid());
+
+    const DrillFilter expected = DrillFilter().appendTag(tag("House"));
+    EXPECT_EQ(expected, m_pFeature->currentDrillFilter());
+    EXPECT_EQ(expected, m_pFeature->drillFilterOf(house));
+    EXPECT_GE(changed.count(), 1);
+    EXPECT_EQ(ids({1, 2, 7}), filtered(QString(), m_pFeature->currentDrillFilter()));
+    // Components has no tags: Situation follows Genre.
+    EXPECT_EQ(QStringList({"Peak", "Warm up"}), childLabels(house)) << str(childLabels(house));
+}
+
+TEST_F(CategoriesByTagTest, ATrackWithTwoTagsOfALevelShowsUnderEach) {
+    open({"By Tag", "House"});
+    EXPECT_TRUE(filtered(QString(), m_pFeature->currentDrillFilter()).contains(id(2)));
+    open({"By Tag", "Techno"});
+    EXPECT_EQ(ids({2, 3}), filtered(QString(), m_pFeature->currentDrillFilter()));
+}
+
+TEST_F(CategoriesByTagTest, TheDrillEndsWhereNoLaterLevelHasTags) {
+    EXPECT_EQ(0, model()->rowCount(open({"By Tag", "Disco"})));
+    EXPECT_EQ(0, model()->rowCount(open({"By Tag", "House", "Peak"})));
+
+    const QModelIndex peak = open({"By Tag", "Techno", "Peak"});
+    EXPECT_EQ(QStringList({"Vocal"}), childLabels(peak));
+    const QModelIndex vocal = open({"By Tag", "Techno", "Peak", "Vocal"});
+    EXPECT_EQ(0, model()->rowCount(vocal));
+    EXPECT_EQ(DrillFilter().appendTag(tag("Techno")).appendTag(tag("Peak")).appendTag(tag("Vocal")),
+            m_pFeature->currentDrillFilter());
+    EXPECT_EQ(ids({3}), filtered(QString(), m_pFeature->currentDrillFilter()));
+}
+
+// The feature: By Tag (Classic) -----------------------------------------------------
+
+using CategoriesByTagClassicTest = CategoriesTagTest;
+
+TEST_F(CategoriesByTagClassicTest, ItListsTheCategoriesWithTagsThenMatchClearAndTheTags) {
+    const QModelIndex classic = open({"By Tag (Classic)"});
+    ASSERT_TRUE(classic.isValid());
+    // Components has no tags and is left out.
+    EXPECT_EQ(QStringList({"Genre", "Situation", "Level 4"}), childLabels(classic))
+            << str(childLabels(classic));
+
+    const QModelIndex genre = open({"By Tag (Classic)", "Genre"});
+    // Every tag of the category in the editor's order (a tick list, as rekordbox).
+    EXPECT_EQ(QStringList({"Match: AND", "Clear", "House", "Techno", "Disco", "Gone"}),
+            childLabels(genre))
+            << str(childLabels(genre));
+    const QModelIndex house = child(genre, QStringLiteral("House"));
+    ASSERT_TRUE(house.isValid());
+    EXPECT_TRUE(model()->flags(house) & Qt::ItemIsUserCheckable);
+    EXPECT_EQ(Qt::Unchecked, house.data(Qt::CheckStateRole).toInt());
+}
+
+TEST_F(CategoriesByTagClassicTest, ATickFiltersTheTracksAtOnce) {
+    QSignalSpy changed(m_pFeature.get(), &CategoriesFeature::drillFilterChanged);
+    const QModelIndex genre = open({"By Tag (Classic)", "Genre"});
+    const int before = changed.count();
+
+    m_pFeature->activateChild(child(genre, QStringLiteral("House")));
+
+    EXPECT_TRUE(m_pFeature->isTagTicked(tag("House")));
+    EXPECT_EQ(Qt::Checked, child(genre, QStringLiteral("House")).data(Qt::CheckStateRole).toInt());
+    EXPECT_GT(changed.count(), before);
+    EXPECT_EQ(DrillFilter().addTagGroup({tag("House")}, TagMatch::All),
+            m_pFeature->currentDrillFilter());
+    EXPECT_EQ(ids({1, 2, 7}), filtered(QString(), m_pFeature->currentDrillFilter()));
+
+    // A second press takes the tick away.
+    m_pFeature->activateChild(child(genre, QStringLiteral("House")));
+    EXPECT_FALSE(m_pFeature->isTagTicked(tag("House")));
+}
+
+TEST_F(CategoriesByTagClassicTest, TheAndOrSwitchActsWithinTheCategory) {
+    const QModelIndex genre = open({"By Tag (Classic)", "Genre"});
+    m_pFeature->activateChild(child(genre, QStringLiteral("House")));
+    m_pFeature->activateChild(child(genre, QStringLiteral("Techno")));
+    EXPECT_EQ(TagMatch::All, m_pFeature->levelMatch(level("Genre")));
+    EXPECT_EQ(ids({2}), filtered(QString(), m_pFeature->currentDrillFilter()));
+
+    m_pFeature->activateChild(child(genre, QStringLiteral("Match: AND")));
+
+    EXPECT_EQ(TagMatch::Any, m_pFeature->levelMatch(level("Genre")));
+    EXPECT_TRUE(child(genre, QStringLiteral("Match: OR")).isValid()) << str(childLabels(genre));
+    EXPECT_EQ(DrillFilter().addTagGroup({tag("House"), tag("Techno")}, TagMatch::Any),
+            m_pFeature->currentDrillFilter());
+    EXPECT_EQ(ids({1, 2, 3, 7}), filtered(QString(), m_pFeature->currentDrillFilter()));
+    // The switch of another category stays And.
+    EXPECT_EQ(TagMatch::All, m_pFeature->levelMatch(level("Situation")));
+}
+
+TEST_F(CategoriesByTagClassicTest, TicksOfTwoCategoriesJoinByAndAndSurviveACategoryChange) {
+    const QModelIndex genre = open({"By Tag (Classic)", "Genre"});
+    m_pFeature->activateChild(child(genre, QStringLiteral("House")));
+    m_pFeature->activateChild(child(genre, QStringLiteral("Match: AND")));
+
+    const QModelIndex situation = open({"By Tag (Classic)", "Situation"});
+    EXPECT_TRUE(m_pFeature->isTagTicked(tag("House")));
+    m_pFeature->activateChild(child(situation, QStringLiteral("Peak")));
+
+    EXPECT_EQ(DrillFilter()
+                      .addTagGroup({tag("House")}, TagMatch::Any)
+                      .addTagGroup({tag("Peak")}, TagMatch::All),
+            m_pFeature->currentDrillFilter());
+    EXPECT_EQ(m_pFeature->tickFilter(), m_pFeature->currentDrillFilter());
+    EXPECT_EQ(ids({1}), filtered(QString(), m_pFeature->currentDrillFilter()));
+}
+
+TEST_F(CategoriesByTagClassicTest, ClearTakesAwayEveryTick) {
+    const QModelIndex genre = open({"By Tag (Classic)", "Genre"});
+    m_pFeature->activateChild(child(genre, QStringLiteral("House")));
+    const QModelIndex situation = open({"By Tag (Classic)", "Situation"});
+    m_pFeature->activateChild(child(situation, QStringLiteral("Peak")));
+    ASSERT_TRUE(m_pFeature->isTagTicked(tag("Peak")));
+
+    m_pFeature->activateChild(child(situation, QStringLiteral("Clear")));
+
+    EXPECT_FALSE(m_pFeature->isTagTicked(tag("House")));
+    EXPECT_FALSE(m_pFeature->isTagTicked(tag("Peak")));
+    EXPECT_TRUE(m_pFeature->tickFilter().isEmpty());
+    // No tick: no tag filter, every track shows (the track list leaves the
+    // deleted tracks out by itself; the fixture's filtered() does not).
+    EXPECT_TRUE(m_pFeature->currentDrillFilter().isEmpty());
+}
+
+TEST_F(CategoriesByTagClassicTest, TheCheckBoxOfATagTicksIt) {
+    const QModelIndex genre = open({"By Tag (Classic)", "Genre"});
+    const QModelIndex techno = child(genre, QStringLiteral("Techno"));
+    ASSERT_TRUE(techno.isValid());
+
+    EXPECT_TRUE(model()->setData(techno, Qt::Checked, Qt::CheckStateRole));
+
+    EXPECT_TRUE(m_pFeature->isTagTicked(tag("Techno")));
+    EXPECT_EQ(ids({2, 3}), filtered(QString(), m_pFeature->currentDrillFilter()));
+}
+
+TEST_F(CategoriesByTagClassicTest, TicksAndSwitchesAreNotKeptAfterARestart) {
+    m_pFeature->setTagTicked(tag("House"), true);
+    m_pFeature->setLevelMatch(level("Genre"), TagMatch::Any);
+    ASSERT_TRUE(m_pFeature->isTagTicked(tag("House")));
+    ASSERT_EQ(TagMatch::Any, m_pFeature->levelMatch(level("Genre")));
+
+    m_pFeature = std::make_unique<CategoriesFeature>(nullptr, m_pConfig, database());
+
+    EXPECT_FALSE(m_pFeature->isTagTicked(tag("House")));
+    EXPECT_EQ(TagMatch::All, m_pFeature->levelMatch(level("Genre")));
+}
+
+// A real WDrillSidebar (each sidebar slice has a test that
+// goes through the widget's click path) -------------------------------------------
+
+class CategoriesSidebarWidgetTest : public CategoriesTagTest {
+  protected:
+    void SetUp() override {
+        CategoriesTagTest::SetUp();
+        m_pLibraryModel = std::make_unique<SidebarModel>();
+        m_pCategoriesModel = std::make_unique<SidebarModel>();
+        m_pCategoriesModel->addLibraryFeature(m_pFeature.get());
+        m_pSidebar = std::make_unique<WDrillSidebar>();
+        m_pSidebar->setSidebarModel(m_pLibraryModel.get());
+        m_pSidebar->setCategoriesModel(m_pCategoriesModel.get());
+        m_pSidebar->setSlideDurationMs(0);
+        // As Library::bindSidebarWidget routes a Categories item.
+        QObject::connect(m_pSidebar.get(),
+                &WDrillSidebar::pressed,
+                m_pCategoriesModel.get(),
+                &SidebarModel::pressed);
+        QObject::connect(m_pSidebar.get(),
+                &WDrillSidebar::clicked,
+                m_pCategoriesModel.get(),
+                &SidebarModel::clicked);
+        QObject::connect(m_pSidebar.get(),
+                &WDrillSidebar::expanded,
+                m_pCategoriesModel.get(),
+                &SidebarModel::doubleClicked);
+        m_pSidebar->resize(300, 600);
+        m_pSidebar->show();
+        QCoreApplication::processEvents();
+        SidebarPages* pPages = m_pSidebar->findChild<SidebarPages*>();
+        ASSERT_NE(nullptr, pPages);
+        pPages->setPage(SidebarPages::Page::Categories);
+        QCoreApplication::processEvents();
+    }
+
+    void TearDown() override {
+        // The widget and the models go before the feature.
+        m_pSidebar.reset();
+        m_pCategoriesModel.reset();
+        m_pLibraryModel.reset();
+        CategoriesTagTest::TearDown();
+    }
+
+    QStringList listLabels() const {
+        QStringList labels;
+        QListView* pList = m_pSidebar->listView();
+        if (!pList || !pList->model()) {
+            return labels;
+        }
+        for (int row = 0; row < pList->model()->rowCount(); ++row) {
+            labels.append(pList->model()->index(row, 0).data().toString());
+        }
+        return labels;
+    }
+
+    QModelIndex listRow(const QString& label) const {
+        QListView* pList = m_pSidebar->listView();
+        if (!pList || !pList->model()) {
+            return QModelIndex();
+        }
+        for (int row = 0; row < pList->model()->rowCount(); ++row) {
+            const QModelIndex index = pList->model()->index(row, 0);
+            if (index.data().toString() == label) {
+                return index;
+            }
+        }
+        return QModelIndex();
+    }
+
+    /// A mouse click on the row of the open list, as the DJ does.
+    void clickRow(const QString& label) {
+        const QModelIndex index = listRow(label);
+        ASSERT_TRUE(index.isValid()) << label.toStdString() << " not in " << str(listLabels());
+        QListView* pList = m_pSidebar->listView();
+        QTest::mouseClick(pList->viewport(),
+                Qt::LeftButton,
+                Qt::NoModifier,
+                pList->visualRect(index).center());
+        QCoreApplication::processEvents();
+    }
+
+    QStringList crumbs() const {
+        return m_pSidebar->breadcrumb() ? m_pSidebar->breadcrumb()->labels() : QStringList();
+    }
+
+    std::unique_ptr<SidebarModel> m_pLibraryModel;
+    std::unique_ptr<SidebarModel> m_pCategoriesModel;
+    std::unique_ptr<WDrillSidebar> m_pSidebar;
+};
+
+TEST_F(CategoriesSidebarWidgetTest, ByTagAndByTagClassicAreTheFirstRowsOfThePage) {
+    const QStringList labels = listLabels();
+    ASSERT_GE(labels.size(), 2) << str(labels);
+    EXPECT_EQ(QStringLiteral("By Tag (Classic)"), labels[0]) << str(labels);
+    EXPECT_EQ(QStringLiteral("By Tag"), labels[1]) << str(labels);
+}
+
+TEST_F(CategoriesSidebarWidgetTest, AClickOnByTagDrillsInThroughTheLevels) {
+    clickRow(QStringLiteral("By Tag"));
+    EXPECT_EQ(QStringList({"Categories", "By Tag"}), crumbs()) << str(crumbs());
+    EXPECT_EQ(QStringList({"House", "Techno", "Disco"}), listLabels()) << str(listLabels());
+
+    clickRow(QStringLiteral("House"));
+    EXPECT_EQ(QStringList({"Categories", "By Tag", "House"}), crumbs()) << str(crumbs());
+    EXPECT_EQ(QStringList({"Peak", "Warm up"}), listLabels()) << str(listLabels());
+    EXPECT_EQ(DrillFilter().appendTag(tag("House")), m_pFeature->currentDrillFilter());
+}
+
+TEST_F(CategoriesSidebarWidgetTest, AClickAndAKnobPressOnAClassicTagTickIt) {
+    clickRow(QStringLiteral("By Tag (Classic)"));
+    clickRow(QStringLiteral("Genre"));
+    ASSERT_EQ(QStringList({"Categories", "By Tag (Classic)", "Genre"}), crumbs()) << str(crumbs());
+
+    clickRow(QStringLiteral("House"));
+    EXPECT_TRUE(m_pFeature->isTagTicked(tag("House")));
+    EXPECT_EQ(Qt::Checked, listRow(QStringLiteral("House")).data(Qt::CheckStateRole).toInt());
+    // A tag is a tick item, not a level: the path stays on the category.
+    EXPECT_EQ(QStringList({"Categories", "By Tag (Classic)", "Genre"}), crumbs()) << str(crumbs());
+
+    // The knob press ticks the tag at the cursor.
+    SidebarKnob* pKnob = m_pSidebar->knob();
+    ASSERT_NE(nullptr, pKnob);
+    int target = -1;
+    const QList<SidebarKnobItem> order = pKnob->order();
+    for (int i = 0; i < order.size(); ++i) {
+        if (order[i].label == QStringLiteral("Techno")) {
+            target = i;
+        }
+    }
+    ASSERT_GE(target, 0);
+    m_pSidebar->moveCursor(target - pKnob->position());
+    ASSERT_EQ(QStringLiteral("Techno"), pKnob->cursor().label);
+    m_pSidebar->activateCursor();
+
+    EXPECT_TRUE(m_pFeature->isTagTicked(tag("Techno")));
+    EXPECT_EQ(QStringList({"Categories", "By Tag (Classic)", "Genre"}), crumbs()) << str(crumbs());
+    EXPECT_EQ(ids({2}), filtered(QString(), m_pFeature->currentDrillFilter()));
 }
 
 // End of AI-generated text.
