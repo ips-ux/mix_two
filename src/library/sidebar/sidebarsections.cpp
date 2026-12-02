@@ -305,6 +305,19 @@ bool SidebarSections::selectIndex(const QModelIndex& index) {
 }
 
 QModelIndex SidebarSections::selectedIndex() const {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // A feature that makes its rows again (a playlist deleted) drops the
+    // persistent index: find the item again by its path.
+    if (!m_selected.isValid() && !m_selectedPath.isEmpty()) {
+        int depth = 0;
+        const QModelIndex found =
+                m_selectedPath.resolve(*m_pModel, QModelIndex(), m_keyFunction, &depth);
+        if (depth == m_selectedPath.depth() && found.isValid()) {
+            return found;
+        }
+        return QModelIndex();
+    }
+    // End of AI-generated text.
     return m_selected;
 }
 

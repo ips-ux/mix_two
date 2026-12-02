@@ -30,6 +30,9 @@ now opens the list of values. Before, the row was only selected.
 The categories that come in a later update show in grey. You cannot select
 them with the mouse.
 
+When you go back to the Library page, the list that you selected last
+shows again with its tracks. If there is no such list, Tracks shows.
+
 ### Warning before an export: My Tag changes
 
 The warning before an export now also finds My Tag changes on the stick.

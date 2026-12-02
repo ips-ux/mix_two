@@ -294,4 +294,29 @@ TEST_F(CategoriesWidgetTest, ALaterCategoryIsGreyedAndTheMouseCannotSelectIt) {
     EXPECT_TRUE(labels().contains(QStringLiteral("Artist")));
 }
 
+TEST_F(CategoriesWidgetTest, BackToLibraryShowsTheLastListAgainAfterItsRowsWereMadeAgain) {
+    clickRow(QStringLiteral("Playlists"));
+    clickRow(QStringLiteral("List A"));
+    ASSERT_EQ(QStringLiteral("List A"), m_pPlaylists->m_activated.value(m_pPlaylists->m_activated.size() - 1));
+    showPage(QStringLiteral("Categories"));
+    // A playlist is deleted while the Categories page shows.
+    m_pPlaylists->setLists({QStringLiteral("List A"), QStringLiteral("List C")});
+    m_pPlaylists->m_activated.clear();
+    m_pTracks->m_activated.clear();
+
+    showPage(QStringLiteral("Library"));
+
+    EXPECT_EQ(QStringList({QStringLiteral("List A")}), m_pPlaylists->m_activated);
+    EXPECT_TRUE(m_pTracks->m_activated.isEmpty());
+}
+
+TEST_F(CategoriesWidgetTest, BackToLibraryWithNoListShowsTracks) {
+    showPage(QStringLiteral("Categories"));
+    m_pTracks->m_activated.clear();
+
+    showPage(QStringLiteral("Library"));
+
+    EXPECT_EQ(QStringList({QStringLiteral("Tracks")}), m_pTracks->m_activated);
+}
+
 // End of AI-generated text.

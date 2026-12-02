@@ -1080,9 +1080,24 @@ void WDrillSidebar::showPageSections(bool categories) {
             emit clicked(open);
         }
     } else if (!categories) {
-        const QModelIndex selected = m_pSections->selectedIndex();
+        // The last selected list shows again (found by its path when the
+        // feature made its rows again); without one, the Tracks item.
+        QModelIndex selected = m_pSections->selectedIndex();
+        if (!selected.isValid() && m_pModel) {
+            for (int row = 0; row < m_pModel->rowCount(); ++row) {
+                const QModelIndex top = m_pModel->index(row, 0);
+                if (keyOfIndex(top) == kPrimaryFeatureKeys.first()) {
+                    selected = top;
+                    break;
+                }
+            }
+        }
         if (selected.isValid()) {
-            emit clicked(selected);
+            const QPersistentModelIndex item(selected);
+            m_pSections->selectIndex(item);
+            if (item.isValid()) {
+                emit clicked(item);
+            }
         }
     }
 }
