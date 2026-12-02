@@ -11,6 +11,7 @@
 #include <QMimeData>
 #include <QHBoxLayout>
 #include <QKeyEvent>
+#include <QMouseEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
@@ -213,6 +214,25 @@ class WDrillSidebarListView : public QListView {
     }
 
   protected:
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // A single click drills in or picks (on release). The second click of a
+    // double click lands on what shows then, often the next level: it does
+    // nothing, so it never picks the row under the pointer there.
+    void mouseDoubleClickEvent(QMouseEvent* pEvent) override {
+        m_ignoreRelease = true;
+        pEvent->accept();
+    }
+
+    void mouseReleaseEvent(QMouseEvent* pEvent) override {
+        if (m_ignoreRelease) {
+            m_ignoreRelease = false;
+            pEvent->accept();
+            return;
+        }
+        QListView::mouseReleaseEvent(pEvent);
+    }
+    // End of AI-generated text.
+
     void keyPressEvent(QKeyEvent* pEvent) override {
         const QModelIndex source = m_pSidebar->cursorSourceIndex(m_pSection);
         switch (pEvent->key()) {
@@ -375,6 +395,8 @@ class WDrillSidebarListView : public QListView {
 
     WDrillSidebar* m_pSidebar;
     WSidebarSection* m_pSection;
+    // The release of a double click does not click.
+    bool m_ignoreRelease = false;
 };
 
 // The pinned playlists. A drag moves a pin; the context menu unpins it (also

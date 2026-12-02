@@ -33,6 +33,9 @@ text, with a dark frame line.
 
 The tag levels editor is dark in LateNight: dark panels, dark lists and a
 light "Tag levels" title.
+
+A double click on a category row opens its list of values. The second click
+does not select a value in the new list.
 <!-- End of AI-generated text. -->
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->

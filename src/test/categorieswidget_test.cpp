@@ -9,13 +9,16 @@
 #include <gtest/gtest.h>
 
 #include <QAbstractButton>
+#include <QApplication>
 #include <QCoreApplication>
 #include <QFile>
 #include <QIcon>
 #include <QItemSelectionModel>
 #include <QListView>
 #include <QMessageBox>
+#include <QMouseEvent>
 #include <QPushButton>
+#include <QSignalSpy>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QTest>
@@ -271,6 +274,52 @@ TEST_F(CategoriesWidgetTest, ADoubleClickOnGenreDrillsIn) {
             << labels().join(QStringLiteral(" | ")).toStdString();
     EXPECT_TRUE(labels().contains(QStringLiteral("Downtempo")));
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// The first click of a double click drills in; the second one lands on the
+// next level and must not pick the row under the pointer there. The events
+// come as the system sends them: press, release, double click, release.
+TEST_F(CategoriesWidgetTest, TheSecondClickOfADoubleClickPicksNothingOnTheNextLevel) {
+    showPage(QStringLiteral("Categories"));
+    const QModelIndex artist = rowIndex(QStringLiteral("Artist"));
+    ASSERT_TRUE(artist.isValid());
+    const QPoint pos = list()->visualRect(artist).center();
+    QWidget* pViewport = list()->viewport();
+    QTest::mousePress(pViewport, Qt::LeftButton, Qt::NoModifier, pos);
+    QTest::mouseRelease(pViewport, Qt::LeftButton, Qt::NoModifier, pos);
+    settle();
+    const DrillFilter drilled = m_pCategories->currentDrillFilter();
+    ASSERT_EQ(QStringList({QStringLiteral("Air"), QStringLiteral("Daft Punk")}), labels());
+    // The next level has a row under the pointer.
+    ASSERT_TRUE(list()->indexAt(pos).isValid());
+
+    const QPointF global = pViewport->mapToGlobal(QPointF(pos));
+    QMouseEvent doubleClick(QEvent::MouseButtonDblClick,
+            QPointF(pos),
+            global,
+            Qt::LeftButton,
+            Qt::LeftButton,
+            Qt::NoModifier);
+    QApplication::sendEvent(pViewport, &doubleClick);
+    QMouseEvent release(QEvent::MouseButtonRelease,
+            QPointF(pos),
+            global,
+            Qt::LeftButton,
+            Qt::NoButton,
+            Qt::NoModifier);
+    QApplication::sendEvent(pViewport, &release);
+    settle();
+
+    EXPECT_EQ(drilled, m_pCategories->currentDrillFilter());
+    EXPECT_EQ(QStringList({QStringLiteral("Air"), QStringLiteral("Daft Punk")}), labels());
+
+    // A later single click picks as before.
+    clickRow(QStringLiteral("Daft Punk"));
+    EXPECT_EQ(DrillFilter().append(CategoryField::Artist, QStringLiteral("Daft Punk")),
+            m_pCategories->currentDrillFilter());
+}
+
+// End of AI-generated text.
 
 TEST_F(CategoriesWidgetTest, AKnobPressOnArtistDrillsIn) {
     showPage(QStringLiteral("Categories"));
