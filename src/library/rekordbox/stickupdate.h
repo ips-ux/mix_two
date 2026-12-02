@@ -351,6 +351,26 @@ StickChangesNotTaken stickChangesBeforeExport(const QList<StickTrackState>& reco
         const QSet<QString>& seenHistories,
         const StickStateNow& now);
 
+/// What the check before an export found.
+struct StickCheckBeforeExport {
+    /// False when the stick has no library that Mix Two can read: then
+    /// there is nothing to lose.
+    bool hasLibrary = false;
+    /// The history names on the stick now.
+    QStringList historiesNow;
+    /// The changes that the DJ did not take into the library. Empty when
+    /// the record of the stick is empty (Mix Two never exported to it).
+    StickChangesNotTaken changes;
+};
+
+/// The check before an export: reads the stick (it copies the Device
+/// Library Plus once, for the hashes and the histories) and compares it
+/// with the record of its device name in `recordsByDeviceName`. It never
+/// writes to the stick and does not use the Mix Two library, so it can run
+/// on a worker thread.
+StickCheckBeforeExport checkStickBeforeExport(
+        const QString& stickRoot, const QHash<QString, StickRecord>& recordsByDeviceName);
+
 /// What Update from stick records after the DJ's choice: each compared
 /// track gets its hashes now and the mark Taken (no change, or a change
 /// with at least one ticked part) or Declined (a change with no ticked

@@ -16,6 +16,7 @@
 #include "library/export/devicelibraryplusexportrequest.h"
 #include "library/export/dlgdeviceexport.h"
 #include "library/dao/stickstatedao.h"
+#include "library/export/stickcheckjob.h"
 #include "library/export/stickeject.h"
 #include "library/rekordbox/devicelibraryplusstick.h"
 #include "library/rekordbox/stickupdate.h"
@@ -210,49 +211,8 @@ void DeviceExporter::offerEject(const QString& stickRoot,
 // End of AI-generated text.
 
 // AI-generated (Claude Code). Start of AI-generated text.
-bool DeviceExporter::confirmStickChanges(const QString& stickRoot,
-        const QString& volumeIdentity,
-        QStringList* pHistoriesNow) {
-    if (volumeIdentity.isEmpty()) {
-        return true;
-    }
-    StickStateDao stickState;
-    stickState.initialize(m_pTrackCollectionManager->internalCollection()->database());
-    StickStateKey key{volumeIdentity, QString()};
-    QList<StickTrackState> recorded;
-    std::optional<rekordbox::StickStateNow> now;
-    {
-        // Only the ANLZ files of the tracks in the record are read.
-        BusyCursor busy;
-        QString error;
-        now = rekordbox::readStickStateNow(
-                stickRoot,
-                [&](const QString& deviceName) {
-                    key.deviceName = deviceName;
-                    recorded = stickState.tracks(key);
-                    QSet<QString> paths;
-                    for (const StickTrackState& state : std::as_const(recorded)) {
-                        paths.insert(state.stickPath);
-                    }
-                    return paths;
-                },
-                &error);
-    }
-    if (!now) {
-        // No library on the stick: nothing to lose.
-        return true;
-    }
-    *pHistoriesNow = now->historyNames;
-    const QSet<QString> seenHistories = stickState.seenHistories(key);
-    if (recorded.isEmpty() && seenHistories.isEmpty()) {
-        // Mix Two never exported to this stick: it knows of no change.
-        return true;
-    }
-    const rekordbox::StickChangesNotTaken changes =
-            rekordbox::stickChangesBeforeExport(recorded, seenHistories, *now);
-    if (changes.isEmpty()) {
-        return true;
-    }
+StickCheckDecision DeviceExporter::askAboutStickChanges(
+        const rekordbox::StickChangesNotTaken& changes) {
     QMessageBox box(QMessageBox::Warning,
             tr("Changes on the stick"),
             rekordbox::stickChangesNotTakenText(changes),
@@ -267,15 +227,15 @@ bool DeviceExporter::confirmStickChanges(const QString& stickRoot,
     box.setEscapeButton(pCancelButton);
     box.exec();
     if (box.clickedButton() == pUpdateButton) {
-        emit updateFromStickRequested(stickRoot);
-        return false;
+        return StickCheckDecision::UpdateFromStick;
     }
-    return box.clickedButton() == pExportButton;
+    return box.clickedButton() == pExportButton ? StickCheckDecision::Export
+                                                : StickCheckDecision::Cancel;
 }
 // End of AI-generated text.
 
 void DeviceExporter::beginExport(QSharedPointer<DeviceLibraryPlusExportRequest> pRequest) {
-    if (m_pJob && m_pJob->isRunning()) {
+    if ((m_pJob && m_pJob->isRunning()) || m_pCheck) {
         return;
     }
 
@@ -293,10 +253,86 @@ void DeviceExporter::beginExport(QSharedPointer<DeviceLibraryPlusExportRequest> 
     const QString exportedVolumeRoot = volumeRootOf(exportedStickRoot);
     const QString exportedIdentity =
             makeSystemStickEjector()->volumeIdentity(exportedVolumeRoot);
-    QStringList historiesNow;
-    if (!confirmStickChanges(exportedStickRoot, exportedIdentity, &historiesNow)) {
+    if (exportedIdentity.isEmpty()) {
+        // No record of this stick is possible: no check.
+        startExportJob(pRequest, exportedVolumeRoot, exportedIdentity, QStringList());
         return;
     }
+    // The stick is read on a worker thread: the window stays usable, and
+    // the DJ can stop the check (then there is no export).
+    StickStateDao stickState;
+    stickState.initialize(m_pTrackCollectionManager->internalCollection()->database());
+    const QHash<QString, StickRecord> records = stickState.recordsOfVolume(exportedIdentity);
+    auto* pCheck = new StickCheckJob(this, [this](const rekordbox::StickChangesNotTaken& changes) {
+        return askAboutStickChanges(changes);
+    });
+    m_pCheck = pCheck;
+    auto pCheckDlg = make_parented<QProgressDialog>(this);
+    pCheckDlg->setWindowModality(Qt::NonModal);
+    pCheckDlg->setWindowTitle(tr("Export"));
+    pCheckDlg->setLabelText(tr("Checking the stick for changes..."));
+    pCheckDlg->setRange(0, 0);
+    // It shows only when the check takes longer than half a second.
+    pCheckDlg->setMinimumDuration(500);
+    pCheckDlg->setValue(0);
+    const QPointer<QProgressDialog> pCheckDlgGuard(pCheckDlg.get());
+    const auto closeCheck = [this, pCheck, pCheckDlgGuard]() {
+        if (pCheckDlgGuard) {
+            // No canceled signal from this close.
+            QObject::disconnect(pCheckDlgGuard, nullptr, pCheck, nullptr);
+            pCheckDlgGuard->reset();
+            pCheckDlgGuard->deleteLater();
+        }
+        m_pCheck = nullptr;
+        pCheck->deleteLater();
+    };
+    connect(pCheckDlg, &QProgressDialog::canceled, pCheck, &StickCheckJob::cancel);
+    connect(pCheck,
+            &StickCheckJob::exportAllowed,
+            this,
+            [this, closeCheck, pRequest, exportedVolumeRoot, exportedIdentity](
+                    const QStringList& historiesNow) {
+                closeCheck();
+                if (m_isClosing) {
+                    return;
+                }
+                startExportJob(pRequest, exportedVolumeRoot, exportedIdentity, historiesNow);
+            });
+    connect(pCheck,
+            &StickCheckJob::exportStopped,
+            this,
+            [this, closeCheck, exportedStickRoot](StickCheckDecision decision) {
+                closeCheck();
+                if (m_isClosing) {
+                    return;
+                }
+                if (decision == StickCheckDecision::UpdateFromStick) {
+                    emit updateFromStickRequested(exportedStickRoot);
+                }
+            });
+    // The warning is modal: the check dialog closes before it shows.
+    connect(pCheck,
+            &StickCheckJob::aboutToAsk,
+            this,
+            [pCheckDlgGuard]() {
+                if (pCheckDlgGuard) {
+                    // reset() also stops the timer that shows it.
+                    pCheckDlgGuard->reset();
+                    pCheckDlgGuard->hide();
+                }
+            });
+    pCheck->start(exportedStickRoot, records);
+}
+
+void DeviceExporter::startExportJob(
+        const QSharedPointer<DeviceLibraryPlusExportRequest>& pRequest,
+        const QString& exportedVolumeRoot,
+        const QString& exportedIdentity,
+        const QStringList& historiesNow) {
+    if (m_pJob && m_pJob->isRunning()) {
+        return;
+    }
+    const QString exportedStickRoot = pRequest->stickRoot;
     // End of AI-generated text.
 
     // The job runs in a background thread. It has no parent: the destruction

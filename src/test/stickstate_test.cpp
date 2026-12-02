@@ -6,10 +6,12 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QTemporaryDir>
+#include <QTest>
 
 #include "database/mixxxdb.h"
 #include "database/schemamanager.h"
 #include "library/dao/stickstatedao.h"
+#include "library/export/stickcheckjob.h"
 #include "library/rekordbox/anlzwriter.h"
 #include "library/rekordbox/devicelibraryplusdb.h"
 #include "library/rekordbox/stickupdate.h"
@@ -96,6 +98,26 @@ TEST_F(StickStateDaoTest, HistoriesAreSeenOnce) {
             (QSet<QString>{QStringLiteral("HISTORY 001"), QStringLiteral("HISTORY 002")}));
     // The histories are not tracks.
     EXPECT_TRUE(m_dao.tracks(m_key).isEmpty());
+}
+
+TEST_F(StickStateDaoTest, TheRecordsOfAVolumeAreByDeviceName) {
+    ASSERT_TRUE(m_dao.recordTracks(m_key, {state(kPathA, "a1", "ca")}));
+    ASSERT_TRUE(m_dao.recordHistories(m_key, {QStringLiteral("HISTORY 001")}));
+    const StickStateKey otherName{m_key.volume, QStringLiteral("OTHER")};
+    ASSERT_TRUE(m_dao.recordTracks(otherName, {state(kPathB, "b1", "cb")}));
+    const StickStateKey otherVolume{QStringLiteral("9999-0000|STICK|FAT32"), m_key.deviceName};
+    ASSERT_TRUE(m_dao.recordTracks(otherVolume, {state(kPathB, "b2", "cb2")}));
+
+    const QHash<QString, StickRecord> records = m_dao.recordsOfVolume(m_key.volume);
+    ASSERT_EQ(records.size(), 2);
+    const StickRecord stick = records.value(m_key.deviceName);
+    ASSERT_EQ(stick.tracks.size(), 1);
+    EXPECT_EQ(stick.tracks[0].stickPath, kPathA);
+    EXPECT_EQ(stick.seenHistories, QSet<QString>{QStringLiteral("HISTORY 001")});
+    const StickRecord other = records.value(otherName.deviceName);
+    ASSERT_EQ(other.tracks.size(), 1);
+    EXPECT_EQ(other.tracks[0].anlzHash, QByteArray("b1"));
+    EXPECT_TRUE(m_dao.recordsOfVolume(QStringLiteral("NONE")).isEmpty());
 }
 
 // The hashes of a stick.
@@ -256,6 +278,122 @@ TEST_F(StickStateStickTest, AStickWithNoLibraryIsAnError) {
     EXPECT_FALSE(readStickStateNow(
             root(), [](const QString&) { return QSet<QString>(); }, &error));
     EXPECT_FALSE(error.isEmpty());
+}
+
+// The check before an export, on a worker thread.
+
+namespace {
+
+/// The record of a stick that got track A and no history from the last
+/// export: track A changed since then, and "HISTORY 001" is new.
+QHash<QString, StickRecord> recordWithChanges() {
+    StickRecord record;
+    record.tracks = {state(kPathA, "old", "old")};
+    return {{QStringLiteral("STICK"), record}};
+}
+
+/// Runs a check job to its end.
+struct CheckRun {
+    bool allowed = false;
+    QStringList historiesNow;
+    std::optional<mixxx::StickCheckDecision> stopped;
+    int decideCalls = 0;
+    StickChangesNotTaken changesAsked;
+};
+
+void connectRun(mixxx::StickCheckJob* pJob, CheckRun* pRun) {
+    QObject::connect(pJob,
+            &mixxx::StickCheckJob::exportAllowed,
+            pJob,
+            [pRun](const QStringList& historiesNow) {
+                pRun->allowed = true;
+                pRun->historiesNow = historiesNow;
+            });
+    QObject::connect(pJob,
+            &mixxx::StickCheckJob::exportStopped,
+            pJob,
+            [pRun](mixxx::StickCheckDecision decision) { pRun->stopped = decision; });
+}
+
+} // namespace
+
+TEST_F(StickStateStickTest, TheCheckOnAWorkerGivesTheResultOfTheDirectCall) {
+    makeStick();
+    const StickCheckBeforeExport direct = checkStickBeforeExport(root(), recordWithChanges());
+    ASSERT_TRUE(direct.hasLibrary);
+    EXPECT_EQ(direct.changes.changedTracks, QStringList{kPathA});
+    EXPECT_EQ(direct.changes.newHistories, QStringList{QStringLiteral("HISTORY 001")});
+    EXPECT_EQ(direct.historiesNow, QStringList{QStringLiteral("HISTORY 001")});
+
+    CheckRun run;
+    mixxx::StickCheckJob job(nullptr, [&run](const StickChangesNotTaken& changes) {
+        ++run.decideCalls;
+        run.changesAsked = changes;
+        return mixxx::StickCheckDecision::Export;
+    });
+    connectRun(&job, &run);
+    job.start(root(), recordWithChanges());
+    ASSERT_TRUE(QTest::qWaitFor([&run] { return run.allowed || run.stopped; }, 10000));
+    EXPECT_TRUE(run.allowed);
+    EXPECT_FALSE(run.stopped);
+    EXPECT_EQ(run.decideCalls, 1);
+    EXPECT_EQ(run.changesAsked.changedTracks, direct.changes.changedTracks);
+    EXPECT_EQ(run.changesAsked.newHistories, direct.changes.newHistories);
+    EXPECT_EQ(run.historiesNow, direct.historiesNow);
+}
+
+TEST_F(StickStateStickTest, TheCheckWithNoChangeDoesNotAsk) {
+    makeStick();
+    // The first export to this stick: no record, no question.
+    CheckRun run;
+    mixxx::StickCheckJob job(nullptr, [&run](const StickChangesNotTaken&) {
+        ++run.decideCalls;
+        return mixxx::StickCheckDecision::Cancel;
+    });
+    connectRun(&job, &run);
+    job.start(root(), {});
+    ASSERT_TRUE(QTest::qWaitFor([&run] { return run.allowed || run.stopped; }, 10000));
+    EXPECT_TRUE(run.allowed);
+    EXPECT_EQ(run.decideCalls, 0);
+    EXPECT_EQ(run.historiesNow, checkStickBeforeExport(root(), {}).historiesNow);
+}
+
+TEST_F(StickStateStickTest, CancelOfTheCheckStopsTheExport) {
+    makeStick();
+    CheckRun run;
+    mixxx::StickCheckJob job(nullptr, [&run](const StickChangesNotTaken&) {
+        ++run.decideCalls;
+        return mixxx::StickCheckDecision::Export;
+    });
+    connectRun(&job, &run);
+    job.start(root(), recordWithChanges());
+    job.cancel();
+    ASSERT_TRUE(run.stopped);
+    EXPECT_EQ(*run.stopped, mixxx::StickCheckDecision::Cancel);
+    // The worker ends; its result does not start the export.
+    ASSERT_TRUE(QTest::qWaitFor([&job] { return !job.isRunning(); }, 10000));
+    QTest::qWait(50);
+    EXPECT_FALSE(run.allowed);
+    EXPECT_EQ(run.decideCalls, 0);
+}
+
+TEST_F(StickStateStickTest, TheChoiceInTheWarningStopsTheExport) {
+    makeStick();
+    for (const auto decision : {mixxx::StickCheckDecision::Cancel,
+                 mixxx::StickCheckDecision::UpdateFromStick}) {
+        CheckRun run;
+        mixxx::StickCheckJob job(nullptr, [&run, decision](const StickChangesNotTaken&) {
+            ++run.decideCalls;
+            return decision;
+        });
+        connectRun(&job, &run);
+        job.start(root(), recordWithChanges());
+        ASSERT_TRUE(QTest::qWaitFor([&run] { return run.allowed || run.stopped; }, 10000));
+        EXPECT_FALSE(run.allowed);
+        ASSERT_TRUE(run.stopped);
+        EXPECT_EQ(*run.stopped, decision);
+        EXPECT_EQ(run.decideCalls, 1);
+    }
 }
 
 // The compare before an export.

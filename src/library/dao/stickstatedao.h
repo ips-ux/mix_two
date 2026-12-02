@@ -2,6 +2,7 @@
 // AI-generated (Claude Code). Start of AI-generated text.
 
 #include <QByteArray>
+#include <QHash>
 #include <QList>
 #include <QSet>
 #include <QString>
@@ -44,6 +45,12 @@ struct StickTrackState {
     }
 };
 
+/// The record of one stick (one key).
+struct StickRecord {
+    QList<StickTrackState> tracks;
+    QSet<QString> seenHistories;
+};
+
 /// Mix Two: reads and writes the table `stick_state` of the Mix Two library.
 /// The export records the tracks that it wrote; "Update from stick" records
 /// the changes that the DJ took or did not take, and the histories that it
@@ -65,6 +72,9 @@ class StickStateDao : public DAO {
 
     /// The history names of a stick that Mix Two saw.
     QSet<QString> seenHistories(const StickStateKey& key) const;
+    /// The records of every device name of a volume, by device name: the
+    /// device name is known only when the stick is read.
+    QHash<QString, StickRecord> recordsOfVolume(const QString& volume) const;
 };
 
 // End of AI-generated text.

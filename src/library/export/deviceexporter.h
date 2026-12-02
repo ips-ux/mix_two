@@ -18,6 +18,13 @@ namespace mixxx {
 class DlgDeviceExport;
 class DeviceLibraryPlusExportJob;
 struct DeviceLibraryPlusExportRequest;
+// AI-generated (Claude Code). Start of AI-generated text.
+class StickCheckJob;
+enum class StickCheckDecision;
+namespace rekordbox {
+struct StickChangesNotTaken;
+} // namespace rekordbox
+// End of AI-generated text.
 
 /// Mix Two: starts the export of Mix Two tracks to a stick (the Device Library
 /// Plus of rekordbox). It shows the dialog, runs the job in a background
@@ -93,12 +100,16 @@ class DeviceExporter : public QWidget {
             const QString& exportedVolumeRoot,
             const QString& exportedIdentity);
 
-    /// Before an export: when the stick has changes that the DJ did not take
-    /// into the library since the last export, asks what to do. True: export.
-    /// `pHistoriesNow` gets the history names on the stick now.
-    bool confirmStickChanges(const QString& stickRoot,
-            const QString& volumeIdentity,
-            QStringList* pHistoriesNow);
+    /// Before an export: the stick has changes that the DJ did not take into
+    /// the library since the last export. Asks what to do.
+    StickCheckDecision askAboutStickChanges(const rekordbox::StickChangesNotTaken& changes);
+
+    /// Starts the export job, after the check of the stick.
+    /// `historiesNow` goes into the record of the stick after the export.
+    void startExportJob(const QSharedPointer<DeviceLibraryPlusExportRequest>& pRequest,
+            const QString& exportedVolumeRoot,
+            const QString& exportedIdentity,
+            const QStringList& historiesNow);
     // End of AI-generated text.
 
     UserSettingsPointer m_pConfig;
@@ -107,6 +118,10 @@ class DeviceExporter : public QWidget {
     /// The running job, else null. The job has no parent: it deletes itself
     /// after its `finished` signal.
     QPointer<DeviceLibraryPlusExportJob> m_pJob;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// The check of the stick before an export, while it runs.
+    QPointer<StickCheckJob> m_pCheck;
+    // End of AI-generated text.
     /// True in the destructor. The result boxes are not shown then.
     bool m_isClosing = false;
 };

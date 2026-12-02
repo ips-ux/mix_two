@@ -105,4 +105,24 @@ QSet<QString> StickStateDao::seenHistories(const StickStateKey& key) const {
     }
     return result;
 }
+QHash<QString, StickRecord> StickStateDao::recordsOfVolume(const QString& volume) const {
+    QSqlQuery query(m_database);
+    query.prepare(QStringLiteral(
+            "SELECT DISTINCT device_name FROM stick_state WHERE volume = :volume"));
+    query.bindValue(QStringLiteral(":volume"), volume);
+    QHash<QString, StickRecord> result;
+    if (!query.exec()) {
+        LOG_FAILED_QUERY(query);
+        return result;
+    }
+    QStringList deviceNames;
+    while (query.next()) {
+        deviceNames.append(query.value(0).toString());
+    }
+    for (const QString& deviceName : std::as_const(deviceNames)) {
+        const StickStateKey key{volume, deviceName};
+        result.insert(deviceName, StickRecord{tracks(key), seenHistories(key)});
+    }
+    return result;
+}
 // End of AI-generated text.

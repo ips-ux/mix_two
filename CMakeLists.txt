@@ -1476,6 +1476,7 @@ add_library(
   src/library/exportloop.cpp
   src/library/export/coverartcopyworker.cpp
   src/library/export/deviceexporter.cpp
+  src/library/export/stickcheckjob.cpp
   src/library/export/stickeject.cpp
   src/library/export/devicelibraryplusexportjob.cpp
   src/library/export/dlgdeviceexport.cpp

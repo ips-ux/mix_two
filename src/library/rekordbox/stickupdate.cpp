@@ -259,22 +259,29 @@ struct StickLibraries {
     std::optional<LegacyLibrary> legacy;
 };
 
-StickLibraries readStickLibraries(const QString& root, bool readLegacyToo, QString* pError) {
+/// The same as readStickLibraries(), with the Device Library Plus that the
+/// caller opened (`pPlusDb`, may be null: then the stick has none, or it
+/// cannot be read and `plusError` tells why). Each open copies the
+/// database, so a caller that has it open gives it here.
+StickLibraries readStickLibrariesWith(const QString& root,
+        DeviceLibraryPlusDb* pPlusDb,
+        const QString& plusError,
+        bool readLegacyToo,
+        QString* pError) {
     StickLibraries result;
     QStringList errors;
-    if (QFileInfo(root + kPlusFile).isFile()) {
+    if (pPlusDb) {
         QString error;
-        auto pDb = DeviceLibraryPlusDb::open(root, &error);
-        if (pDb) {
-            result.plus = legacyFromDlp(*pDb, &error);
-            const QList<DlpContentRef> rows = pDb->listContents();
-            for (const DlpContentRef& row : rows) {
-                result.plusRows.insert(row.path, row);
-            }
+        result.plus = legacyFromDlp(*pPlusDb, &error);
+        const QList<DlpContentRef> rows = pPlusDb->listContents();
+        for (const DlpContentRef& row : rows) {
+            result.plusRows.insert(row.path, row);
         }
         if (!result.plus) {
             errors.append(error);
         }
+    } else if (!plusError.isEmpty()) {
+        errors.append(plusError);
     }
     if ((readLegacyToo || !result.plus) && QFileInfo(root + kLegacyFile).isFile()) {
         QString error;
@@ -292,6 +299,18 @@ StickLibraries readStickLibraries(const QString& root, bool readLegacyToo, QStri
                 : errors.join(QLatin1Char('\n'));
     }
     return result;
+}
+
+StickLibraries readStickLibraries(const QString& root, bool readLegacyToo, QString* pError) {
+    std::unique_ptr<DeviceLibraryPlusDb> pDb;
+    QString error;
+    if (QFileInfo(root + kPlusFile).isFile()) {
+        pDb = DeviceLibraryPlusDb::open(root, &error);
+        if (!pDb && error.isEmpty()) {
+            error = text("Cannot read exportLibrary.db.");
+        }
+    }
+    return readStickLibrariesWith(root, pDb.get(), error, readLegacyToo, pError);
 }
 
 QHash<quint32, QString> artistNames(const LegacyLibrary& library) {
@@ -655,14 +674,12 @@ StickTakeResult applyStickAnalysis(
     return result;
 }
 
-std::optional<QList<StickHistory>> readStickHistories(const QString& stickRoot,
-        const std::function<std::optional<qint64>(const StickTrackRef&)>& findLibraryTrack,
-        QString* pError) {
-    const QString root = cleanRoot(stickRoot);
-    const StickLibraries libraries = readStickLibraries(root, true, pError);
-    if (!libraries.plus && !libraries.legacy) {
-        return std::nullopt;
-    }
+namespace {
+
+/// The histories of the libraries of a stick, read once (see
+/// readStickHistories()).
+QList<StickHistory> historiesOfLibraries(const StickLibraries& libraries,
+        const std::function<std::optional<qint64>(const StickTrackRef&)>& findLibraryTrack) {
     QList<StickHistory> result;
     if (libraries.plus) {
         result = historiesOf(*libraries.plus,
@@ -693,6 +710,19 @@ std::optional<QList<StickHistory>> readStickHistories(const QString& stickRoot,
         }
     }
     return result;
+}
+
+} // namespace
+
+std::optional<QList<StickHistory>> readStickHistories(const QString& stickRoot,
+        const std::function<std::optional<qint64>(const StickTrackRef&)>& findLibraryTrack,
+        QString* pError) {
+    const QString root = cleanRoot(stickRoot);
+    const StickLibraries libraries = readStickLibraries(root, true, pError);
+    if (!libraries.plus && !libraries.legacy) {
+        return std::nullopt;
+    }
+    return historiesOfLibraries(libraries, findLibraryTrack);
 }
 
 QList<StickUpdateItem> stickUpdateItems(
@@ -894,6 +924,19 @@ QByteArray stickCueHash(const QHash<qint64, QByteArray>& cueRowHashes, qint64 co
     return QCryptographicHash::hash(QByteArray(), QCryptographicHash::Sha256);
 }
 
+namespace {
+
+/// Adds the names of `histories` to `pNow`, each name once.
+void addHistoryNames(StickStateNow* pNow, const QList<StickHistory>& histories) {
+    for (const StickHistory& history : histories) {
+        if (!pNow->historyNames.contains(history.name)) {
+            pNow->historyNames.append(history.name);
+        }
+    }
+}
+
+} // namespace
+
 std::optional<StickStateNow> readStickStateNow(const QString& stickRoot,
         const std::function<QSet<QString>(const QString& deviceName)>& pathsToHash,
         QString* pError) {
@@ -923,6 +966,15 @@ std::optional<StickStateNow> readStickStateNow(const QString& stickRoot,
             state.cueHash = stickCueHash(cues, row.id);
             now.tracks.insert(row.path, state);
         }
+        // The histories come from the same copy of the database: a second
+        // open copies the file from the stick again.
+        QString historyError;
+        const StickLibraries libraries =
+                readStickLibrariesWith(root, pDb.get(), QString(), true, &historyError);
+        if (libraries.plus || libraries.legacy) {
+            addHistoryNames(&now, historiesOfLibraries(libraries, {}));
+        }
+        return now;
     } else {
         // Only the legacy library: it has no device name and no cue table.
         const auto tracks = readStickTracks(root, pError);
@@ -945,13 +997,39 @@ std::optional<StickStateNow> readStickStateNow(const QString& stickRoot,
     const auto histories = readStickHistories(
             root, [](const StickTrackRef&) { return std::optional<qint64>(); }, &historyError);
     if (histories) {
-        for (const StickHistory& history : *histories) {
-            if (!now.historyNames.contains(history.name)) {
-                now.historyNames.append(history.name);
-            }
-        }
+        addHistoryNames(&now, *histories);
     }
     return now;
+}
+
+StickCheckBeforeExport checkStickBeforeExport(
+        const QString& stickRoot, const QHash<QString, StickRecord>& recordsByDeviceName) {
+    StickCheckBeforeExport result;
+    StickRecord record;
+    QString error;
+    const auto now = readStickStateNow(
+            stickRoot,
+            [&](const QString& deviceName) {
+                record = recordsByDeviceName.value(deviceName);
+                QSet<QString> paths;
+                for (const StickTrackState& state : std::as_const(record.tracks)) {
+                    paths.insert(state.stickPath);
+                }
+                return paths;
+            },
+            &error);
+    if (!now) {
+        // No library on the stick: nothing to lose.
+        return result;
+    }
+    result.hasLibrary = true;
+    result.historiesNow = now->historyNames;
+    if (record.tracks.isEmpty() && record.seenHistories.isEmpty()) {
+        // Mix Two never exported to this stick: it knows of no change.
+        return result;
+    }
+    result.changes = stickChangesBeforeExport(record.tracks, record.seenHistories, *now);
+    return result;
 }
 
 StickChangesNotTaken stickChangesBeforeExport(const QList<StickTrackState>& recorded,
