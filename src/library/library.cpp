@@ -195,7 +195,8 @@ Library::Library(
     addFeature(m_pCrateFeature);
     // AI-generated (Claude Code). Start of AI-generated text.
     // Mix Two: the tags editor. Temporary until the Categories page hosts it.
-    addFeature(new TagsFeature(this, m_pConfig));
+    auto* pTagsFeature = new TagsFeature(this, m_pConfig);
+    addFeature(pTagsFeature);
     // The Categories page of the drill-in sidebar: one feature in its own
     // sidebar model (not in the Library sidebar). It opens the same editor.
     m_pCategoriesSidebarModel = make_parented<SidebarModel>(this);
@@ -204,6 +205,11 @@ Library::Library(
             m_pTrackCollectionManager->internalCollection()->database());
     m_pCategoriesSidebarModel->addLibraryFeature(m_pCategoriesFeature);
     wireFeature(m_pCategoriesFeature);
+    // The editor's categories list sets the rows of the Categories page.
+    connect(pTagsFeature,
+            &TagsFeature::categoriesListChanged,
+            m_pCategoriesFeature,
+            &CategoriesFeature::reloadCategoriesList);
     // End of AI-generated text.
 #ifdef __ENGINEPRIME__
     connect(m_pCrateFeature,

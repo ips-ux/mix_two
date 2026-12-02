@@ -394,6 +394,8 @@ bool BaseTrackTableModel::isColumnHiddenByDefault(
             column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_BPM_LOCK) ||
             column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_BITRATE) ||
             column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_BIT_DEPTH) ||
+            // AI-generated (Claude Code): Mix Two: the record label.
+            column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_LABEL) ||
             column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_CHANNELS) ||
             column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_COMPOSER) ||
             column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_FILETYPE) ||
@@ -1142,6 +1144,9 @@ Qt::ItemFlags BaseTrackTableModel::readWriteFlags(
     const int column = index.column();
     if (column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_BITRATE) ||
             column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_BIT_DEPTH) ||
+            // AI-generated (Claude Code): Mix Two: the label cell is
+            // read-only.
+            column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_LABEL) ||
             column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_CHANNELS) ||
             column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_COLOR) ||
             column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_COVERART) ||

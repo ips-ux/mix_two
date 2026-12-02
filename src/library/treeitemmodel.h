@@ -12,6 +12,11 @@ class TreeItemModel : public QAbstractItemModel {
   public:
     static const int kDataRole = Qt::UserRole;
     static const int kBoldRole = Qt::UserRole + 1;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// True for a row that acts in place (a switch or a button in the
+    /// list): a press on it keeps the focus in the sidebar.
+    static const int kStaysInSidebarRole = Qt::UserRole + 3;
+    // End of AI-generated text.
 
     explicit TreeItemModel(QObject* parent = nullptr);
     ~TreeItemModel() override;

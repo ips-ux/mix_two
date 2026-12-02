@@ -31,6 +31,8 @@ class ColumnCache : public QObject {
         COLUMN_LIBRARYTABLE_DURATION,
         COLUMN_LIBRARYTABLE_BITRATE,
         COLUMN_LIBRARYTABLE_BIT_DEPTH,
+        // AI-generated (Claude Code): Mix Two: the record label (schema 49).
+        COLUMN_LIBRARYTABLE_LABEL,
         COLUMN_LIBRARYTABLE_BPM,
         COLUMN_LIBRARYTABLE_REPLAYGAIN,
         COLUMN_LIBRARYTABLE_CUEPOINT,

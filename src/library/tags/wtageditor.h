@@ -9,6 +9,7 @@
 
 #include "library/libraryview.h"
 #include "library/tags/tageditormodel.h"
+#include "preferences/usersettings.h"
 
 class QHBoxLayout;
 class TrackCollection;
@@ -19,11 +20,19 @@ class TrackCollection;
 class WTagEditor : public QWidget, public LibraryView {
     Q_OBJECT
   public:
-    WTagEditor(QWidget* pParent, TrackCollection* pTrackCollection);
+    /// With a config, the editor shows the categories list (the rows of the
+    /// Categories page) in a panel at its left.
+    WTagEditor(QWidget* pParent,
+            TrackCollection* pTrackCollection,
+            UserSettingsPointer pConfig = UserSettingsPointer());
     ~WTagEditor() override;
 
     void onShow() override;
     bool hasFocus() const override;
+
+  signals:
+    /// The DJ changed the categories list (shown ones or their order).
+    void categoriesListChanged();
 
   private:
     void reload();

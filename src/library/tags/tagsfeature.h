@@ -21,6 +21,10 @@ class TagsFeature final : public LibraryFeature {
   public slots:
     void activate() override;
 
+  signals:
+    /// The editor's categories list changed (forwarded from the editor).
+    void categoriesListChanged();
+
   private:
     parented_ptr<TreeItemModel> m_pSidebarModel;
 };

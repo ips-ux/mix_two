@@ -22,6 +22,31 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Categories page: Label, and your own list of categories
+
+Mix Two now reads the record label from the file tags and keeps it in the
+library. Tracks that you added before get their label when Mix Two loads
+them again. "Export metadata to file" writes the label into the file tags.
+
+The track list has a Label column. It is hidden at first. To show it, use
+the column menu of the track list.
+
+To find the tracks of a label, type "label:" and the name in the search box.
+For example, type "label:warp".
+
+On the Categories page, select Label to see all labels. Select a label to
+see its tracks. Tracks with no label are in "(none)".
+
+The categories editor has a Categories list at the left. Clear the check box
+of a category to hide it on the Categories page. To move a category, select
+it and push Up or Down. Mix Two keeps your list after a restart. The
+selection knob follows the same order.
+
+On By Tag (Classic), a knob push on "Match" or "Clear" keeps the cursor in
+the list, as on a tag.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Library dialogs, tag levels editor and Categories: more fixes
 
 All message boxes and name boxes of the library are dark in LateNight, with

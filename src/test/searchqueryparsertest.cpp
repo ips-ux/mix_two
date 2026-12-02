@@ -191,6 +191,29 @@ TEST_F(SearchQueryParserTest, TextFilter) {
             qPrintable(pQuery->toSql()));
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// Mix Two: "label:" filters by the record label (schema 49); plain search
+// text does not look at the label.
+TEST_F(SearchQueryParserTest, LabelFilterMatchesTheRecordLabel) {
+    m_parser.setSearchColumns({"artist", "album"});
+    auto pQuery(m_parser.parseQuery("label:warp", QString()));
+
+    TrackPointer pTrack(Track::newTemporary());
+    pTrack->setArtist("Warp");
+    EXPECT_FALSE(pQuery->match(pTrack));
+    pTrack->setRecordLabel("Warp Records");
+    EXPECT_TRUE(pQuery->match(pTrack));
+    EXPECT_STREQ(qPrintable(QString("label IS NOT NULL AND label LIKE '%warp%'")),
+            qPrintable(pQuery->toSql()));
+    EXPECT_TRUE(SearchQueryParser::searchableColumns().contains("label"));
+
+    auto pPlain(m_parser.parseQuery("Records", QString()));
+    TrackPointer pOther(Track::newTemporary());
+    pOther->setRecordLabel("Warp Records");
+    EXPECT_FALSE(pPlain->match(pOther));
+}
+// End of AI-generated text.
+
 TEST_F(SearchQueryParserTest, TextFilterEquals) {
     m_parser.setSearchColumns({"artist", "album"});
     auto pQuery(m_parser.parseQuery("comment:=\"asdf\"", QString()));
@@ -1525,6 +1548,7 @@ TEST_F(SearchQueryParserTest, SearchPrefixRoundTripWithParser) {
             {"composer", "composer"},
             {"grouping", "grouping"},
             {"comment", "comment"},
+            {"label", "label"},
             {"year", "year"},
             {"key", "key"},
             {"bpm", "bpm"},

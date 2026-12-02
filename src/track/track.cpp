@@ -1695,6 +1695,21 @@ int Track::getBitDepth() const {
 }
 // End of AI-generated text.
 
+// AI-generated (Claude Code). Start of AI-generated text.
+void Track::setRecordLabel(const QString& recordLabel) {
+    auto locked = lockMutex(&m_qMutex);
+    if (compareAndSet(m_record.refMetadata().refAlbumInfo().ptrRecordLabel(),
+                recordLabel.trimmed())) {
+        markDirtyAndUnlock(&locked);
+    }
+}
+
+QString Track::getRecordLabel() const {
+    const auto locked = lockMutex(&m_qMutex);
+    return m_record.getMetadata().getAlbumInfo().getRecordLabel();
+}
+// End of AI-generated text.
+
 void Track::setCoverInfo(const CoverInfoRelative& coverInfo) {
     DEBUG_ASSERT((coverInfo.type != CoverInfo::METADATA) || coverInfo.coverLocation.isEmpty());
     DEBUG_ASSERT((coverInfo.source != CoverInfo::UNKNOWN) || (coverInfo.type == CoverInfo::NONE));

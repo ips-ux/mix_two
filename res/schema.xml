@@ -732,4 +732,15 @@ reapplying those migrations.
       ALTER TABLE stick_state ADD COLUMN tag_hash BLOB DEFAULT NULL;
     </sql>
   </revision>
+  <revision version="49" min_compatible="3">
+    <description>
+      Mix Two: the record label of each track (label), read from the file
+      tags (ID3v2 TPUB, Vorbis/APE LABEL, MP4 LABEL). A row from before has
+      no label until the file tags are read again. Older versions ignore the
+      column.
+    </description>
+    <sql>
+      ALTER TABLE library ADD COLUMN label TEXT DEFAULT NULL;
+    </sql>
+  </revision>
 </schema>

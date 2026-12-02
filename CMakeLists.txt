@@ -1471,6 +1471,8 @@ add_library(
   src/library/tags/tagsfeature.cpp
   src/library/categories/categoriesfeature.cpp
   src/library/categories/drillfilter.cpp
+  src/library/categories/categorieslist.cpp
+  src/library/categories/wcategorieslist.cpp
   src/library/tags/wtageditor.cpp
   src/library/tags/dlgcratestotags.cpp
   src/library/hotcuebanks/hotcuebankviewmodel.cpp

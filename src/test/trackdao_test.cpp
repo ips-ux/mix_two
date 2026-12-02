@@ -4,6 +4,15 @@
 #include <QTemporaryDir>
 
 #include "library/library_prefs.h"
+// AI-generated (Claude Code). Start of AI-generated text.
+#include <QSqlQuery>
+#include <mpegfile.h>
+#include <textidentificationframe.h>
+
+#include "sources/metadatasourcetaglib.h"
+#include "sources/soundsourceproxy.h"
+#include "test/mixxxtest.h"
+// End of AI-generated text.
 #include "test/bitdepthtestfiles.h"
 #include "test/librarytest.h"
 #include "track/globaltrackcache.h"
@@ -365,5 +374,115 @@ TEST_F(TrackDAOTest, bitDepthOfOldRowIsUnknownAndChangeIsSaved) {
         pReloaded->setBitDepth(-1);
         EXPECT_EQ(0, pReloaded->getBitDepth());
     }
+}
+// End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
+namespace {
+
+/// A copy of empty.mp3 in `dir` with an ID3v2 tag that has only a record
+/// label frame (TPUB) with `label`.
+QString writeMp3WithLabel(const QDir& dir, const QString& name, const QString& label) {
+    const QString path = dir.filePath(name);
+    mixxxtest::copyFile(
+            MixxxTest::getOrInitTestDir().filePath(QStringLiteral("id3-test-data/empty.mp3")),
+            path);
+    TagLib::MPEG::File file(TAGLIB_FILENAME_FROM_QSTRING(path));
+    TagLib::ID3v2::Tag* pTag = file.ID3v2Tag(true);
+    auto* pFrame = new TagLib::ID3v2::TextIdentificationFrame("TPUB", TagLib::String::UTF8);
+    pFrame->setText(TagLib::String(label.toStdString(), TagLib::String::UTF8));
+    pTag->addFrame(pFrame);
+    pTag->setTitle(TagLib::String("Kerala"));
+    EXPECT_TRUE(file.save());
+    return path;
+}
+
+QVariant labelColumnOf(const QSqlDatabase& db, TrackId id) {
+    QSqlQuery query(db);
+    if (!query.exec(QStringLiteral("SELECT label FROM library WHERE id=%1").arg(id.toString())) ||
+            !query.next()) {
+        return QVariant(QStringLiteral("<no label column or row>"));
+    }
+    return query.value(0);
+}
+
+} // namespace
+
+TEST_F(TrackDAOTest, labelIsReadFromTheFileTagAndSaved) {
+    QTemporaryDir dir;
+    ASSERT_TRUE(dir.isValid());
+    const QString path = writeMp3WithLabel(
+            QDir(dir.path()), QStringLiteral("label.mp3"), QStringLiteral("Ninja Tune"));
+
+    TrackPointer pTrack = getOrAddTrackByLocation(path);
+    ASSERT_TRUE(pTrack);
+    EXPECT_EQ(QStringLiteral("Kerala"), pTrack->getTitle());
+    EXPECT_EQ(QStringLiteral("Ninja Tune"), pTrack->getRecordLabel());
+    const TrackId id = pTrack->getId();
+    ASSERT_TRUE(id.isValid());
+    trackCollectionManager()->saveTrack(pTrack);
+    pTrack.reset();
+    ASSERT_TRUE(GlobalTrackCacheLocker().isEmpty());
+
+    EXPECT_EQ(QStringLiteral("Ninja Tune"), labelColumnOf(dbConnection(), id).toString());
+    const TrackPointer pReloaded = trackCollectionManager()->getTrackById(id);
+    ASSERT_TRUE(pReloaded);
+    EXPECT_EQ(QStringLiteral("Ninja Tune"), pReloaded->getRecordLabel());
+}
+
+TEST_F(TrackDAOTest, labelChangeIsSavedAndReadAgain) {
+    const QString dataDir = getTestDir().filePath(QStringLiteral("id3-test-data/"));
+    TrackPointer pTrack = getOrAddTrackByLocation(dataDir + QStringLiteral("artist.mp3"));
+    ASSERT_TRUE(pTrack);
+    const TrackId id = pTrack->getId();
+    ASSERT_TRUE(id.isValid());
+    // The file has no label.
+    EXPECT_TRUE(pTrack->getRecordLabel().isEmpty());
+
+    pTrack->setRecordLabel(QStringLiteral("Warp \"Records\" 100%"));
+    EXPECT_EQ(TrackCollectionManager::SaveTrackResult::Saved,
+            trackCollectionManager()->saveTrack(pTrack));
+    pTrack.reset();
+    ASSERT_TRUE(GlobalTrackCacheLocker().isEmpty());
+
+    EXPECT_EQ(QStringLiteral("Warp \"Records\" 100%"),
+            labelColumnOf(dbConnection(), id).toString());
+    EXPECT_EQ(QStringLiteral("Warp \"Records\" 100%"),
+            trackCollectionManager()->getTrackById(id)->getRecordLabel());
+}
+
+TEST_F(TrackDAOTest, labelOfAnOldRowFillsOnTheNextMetadataReRead) {
+    QTemporaryDir dir;
+    ASSERT_TRUE(dir.isValid());
+    const QString path = writeMp3WithLabel(
+            QDir(dir.path()), QStringLiteral("old.mp3"), QStringLiteral("Kompakt"));
+    TrackId id;
+    {
+        const TrackPointer pTrack = getOrAddTrackByLocation(path);
+        ASSERT_TRUE(pTrack);
+        id = pTrack->getId();
+    }
+    ASSERT_TRUE(id.isValid());
+    ASSERT_TRUE(GlobalTrackCacheLocker().isEmpty());
+
+    // A row from before schema 49: no label. The load of the track merges
+    // the file tags into empty fields, so the label fills at once.
+    QSqlQuery query(dbConnection());
+    ASSERT_TRUE(query.exec(QStringLiteral("UPDATE library SET label=NULL WHERE id=%1")
+                                   .arg(id.toString())));
+    TrackPointer pTrack = trackCollectionManager()->getTrackById(id);
+    ASSERT_TRUE(pTrack);
+    EXPECT_EQ(QStringLiteral("Kompakt"), pTrack->getRecordLabel());
+
+    // "Import metadata from files" fills it too.
+    pTrack->setRecordLabel(QString());
+    ASSERT_TRUE(pTrack->getRecordLabel().isEmpty());
+    SoundSourceProxy(pTrack).updateTrackFromSource(
+            SoundSourceProxy::UpdateTrackFromSourceMode::Always,
+            SyncTrackMetadataParams{});
+    EXPECT_EQ(QStringLiteral("Kompakt"), pTrack->getRecordLabel());
+    trackCollectionManager()->saveTrack(pTrack);
+    pTrack.reset();
+    EXPECT_EQ(QStringLiteral("Kompakt"), labelColumnOf(dbConnection(), id).toString());
 }
 // End of AI-generated text.

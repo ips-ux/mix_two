@@ -82,6 +82,9 @@ constexpr ColumnProperties kColumnPropertiesByEnum[] = {
         DI(ColumnCache::COLUMN_LIBRARYTABLE_BIT_DEPTH){&LIBRARYTABLE_BIT_DEPTH,
                 QT_TRANSLATE_NOOP("BaseTrackTableModel", "Bit Depth"),
                 kDefaultColumnWidth},
+        DI(ColumnCache::COLUMN_LIBRARYTABLE_LABEL){&LIBRARYTABLE_LABEL,
+                QT_TRANSLATE_NOOP("BaseTrackTableModel", "Label"),
+                kDefaultColumnWidth},
         DI(ColumnCache::COLUMN_LIBRARYTABLE_BPM){&LIBRARYTABLE_BPM,
                 QT_TRANSLATE_NOOP("BaseTrackTableModel", "BPM"),
                 kDefaultColumnWidth * 2},
@@ -266,6 +269,7 @@ void ColumnCache::setColumns(QStringList columns) {
     // End of AI-generated text.
     insertColumnSortByEnum(COLUMN_LIBRARYTABLE_BITRATE, kSortInt);
     insertColumnSortByEnum(COLUMN_LIBRARYTABLE_BIT_DEPTH, kSortInt);
+    insertColumnSortByEnum(COLUMN_LIBRARYTABLE_LABEL, kSortNoCaseLex);
     insertColumnSortByEnum(COLUMN_LIBRARYTABLE_SAMPLERATE, kSortInt);
     insertColumnSortByEnum(COLUMN_LIBRARYTABLE_TIMESPLAYED, kSortInt);
 

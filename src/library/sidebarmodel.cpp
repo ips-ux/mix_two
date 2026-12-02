@@ -360,6 +360,16 @@ QVariant SidebarModel::data(const QModelIndex& index, int role) const {
             }
             return featureModelIndexOf(pFeatureModel, pTreeItem).data(Qt::CheckStateRole);
         }
+        case TreeItemModel::kStaysInSidebarRole: {
+            // A row that acts in place (By Tag (Classic) Match and Clear).
+            LibraryFeature* pFeature = pTreeItem->feature();
+            const TreeItemModel* pFeatureModel = pFeature ? pFeature->sidebarModel() : nullptr;
+            if (!pFeatureModel) {
+                return QVariant();
+            }
+            return featureModelIndexOf(pFeatureModel, pTreeItem)
+                    .data(TreeItemModel::kStaysInSidebarRole);
+        }
         // End of AI-generated text.
         case SidebarModel::IconNameRole:
             // TODO: Add support for icon names in tree items

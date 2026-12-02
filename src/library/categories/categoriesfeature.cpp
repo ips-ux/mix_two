@@ -5,6 +5,7 @@
 #include <QPixmap>
 
 #include "control/controlproxy.h"
+#include "library/categories/categorieslist.h"
 #include "library/library.h"
 #include "library/library_prefs.h"
 #include "library/librarytablemodel.h"
@@ -43,6 +44,10 @@ QList<CategoryField> levelFieldsOf(const QString& categoryKey) {
     }
     if (categoryKey == QLatin1String("year")) {
         return {CategoryField::Year};
+    }
+    // Label > tracks.
+    if (categoryKey == QLatin1String("label")) {
+        return {CategoryField::Label};
     }
     return {};
 }
@@ -93,6 +98,18 @@ QVariant CategoriesTreeModel::data(const QModelIndex& index, int role) const {
     if (role == Qt::CheckStateRole) {
         return m_checkState ? m_checkState(index) : QVariant();
     }
+    if (role == kStaysInSidebarRole) {
+        // By Tag (Classic): Match and Clear act in place, as the tags do.
+        if (!index.isValid()) {
+            return false;
+        }
+        const QList<const TreeItem*> chain = chainOf(getItem(index));
+        if (chain.size() != 3 || chain.first()->getData().toString() != kByTagClassicKey) {
+            return false;
+        }
+        const QString key = chain.last()->getData().toString();
+        return key == kClearKey || key.startsWith(kMatchPrefix);
+    }
     return TreeItemModel::data(index, role);
 }
 
@@ -142,6 +159,7 @@ QList<CategoriesFeature::Entry> CategoriesFeature::entries() {
             {QStringLiteral("rating"), tr("Rating"), true},
             {QStringLiteral("colour"), tr("Colour"), true},
             {QStringLiteral("year"), tr("Year"), true},
+            {QStringLiteral("label"), tr("Label"), true},
     };
 }
 
@@ -155,16 +173,7 @@ CategoriesFeature::CategoriesFeature(Library* pLibrary,
                   mixxx::library::prefs::kKeyNotationConfigKey,
                   this,
                   ControlFlag::NoAssertIfMissing)) {
-    std::unique_ptr<TreeItem> pRoot = TreeItem::newRoot(this);
-    QStringList disabledKeys;
-    for (const auto& entry : entries()) {
-        pRoot->appendChild(entry.label, entry.key);
-        if (!entry.enabled) {
-            disabledKeys.append(entry.key);
-        }
-    }
-    m_pSidebarModel->setDisabledKeys(disabledKeys);
-    m_pSidebarModel->setRootItem(std::move(pRoot));
+    reloadCategoriesList();
     m_tagDao.initialize(database);
     m_pSidebarModel->setCheckFunctions(
             [this](const QModelIndex& index) -> QVariant {
@@ -313,6 +322,25 @@ void CategoriesFeature::activateChild(const QModelIndex& anyIndex) {
     m_currentFilter = filter;
     emit drillFilterChanged(m_currentFilter);
     showTracks();
+}
+
+void CategoriesFeature::reloadCategoriesList() {
+    // The shown categories in the DJ's order. A new root item resets the
+    // model, so the drill-in list and the knob order follow.
+    std::unique_ptr<TreeItem> pRoot = TreeItem::newRoot(this);
+    QStringList disabledKeys;
+    for (const auto& entry : entries()) {
+        if (!entry.enabled) {
+            disabledKeys.append(entry.key);
+        }
+    }
+    for (const auto& item : mixxx::categories::loadList(m_pConfig)) {
+        if (item.shown) {
+            pRoot->appendChild(item.label, item.key);
+        }
+    }
+    m_pSidebarModel->setDisabledKeys(disabledKeys);
+    m_pSidebarModel->setRootItem(std::move(pRoot));
 }
 
 KeyUtils::KeyNotation CategoriesFeature::keyNotation() const {

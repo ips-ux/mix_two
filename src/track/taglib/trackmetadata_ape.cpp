@@ -177,6 +177,13 @@ void importTrackMetadataFromTag(
         parseTrackPeak(pTrackMetadata, trackPeak, resetMissingTagMetadata);
     }
 
+    // AI-generated (Claude Code): Mix Two: label read/written in every build.
+    QString recordLabel;
+    if (readItem(tag, "Label", &recordLabel) ||
+            readItem(tag, "LABEL", &recordLabel) ||
+            resetMissingTagMetadata) {
+        pTrackMetadata->refAlbumInfo().setRecordLabel(recordLabel);
+    }
 #if defined(__EXTRA_METADATA__)
     QString albumGain;
     if (readItem(tag, "REPLAYGAIN_ALBUM_GAIN", &albumGain) || resetMissingTagMetadata) {
@@ -264,12 +271,6 @@ void importTrackMetadataFromTag(
             resetMissingTagMetadata) {
         pTrackMetadata->refAlbumInfo().setLicense(license);
     }
-    QString recordLabel;
-    if (readItem(tag, "Label", &recordLabel) ||
-            readItem(tag, "LABEL", &recordLabel) ||
-            resetMissingTagMetadata) {
-        pTrackMetadata->refAlbumInfo().setRecordLabel(recordLabel);
-    }
     QString subtitle;
     if (readItem(tag, "Subtitle", &subtitle) ||
             readItem(tag, "SUBTITLE", &subtitle) ||
@@ -319,6 +320,8 @@ bool exportTrackMetadataIntoTag(TagLib::APE::Tag* pTag, const TrackMetadata& tra
     writeItem(pTag, "REPLAYGAIN_TRACK_GAIN", toTString(formatTrackGain(trackMetadata)));
     writeItem(pTag, "REPLAYGAIN_TRACK_PEAK", toTString(formatTrackPeak(trackMetadata)));
 
+    // AI-generated (Claude Code): Mix Two: label read/written in every build.
+    writeItem(pTag, "Label", toTString(trackMetadata.getAlbumInfo().getRecordLabel()));
 #if defined(__EXTRA_METADATA__)
     auto discNumbers = TrackNumbers::joinAsString(
             trackMetadata.getTrackInfo().getDiscNumber(),
@@ -343,7 +346,6 @@ bool exportTrackMetadataIntoTag(TagLib::APE::Tag* pTag, const TrackMetadata& tra
     writeItem(pTag, "Mood", toTString(trackMetadata.getTrackInfo().getMood()));
     writeItem(pTag, "Copyright", toTString(trackMetadata.getAlbumInfo().getCopyright()));
     writeItem(pTag, "LICENSE", toTString(trackMetadata.getAlbumInfo().getLicense()));
-    writeItem(pTag, "Label", toTString(trackMetadata.getAlbumInfo().getRecordLabel()));
     writeItem(pTag, "MixArtist", toTString(trackMetadata.getTrackInfo().getRemixer()));
     writeItem(pTag, "Subtitle", toTString(trackMetadata.getTrackInfo().getSubtitle()));
     writeItem(pTag, "EncodedBy", toTString(trackMetadata.getTrackInfo().getEncoder()));

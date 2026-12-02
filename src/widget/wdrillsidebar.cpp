@@ -38,6 +38,7 @@
 #include "library/sidebar/sidebarsearch.h"
 #include "library/sidebar/sidebarsections.h"
 #include "library/sidebarmodel.h"
+#include "library/treeitemmodel.h"
 #include "moc_wdrillsidebar.cpp"
 #include "util/assert.h"
 
@@ -1552,8 +1553,10 @@ void WDrillSidebar::activateCursor() {
     if (pressed.kind == SidebarKnobItem::Kind::Row && pressed.source.isValid() &&
             !m_pModel->hasChildren(pressed.source) &&
             // AI-generated (Claude Code): a press on a tick item (a By Tag
-            // (Classic) tag) only ticks it; the cursor stays in the list.
-            !(m_pModel->flags(pressed.source) & Qt::ItemIsUserCheckable)) {
+            // (Classic) tag) only ticks it, and Match / Clear act in place;
+            // the cursor stays in the list.
+            !(m_pModel->flags(pressed.source) & Qt::ItemIsUserCheckable) &&
+            !pressed.source.data(TreeItemModel::kStaysInSidebarRole).toBool()) {
         // A list: its tracks get the focus, as a double click does.
         emit setLibraryFocus(FocusWidget::TracksTable);
     }
@@ -1567,10 +1570,11 @@ void WDrillSidebar::activateListRow(WSidebarSection* pSection) {
     if (!current.isValid()) {
         return;
     }
-    // AI-generated (Claude Code): a tick item (a By Tag (Classic) tag) is
-    // not a list: the focus stays in the sidebar.
+    // AI-generated (Claude Code): a tick item (a By Tag (Classic) tag) and
+    // Match / Clear are not lists: the focus stays in the sidebar.
     const bool leaf = !current.data(SidebarLevelModel::HasChildrenRole).toBool() &&
-            !(current.flags() & Qt::ItemIsUserCheckable);
+            !(current.flags() & Qt::ItemIsUserCheckable) &&
+            !current.data(TreeItemModel::kStaysInSidebarRole).toBool();
     if (m_pKnob) {
         m_pKnob->syncToMouse(sourceIndexAtRow(pSection, current.row()));
     }

@@ -88,6 +88,8 @@ QStringList textFilterNames() {
             QStringLiteral("grouping"),
             QStringLiteral("cm"),
             QStringLiteral("comment"),
+            // AI-generated (Claude Code): Mix Two: the record label (no short form).
+            QStringLiteral("label"),
             QStringLiteral("lo"),
             QStringLiteral("location"),
             QStringLiteral("dir"),
@@ -162,6 +164,7 @@ QStringList SearchQueryParser::searchableColumns() {
             QStringLiteral("composer"),
             QStringLiteral("grouping"),
             QStringLiteral("comment"),
+            QStringLiteral("label"),
             QStringLiteral("year"),
             QStringLiteral("key"),
             QStringLiteral("bpm"),
@@ -266,6 +269,7 @@ SearchQueryParser::SearchQueryParser(TrackCollection* pTrackCollection, QStringL
     m_fieldToSqlColumns["grouping"] << "grouping";
     m_fieldToSqlColumns["cm"] << "comment";
     m_fieldToSqlColumns["comment"] << "comment";
+    m_fieldToSqlColumns["label"] << "label";
     m_fieldToSqlColumns["y"] << "year";
     m_fieldToSqlColumns["year"] << "year";
     m_fieldToSqlColumns["tr"] << "tracknumber";

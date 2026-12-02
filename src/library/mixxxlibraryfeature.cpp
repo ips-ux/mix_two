@@ -58,6 +58,8 @@ MixxxLibraryFeature::MixxxLibraryFeature(Library* pLibrary,
             LIBRARYTABLE_DURATION,
             LIBRARYTABLE_BITRATE,
             LIBRARYTABLE_BIT_DEPTH,
+            // AI-generated (Claude Code): Mix Two: the record label (schema 49).
+            LIBRARYTABLE_LABEL,
             LIBRARYTABLE_REPLAYGAIN,
             LIBRARYTABLE_FILETYPE,
             LIBRARYTABLE_DATETIMEADDED,

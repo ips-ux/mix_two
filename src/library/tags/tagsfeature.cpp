@@ -30,7 +30,12 @@ TreeItemModel* TagsFeature::sidebarModel() const {
 void TagsFeature::bindLibraryWidget(WLibrary* pLibraryWidget, KeyboardEventFilter* pKeyboard) {
     // WLibrary owns the view.
     auto* pEditor = new WTagEditor(pLibraryWidget,
-            m_pLibrary->trackCollectionManager()->internalCollection());
+            m_pLibrary->trackCollectionManager()->internalCollection(),
+            m_pConfig);
+    connect(pEditor,
+            &WTagEditor::categoriesListChanged,
+            this,
+            &TagsFeature::categoriesListChanged);
     pEditor->installEventFilter(pKeyboard);
     pLibraryWidget->registerView(kViewName, pEditor);
 }

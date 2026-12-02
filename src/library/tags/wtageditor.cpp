@@ -1,5 +1,7 @@
 // AI-generated (Claude Code). Start of AI-generated text.
 #include "library/tags/wtageditor.h"
+
+#include "library/categories/wcategorieslist.h"
 #include "library/librarydialogs.h"
 
 #include <QDragEnterEvent>
@@ -143,7 +145,9 @@ QList<TrackId> toList(const std::vector<TrackId>& trackIds) {
 
 } // namespace
 
-WTagEditor::WTagEditor(QWidget* pParent, TrackCollection* pTrackCollection)
+WTagEditor::WTagEditor(QWidget* pParent,
+        TrackCollection* pTrackCollection,
+        UserSettingsPointer pConfig)
         : QWidget(pParent),
           m_pTrackCollection(pTrackCollection),
           m_pModel(std::make_unique<TagEditorModel>(&pTrackCollection->tagDao())),
@@ -186,7 +190,20 @@ WTagEditor::WTagEditor(QWidget* pParent, TrackCollection* pTrackCollection)
     m_pColumnsLayout = new QHBoxLayout(m_pColumnsHost);
     m_pColumnsLayout->setAlignment(Qt::AlignLeft);
     pScroll->setWidget(m_pColumnsHost);
-    pLayout->addWidget(pScroll, 1);
+    // Mix Two: the categories list (rows of the Categories page) in a panel
+    // at the left of the level columns.
+    auto* pBody = new QHBoxLayout();
+    if (pConfig) {
+        auto* pCategoriesList = new WCategoriesList(this, pConfig);
+        pCategoriesList->setFixedWidth(200);
+        connect(pCategoriesList,
+                &WCategoriesList::categoriesListChanged,
+                this,
+                &WTagEditor::categoriesListChanged);
+        pBody->addWidget(pCategoriesList);
+    }
+    pBody->addWidget(pScroll, 1);
+    pLayout->addLayout(pBody, 1);
 
     reload();
 }

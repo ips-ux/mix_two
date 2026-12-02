@@ -26,6 +26,10 @@ const QString LIBRARYTABLE_COMMENT = QStringLiteral("comment");
 const QString LIBRARYTABLE_DURATION = QStringLiteral("duration");
 const QString LIBRARYTABLE_BITRATE = QStringLiteral("bitrate");
 const QString LIBRARYTABLE_BIT_DEPTH = QStringLiteral("bit_depth");
+// AI-generated (Claude Code). Start of AI-generated text.
+// Mix Two: the record label of the file tags (schema 49).
+const QString LIBRARYTABLE_LABEL = QStringLiteral("label");
+// End of AI-generated text.
 const QString LIBRARYTABLE_BPM = QStringLiteral("bpm");
 const QString LIBRARYTABLE_REPLAYGAIN = QStringLiteral("replaygain");
 const QString LIBRARYTABLE_CUEPOINT = QStringLiteral("cuepoint");

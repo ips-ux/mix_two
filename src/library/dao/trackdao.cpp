@@ -526,6 +526,7 @@ void TrackDAO::addTracksPrepare() {
             "bpm_lock,"
             "hotcue_autoload,"
             "bit_depth,"
+            "label,"
             "keys_version,"
             "keys_sub_version,"
             "keys,"
@@ -577,6 +578,7 @@ void TrackDAO::addTracksPrepare() {
             ":bpm_lock,"
             ":hotcue_autoload,"
             ":bit_depth,"
+            ":label,"
             ":keys_version,"
             ":keys_sub_version,"
             ":keys,"
@@ -665,6 +667,8 @@ void bindTrackLibraryValues(
     pTrackLibraryQuery->bindValue(":bpm_lock", track.getBpmLocked() ? 1 : 0);
     pTrackLibraryQuery->bindValue(":hotcue_autoload", track.getHotCueAutoLoad() ? 1 : 0);
     pTrackLibraryQuery->bindValue(":bit_depth", track.getBitDepth());
+    // AI-generated (Claude Code): Mix Two: the record label (schema 49).
+    pTrackLibraryQuery->bindValue(":label", trackMetadata.getAlbumInfo().getRecordLabel());
     pTrackLibraryQuery->bindValue(":tuning_frequency_hz",
             track.getKeys().getGlobalTuningFrequencyHz());
     pTrackLibraryQuery->bindValue(":replaygain", trackInfo.getReplayGain().getRatio());
@@ -1387,6 +1391,12 @@ void setTrackBitDepth(const QSqlRecord& record, const int column, Track* pTrack)
     pTrack->setBitDepth(record.value(column).toInt());
 }
 
+// AI-generated (Claude Code): Mix Two: the record label (schema 49);
+// NULL for a row from before.
+void setTrackRecordLabel(const QSqlRecord& record, const int column, Track* pTrack) {
+    pTrack->setRecordLabel(record.value(column).toString());
+}
+
 void setTrackKey(const QSqlRecord& record, const int column, Track* pTrack) {
     QString keyText = record.value(column).toString();
     QString keysVersion = record.value(column + 1).toString();
@@ -1490,6 +1500,7 @@ TrackPointer TrackDAO::getTrackById(TrackId trackId) const {
             {"bpm_lock", setTrackBpmLock},
             {"hotcue_autoload", setTrackHotCueAutoLoad},
             {"bit_depth", setTrackBitDepth},
+            {"label", setTrackRecordLabel},
 
             // Key detection columns are handled by setTrackKey. Do not change the
             // ordering of these columns or put other columns in between them!
@@ -1797,6 +1808,7 @@ bool TrackDAO::updateTrack(const Track& track) const {
             "bpm_lock=:bpm_lock,"
             "hotcue_autoload=:hotcue_autoload,"
             "bit_depth=:bit_depth,"
+            "label=:label,"
             "keys_version=:keys_version,"
             "keys_sub_version=:keys_sub_version,"
             "keys=:keys,"

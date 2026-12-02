@@ -62,6 +62,9 @@ QVariant getTrackValueForColumn(const TrackPointer& pTrack, const QString& colum
         return QDir::toNativeSeparators(pTrack->getDirectory());
     } else if (column == LIBRARYTABLE_COMMENT) {
         return pTrack->getComment();
+    } else if (column == LIBRARYTABLE_LABEL) {
+        // AI-generated (Claude Code): Mix Two: the record label (schema 49).
+        return pTrack->getRecordLabel();
     } else if (column == LIBRARYTABLE_DURATION) {
         return pTrack->getDuration();
     } else if (column == LIBRARYTABLE_BITRATE) {

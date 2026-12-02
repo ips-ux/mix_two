@@ -26,6 +26,8 @@ QString trackValue(const TrackPointer& pTrack, CategoryField field) {
         return pTrack->getAlbum();
     case CategoryField::Genre:
         return pTrack->getGenre();
+    case CategoryField::Label:
+        return pTrack->getRecordLabel();
     case CategoryField::Key:
     case CategoryField::Bpm:
     case CategoryField::Rating:
@@ -43,6 +45,7 @@ bool isNumberField(CategoryField field) {
     case CategoryField::Artist:
     case CategoryField::Album:
     case CategoryField::Genre:
+    case CategoryField::Label:
         return false;
     case CategoryField::Key:
     case CategoryField::Bpm:
@@ -105,6 +108,7 @@ int trackBucket(const TrackPointer& pTrack, CategoryField field) {
     case CategoryField::Album:
     case CategoryField::Genre:
     case CategoryField::Tag:
+    case CategoryField::Label:
         break;
     }
     return 0;
@@ -133,6 +137,7 @@ QString bucketSql(CategoryField field) {
     case CategoryField::Album:
     case CategoryField::Genre:
     case CategoryField::Tag:
+    case CategoryField::Label:
         break;
     }
     return QString();
@@ -329,6 +334,8 @@ QString categoryColumn(CategoryField field) {
         return QStringLiteral("color");
     case CategoryField::Year:
         return QStringLiteral("year");
+    case CategoryField::Label:
+        return QStringLiteral("label");
     case CategoryField::Tag:
         break;
     }
@@ -516,6 +523,7 @@ QString categoryValueLabel(CategoryField field,
     case CategoryField::Bpm:
     case CategoryField::Year:
     case CategoryField::Tag:
+    case CategoryField::Label:
         break;
     }
     return value;

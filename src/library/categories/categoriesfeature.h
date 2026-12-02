@@ -99,6 +99,10 @@ class CategoriesFeature final : public LibraryFeature {
   public slots:
     void activate() override;
     void activateChild(const QModelIndex& index) override;
+    /// Makes the first level again from the DJ's categories list
+    /// ([Library],categories_order / categories_hidden): the shown
+    /// categories in the saved order. The editor's list calls it.
+    void reloadCategoriesList();
 
   signals:
     void drillFilterChanged(const DrillFilter& filter);

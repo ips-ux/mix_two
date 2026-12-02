@@ -35,6 +35,8 @@ enum class CategoryField {
     Year,
     /// By Tag: the track has the tag whose ID is the value.
     Tag,
+    /// The record label (a text field, the `label` column).
+    Label,
 };
 
 /// By Tag (Classic): how the ticked tags of one category (tag level) join.
@@ -105,7 +107,7 @@ class DrillFilter {
 };
 
 /// The library column of a field (`artist`, `album`, `genre`, `key_id`,
-/// `bpm`, `rating`, `color`, `year`; empty for Tag).
+/// `bpm`, `rating`, `color`, `year`, `label`; empty for Tag).
 QString categoryColumn(CategoryField field);
 
 /// The filter as query nodes (AND of one exact match per step). The SQL of the

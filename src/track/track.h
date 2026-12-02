@@ -180,6 +180,13 @@ class Track : public QObject {
     int getBitDepth() const;
     // End of AI-generated text.
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: the record label from the file tags (ID3v2 TPUB, Xiph and
+    // APE LABEL, MP4 ----:com.apple.iTunes:LABEL), saved in `library.label`.
+    void setRecordLabel(const QString& recordLabel);
+    QString getRecordLabel() const;
+    // End of AI-generated text.
+
     void setReplayGain(const mixxx::ReplayGain&);
     // Adjust ReplayGain by multiplying the given gain amount.
     void adjustReplayGainFromPregain(double gain, const QString& requestingPlayerGroup);

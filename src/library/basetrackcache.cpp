@@ -354,6 +354,10 @@ QVariant BaseTrackCache::getTrackValueForColumn(TrackPointer pTrack,
     if (fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_BIT_DEPTH) == column) {
         return QVariant{pTrack->getBitDepth()};
     }
+    // AI-generated (Claude Code): Mix Two: the record label.
+    if (fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_LABEL) == column) {
+        return QVariant{pTrack->getRecordLabel()};
+    }
     if (fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_BPM) == column) {
         return QVariant{pTrack->getBpm()};
     }

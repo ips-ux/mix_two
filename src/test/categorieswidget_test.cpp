@@ -15,6 +15,7 @@
 #include <QIcon>
 #include <QItemSelectionModel>
 #include <QListView>
+#include <QListWidget>
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPushButton>
@@ -29,7 +30,9 @@
 #include "control/controlobject.h"
 #include "control/controlproxy.h"
 #include "library/categories/categoriesfeature.h"
+#include "library/categories/categorieslist.h"
 #include "library/categories/drillfilter.h"
+#include "library/categories/wcategorieslist.h"
 #include "library/library_prefs.h"
 #include "library/libraryfeature.h"
 #include "library/sidebarmodel.h"
@@ -459,6 +462,76 @@ TEST_F(CategoriesWidgetTest, AClickOnRatingListsStarsAndAClickPicksThem) {
     clickRow(fiveStars);
     EXPECT_EQ(DrillFilter().append(CategoryField::Rating, QStringLiteral("5")),
             m_pCategories->currentDrillFilter());
+}
+
+// Slice 4: Label through the click path, and the categories list of the
+// editor drives the rows of the real Categories page and the knob.
+TEST_F(CategoriesWidgetTest, AClickOnLabelListsTheLabelsAndAClickPicksOne) {
+    QSqlQuery query(internalCollection()->database());
+    ASSERT_TRUE(query.exec(QStringLiteral(
+            "UPDATE library SET label='Warp' WHERE artist='Daft Punk'")))
+            << query.lastError().text().toStdString();
+    showPage(QStringLiteral("Categories"));
+
+    clickRow(QStringLiteral("Label"));
+    EXPECT_EQ(QStringList({QStringLiteral("Warp"), QStringLiteral("(none)")}), labels());
+
+    clickRow(QStringLiteral("Warp"));
+    EXPECT_EQ(DrillFilter().append(CategoryField::Label, QStringLiteral("Warp")),
+            m_pCategories->currentDrillFilter());
+    EXPECT_EQ(QStringList({QStringLiteral("Warp"), QStringLiteral("(none)")}), labels());
+}
+
+TEST_F(CategoriesWidgetTest, TheEditorListHidesAndMovesRowsOfTheCategoriesPage) {
+    WCategoriesList editorList(nullptr, m_pConfig);
+    // As Library wires the editor to the feature.
+    QObject::connect(&editorList,
+            &WCategoriesList::categoriesListChanged,
+            m_pCategories.get(),
+            &CategoriesFeature::reloadCategoriesList);
+    editorList.show();
+    settle();
+    auto* pItems = editorList.findChild<QListWidget*>(WCategoriesList::kListObjectName);
+    auto* pUp = editorList.findChild<QPushButton*>(WCategoriesList::kUpObjectName);
+    ASSERT_NE(nullptr, pItems);
+    ASSERT_NE(nullptr, pUp);
+    ASSERT_EQ(11, pItems->count());
+    // Rows are picked by their text, never by position.
+    const QList<QListWidgetItem*> artists =
+            pItems->findItems(QStringLiteral("Artist"), Qt::MatchExactly);
+    ASSERT_EQ(1, artists.size());
+    EXPECT_EQ(Qt::Checked, artists.first()->checkState());
+    EXPECT_EQ(QStringLiteral("Label"), pItems->item(pItems->count() - 1)->text());
+
+    // Untick Artist; move Label (last) to the top with Up.
+    artists.first()->setCheckState(Qt::Unchecked);
+    pItems->setCurrentRow(pItems->count() - 1);
+    for (int i = 0; i < 10; ++i) {
+        QTest::mouseClick(pUp, Qt::LeftButton);
+    }
+    settle();
+    EXPECT_EQ(QStringLiteral("Label"), pItems->item(0)->text());
+    EXPECT_EQ(QStringLiteral("label"), editorList.keys().value(0));
+    EXPECT_FALSE(editorList.shownKeys().contains(QStringLiteral("artist")));
+    // Saved at once.
+    EXPECT_EQ(QStringLiteral("artist"),
+            m_pConfig->getValueString(mixxx::categories::kCategoriesHiddenConfigKey));
+    EXPECT_TRUE(m_pConfig->getValueString(mixxx::categories::kCategoriesOrderConfigKey)
+                        .startsWith(QStringLiteral("label,")));
+
+    showPage(QStringLiteral("Categories"));
+    const QStringList rows = labels();
+    EXPECT_EQ(QStringLiteral("Label"), rows.value(0))
+            << rows.join(QStringLiteral(" | ")).toStdString();
+    EXPECT_FALSE(rows.contains(QStringLiteral("Artist")));
+    EXPECT_TRUE(rows.contains(QStringLiteral("Album")));
+
+    // The knob: one step from the top selection "Categories" is now Label.
+    m_pSidebar->moveCursor(1);
+    m_pSidebar->activateCursor();
+    settle();
+    EXPECT_EQ(QStringList({QStringLiteral("(none)")}), labels());
+    EXPECT_EQ(DrillFilter(), m_pCategories->currentDrillFilter());
 }
 
 // End of AI-generated text.

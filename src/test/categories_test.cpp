@@ -14,6 +14,7 @@
 #include <QSignalSpy>
 #include <QSqlError>
 #include <QSqlQuery>
+#include <QTemporaryDir>
 #include <QTest>
 #include <algorithm>
 #include <memory>
@@ -22,6 +23,7 @@
 #include "control/controlproxy.h"
 #include "library/basetrackcache.h"
 #include "library/categories/categoriesfeature.h"
+#include "library/categories/categorieslist.h"
 #include "library/categories/drillfilter.h"
 #include "library/dao/tagdao.h"
 #include "library/dao/trackschema.h"
@@ -159,6 +161,8 @@ class CategoriesTest : public LibraryTest {
                 LIBRARYTABLE_KEY_ID,
                 LIBRARYTABLE_BPM,
                 LIBRARYTABLE_COLOR,
+                // Slice 4: the record label, as in the library's columns.
+                LIBRARYTABLE_LABEL,
                 LIBRARYTABLE_MIXXXDELETED,
                 TRACKLOCATIONSTABLE_LOCATION,
                 TRACKLOCATIONSTABLE_FSDELETED};
@@ -797,7 +801,8 @@ TEST_F(CategoriesFeatureTest, TheEntriesAreByTagClassicByTagArtistAlbumGenreThen
                       "bpm",
                       "rating",
                       "colour",
-                      "year"}),
+                      "year",
+                      "label"}),
             keys);
     EXPECT_EQ(QStringList({"By Tag (Classic)",
                       "By Tag",
@@ -808,16 +813,26 @@ TEST_F(CategoriesFeatureTest, TheEntriesAreByTagClassicByTagArtistAlbumGenreThen
                       "BPM",
                       "Rating",
                       "Colour",
-                      "Year"}),
+                      "Year",
+                      "Label"}),
             labels);
-    // Slice 3: every category.
-    EXPECT_EQ(QStringList({"bytagclassic", "bytag", "artist", "album", "genre", "key", "bpm", "rating",
-                      "colour", "year"}),
+    // Slice 4: every category, Label too.
+    EXPECT_EQ(QStringList({"bytagclassic",
+                      "bytag",
+                      "artist",
+                      "album",
+                      "genre",
+                      "key",
+                      "bpm",
+                      "rating",
+                      "colour",
+                      "year",
+                      "label"}),
             enabled);
 }
 
 TEST_F(CategoriesFeatureTest, TheSidebarModelShowsAndEnablesEveryEntry) {
-    ASSERT_EQ(10, model()->rowCount());
+    ASSERT_EQ(11, model()->rowCount());
     EXPECT_EQ(QStringList({"By Tag (Classic)",
                       "By Tag",
                       "Artist",
@@ -827,7 +842,8 @@ TEST_F(CategoriesFeatureTest, TheSidebarModelShowsAndEnablesEveryEntry) {
                       "BPM",
                       "Rating",
                       "Colour",
-                      "Year"}),
+                      "Year",
+                      "Label"}),
             childLabels(QModelIndex()));
     for (int row = 0; row < model()->rowCount(); ++row) {
         const QModelIndex index = model()->index(row, 0);
@@ -842,10 +858,10 @@ TEST_F(CategoriesFeatureTest, TheLibrarySidebarModelEnablesEveryCategory) {
     sidebar.addLibraryFeature(m_pFeature.get());
     const QModelIndex featureIndex = sidebar.index(0, 0);
     ASSERT_TRUE(featureIndex.isValid());
-    ASSERT_EQ(10, sidebar.rowCount(featureIndex));
+    ASSERT_EQ(11, sidebar.rowCount(featureIndex));
     EXPECT_TRUE(sidebar.flags(sidebar.index(0, 0, featureIndex)) & Qt::ItemIsEnabled);
-    // Slice 3: every category is enabled.
-    for (int row = 0; row < 10; ++row) {
+    // Every category is enabled.
+    for (int row = 0; row < sidebar.rowCount(featureIndex); ++row) {
         EXPECT_TRUE(sidebar.flags(sidebar.index(row, 0, featureIndex)) & Qt::ItemIsEnabled) << row;
     }
 }
@@ -1081,7 +1097,8 @@ TEST_F(CategoriesKnobTest, TheKnobTurnsOverEveryCategory) {
                       "BPM",
                       "Rating",
                       "Colour",
-                      "Year"}),
+                      "Year",
+                      "Label"}),
             orderLabels());
 }
 
@@ -1597,6 +1614,296 @@ TEST_F(CategoriesSidebarWidgetTest, AClickAndAKnobPressOnAClassicTagTickIt) {
     EXPECT_TRUE(m_pFeature->isTagTicked(tag("Techno")));
     EXPECT_EQ(QStringList({"Categories", "By Tag (Classic)", "Genre"}), crumbs()) << str(crumbs());
     EXPECT_EQ(ids({2}), filtered(QString(), m_pFeature->currentDrillFilter()));
+}
+
+// Slice 4 follow-up: Match and Clear act in place like the tags, so a knob
+// press on them keeps the focus in the sidebar.
+TEST_F(CategoriesSidebarWidgetTest, AKnobPressOnMatchOrClearKeepsTheFocusInTheSidebar) {
+    clickRow(QStringLiteral("By Tag (Classic)"));
+    clickRow(QStringLiteral("Genre"));
+    ASSERT_EQ(QStringList({"Categories", "By Tag (Classic)", "Genre"}), crumbs()) << str(crumbs());
+    clickRow(QStringLiteral("House"));
+    ASSERT_TRUE(m_pFeature->isTagTicked(tag("House")));
+
+    EXPECT_TRUE(listRow(QStringLiteral("Clear")).data(TreeItemModel::kStaysInSidebarRole).toBool());
+    EXPECT_FALSE(
+            listRow(QStringLiteral("House")).data(TreeItemModel::kStaysInSidebarRole).toBool());
+
+    QSignalSpy focus(m_pSidebar.get(), &WDrillSidebar::setLibraryFocus);
+    SidebarKnob* pKnob = m_pSidebar->knob();
+    ASSERT_NE(nullptr, pKnob);
+    const auto moveKnobTo = [&](const QString& label) {
+        const QList<SidebarKnobItem> order = pKnob->order();
+        for (int i = 0; i < order.size(); ++i) {
+            if (order[i].label == label) {
+                m_pSidebar->moveCursor(i - pKnob->position());
+                return pKnob->cursor().label == label;
+            }
+        }
+        return false;
+    };
+
+    ASSERT_TRUE(moveKnobTo(QStringLiteral("Match: AND")));
+    m_pSidebar->activateCursor();
+    EXPECT_TRUE(listRow(QStringLiteral("Match: OR")).isValid());
+    ASSERT_TRUE(moveKnobTo(QStringLiteral("Clear")));
+    m_pSidebar->activateCursor();
+    EXPECT_FALSE(m_pFeature->isTagTicked(tag("House")));
+
+    EXPECT_EQ(0, focus.count());
+    EXPECT_EQ(QStringList({"Categories", "By Tag (Classic)", "Genre"}), crumbs()) << str(crumbs());
+}
+
+// ---------------------------------------------------------------------------
+// Slice 4: Label (schema 49)
+//
+// Labels of the scratch library (written by SQL into library.label):
+//  1 Warp   2 Warp   3 Ninja Tune   4 Label "X"   5 ''   6 NULL   7 Kompakt
+//  8 Zed Records (deleted)
+
+class CategoriesLabelTest : public CategoriesFeatureTest {
+  protected:
+    void SetUp() override {
+        CategoriesFeatureTest::SetUp();
+        const QList<QPair<int, QVariant>> labels = {{1, QStringLiteral("Warp")},
+                {2, QStringLiteral("Warp")},
+                {3, QStringLiteral("Ninja Tune")},
+                {4, QStringLiteral("Label \"X\"")},
+                {5, QStringLiteral("")},
+                {6, QVariant()},
+                {7, QStringLiteral("Kompakt")},
+                {8, QStringLiteral("Zed Records")}};
+        for (const auto& pair : labels) {
+            QSqlQuery query(database());
+            query.prepare(QStringLiteral("UPDATE library SET label=:label WHERE id=:id"));
+            query.bindValue(QStringLiteral(":label"), pair.second);
+            query.bindValue(QStringLiteral(":id"), id(pair.first).toVariant());
+            ASSERT_TRUE(query.exec())
+                    << pair.first << ": " << query.lastError().text().toStdString();
+        }
+    }
+};
+
+TEST_F(CategoriesLabelTest, LabelIsTheLabelColumn) {
+    EXPECT_EQ(QStringLiteral("label"), categoryColumn(CategoryField::Label));
+    EXPECT_EQ(LIBRARYTABLE_LABEL, categoryColumn(CategoryField::Label));
+}
+
+TEST_F(CategoriesLabelTest, LabelsAreDistinctSortedWithoutCaseAndNoneComesLast) {
+    const QList<CategoryValue> values = categoryValues(database(), CategoryField::Label);
+    EXPECT_EQ(QStringList({"Kompakt", "Label \"X\"", "Ninja Tune", "Warp", ""}), valuesOf(values))
+            << str(valuesOf(values));
+    for (const auto& value : values) {
+        if (value.value == QStringLiteral("Warp") || value.value.isEmpty()) {
+            EXPECT_EQ(2, value.trackCount) << value.value.toStdString();
+        } else {
+            EXPECT_EQ(1, value.trackCount) << value.value.toStdString();
+        }
+    }
+}
+
+TEST_F(CategoriesLabelTest, ALabelMatchesThatExactLabelBySqlAndByTrack) {
+    expectSqlAndMatchGive(DrillFilter().append(CategoryField::Label, QStringLiteral("Warp")),
+            ids({1, 2}));
+    expectSqlAndMatchGive(
+            DrillFilter().append(CategoryField::Label, QStringLiteral("Label \"X\"")), ids({4}));
+    // "(none)": an empty label and no label.
+    expectSqlAndMatchGive(DrillFilter().append(CategoryField::Label, QString()), ids({5, 6}));
+}
+
+TEST_F(CategoriesLabelTest, PickingLabelListsTheLabelsAndALabelHasOnlyTracks) {
+    const QModelIndex label = open({"Label"});
+    ASSERT_TRUE(label.isValid());
+    EXPECT_EQ(QStringList({"Kompakt", "Label \"X\"", "Ninja Tune", "Warp", "(none)"}),
+            childLabels(label));
+
+    const QModelIndex warp = open({"Label", "Warp"});
+    ASSERT_TRUE(warp.isValid());
+    EXPECT_EQ(DrillFilter().append(CategoryField::Label, QStringLiteral("Warp")),
+            m_pFeature->currentDrillFilter());
+    // Label > tracks: a label has no level below it.
+    EXPECT_EQ(0, model()->rowCount(warp));
+}
+
+TEST_F(CategoriesLabelTest, TheLibraryTableHasALabelColumnHiddenByDefault) {
+    LibraryTableModel tableModel(nullptr,
+            trackCollectionManager(),
+            "mixxx.db.model.categories.labeltest");
+    tableModel.setTableModel();
+    const int column = tableModel.fieldIndex(LIBRARYTABLE_LABEL);
+    ASSERT_GE(column, 0);
+    EXPECT_TRUE(tableModel.isColumnHiddenByDefault(column));
+    EXPECT_EQ(QStringLiteral("Label"),
+            tableModel.headerData(column, Qt::Horizontal, Qt::DisplayRole).toString());
+}
+
+// ---------------------------------------------------------------------------
+// Slice 4: the DJ's categories list (order and hidden ones)
+
+namespace {
+
+QStringList keysOf(const QList<mixxx::categories::ListItem>& list) {
+    QStringList keys;
+    for (const auto& item : list) {
+        keys.append(item.key);
+    }
+    return keys;
+}
+
+QStringList hiddenOf(const QList<mixxx::categories::ListItem>& list) {
+    QStringList keys;
+    for (const auto& item : list) {
+        if (!item.shown) {
+            keys.append(item.key);
+        }
+    }
+    return keys;
+}
+
+const QStringList kDefaultKeys = {"bytagclassic",
+        "bytag",
+        "artist",
+        "album",
+        "genre",
+        "key",
+        "bpm",
+        "rating",
+        "colour",
+        "year",
+        "label"};
+
+} // namespace
+
+using CategoriesListTest = CategoriesFeatureTest;
+
+TEST_F(CategoriesListTest, WithNothingSavedEveryCategoryShowsInTheEntriesOrder) {
+    const auto list = mixxx::categories::loadList(m_pConfig);
+    EXPECT_EQ(kDefaultKeys, keysOf(list)) << str(keysOf(list));
+    EXPECT_TRUE(hiddenOf(list).isEmpty());
+    ASSERT_EQ(11, list.size());
+    EXPECT_EQ(QStringLiteral("Label"), list.last().label);
+}
+
+TEST_F(CategoriesListTest, TheSavedOrderComesFirstThenTheMissingKeysAndUnknownKeysGo) {
+    m_pConfig->setValue(mixxx::categories::kCategoriesOrderConfigKey,
+            QStringLiteral("year,label,old_key,artist"));
+    m_pConfig->setValue(
+            mixxx::categories::kCategoriesHiddenConfigKey, QStringLiteral("album,bytag,old_key"));
+
+    const auto list = mixxx::categories::loadList(m_pConfig);
+    EXPECT_EQ(QStringList({"year",
+                      "label",
+                      "artist",
+                      "bytagclassic",
+                      "bytag",
+                      "album",
+                      "genre",
+                      "key",
+                      "bpm",
+                      "rating",
+                      "colour"}),
+            keysOf(list))
+            << str(keysOf(list));
+    EXPECT_EQ(QStringList({"bytag", "album"}), hiddenOf(list));
+}
+
+TEST_F(CategoriesListTest, SavingWritesTheOrderAndTheHiddenKeys) {
+    auto list = mixxx::categories::loadList(m_pConfig);
+    ASSERT_EQ(11, list.size());
+    list.move(10, 0);      // Label first
+    list[1].shown = false; // By Tag (Classic)
+    list[3].shown = false; // Artist
+    mixxx::categories::saveList(m_pConfig, list);
+
+    EXPECT_EQ(QStringLiteral(
+                      "label,bytagclassic,bytag,artist,album,genre,key,bpm,rating,colour,year"),
+            m_pConfig->getValueString(mixxx::categories::kCategoriesOrderConfigKey));
+    EXPECT_EQ(QStringLiteral("bytagclassic,artist"),
+            m_pConfig->getValueString(mixxx::categories::kCategoriesHiddenConfigKey));
+    EXPECT_EQ(list, mixxx::categories::loadList(m_pConfig));
+}
+
+TEST_F(CategoriesListTest, TheListStaysOverARestart) {
+    QTemporaryDir dir;
+    ASSERT_TRUE(dir.isValid());
+    const QString file = dir.filePath(QStringLiteral("mixxx.cfg"));
+    {
+        UserSettingsPointer pConfig(new UserSettings(file));
+        auto list = mixxx::categories::loadList(pConfig);
+        ASSERT_EQ(11, list.size());
+        list.move(9, 0); // Year first
+        list[5].shown = false; // Genre
+        mixxx::categories::saveList(pConfig, list);
+        pConfig->save();
+    }
+    UserSettingsPointer pConfig(new UserSettings(file));
+    const auto list = mixxx::categories::loadList(pConfig);
+    ASSERT_EQ(11, list.size());
+    EXPECT_EQ(QStringLiteral("year"), list.first().key);
+    EXPECT_EQ(QStringList({"genre"}), hiddenOf(list));
+}
+
+TEST_F(CategoriesListTest, TheFeatureShowsOnlyTheShownCategoriesInTheSavedOrder) {
+    m_pConfig->setValue(
+            mixxx::categories::kCategoriesOrderConfigKey, QStringLiteral("label,year,artist"));
+    m_pConfig->setValue(mixxx::categories::kCategoriesHiddenConfigKey,
+            QStringLiteral("album,bytagclassic,bytag"));
+    m_pFeature->reloadCategoriesList();
+
+    EXPECT_EQ(QStringList({"Label", "Year", "Artist", "Genre", "Key", "BPM", "Rating", "Colour"}),
+            childLabels(QModelIndex()));
+    // A category still drills in at its new place.
+    EXPECT_EQ(QStringList({"1997", "2001", "2010", "(none)"}), childLabels(open({"Year"})));
+}
+
+TEST_F(CategoriesListTest, AHiddenCategoryShowsAgainWhenItIsTicked) {
+    m_pConfig->setValue(mixxx::categories::kCategoriesHiddenConfigKey, QStringLiteral("genre"));
+    m_pFeature->reloadCategoriesList();
+    ASSERT_FALSE(childLabels(QModelIndex()).contains(QStringLiteral("Genre")));
+
+    m_pConfig->setValue(mixxx::categories::kCategoriesHiddenConfigKey, QString());
+    m_pFeature->reloadCategoriesList();
+    EXPECT_EQ(QStringLiteral("Genre"), childLabels(QModelIndex()).value(4));
+    EXPECT_EQ(11, model()->rowCount());
+}
+
+TEST_F(CategoriesListTest, ANewFeatureReadsTheSavedList) {
+    auto list = mixxx::categories::loadList(m_pConfig);
+    ASSERT_EQ(11, list.size());
+    list.move(10, 0);      // Label first
+    list[4].shown = false; // Album
+    mixxx::categories::saveList(m_pConfig, list);
+
+    CategoriesFeature feature(nullptr, m_pConfig, database());
+    const QAbstractItemModel* pModel = feature.sidebarModel();
+    ASSERT_EQ(10, pModel->rowCount());
+    EXPECT_EQ(QStringLiteral("Label"), pModel->index(0, 0).data().toString());
+    EXPECT_EQ(QStringLiteral("Artist"), pModel->index(3, 0).data().toString());
+    EXPECT_EQ(QStringLiteral("Genre"), pModel->index(4, 0).data().toString());
+}
+
+TEST_F(CategoriesKnobTest, TheKnobFollowsTheShownOrder) {
+    m_pConfig->setValue(
+            mixxx::categories::kCategoriesOrderConfigKey, QStringLiteral("label,year,key"));
+    m_pConfig->setValue(mixxx::categories::kCategoriesHiddenConfigKey, QStringLiteral("artist"));
+    m_pFeature->reloadCategoriesList();
+
+    EXPECT_EQ(QStringList({"Library",
+                      "Categories",
+                      "Label",
+                      "Year",
+                      "Key",
+                      "By Tag (Classic)",
+                      "By Tag",
+                      "Album",
+                      "Genre",
+                      "BPM",
+                      "Rating",
+                      "Colour"}),
+            orderLabels());
+    moveTo(QStringLiteral("Year"));
+    m_pKnob->press();
+    EXPECT_EQ(QStringList({"Categories", "Year"}), breadcrumb()->labels());
 }
 
 // End of AI-generated text.

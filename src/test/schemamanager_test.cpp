@@ -321,3 +321,41 @@ TEST_F(SchemaManagerTest, StickStateKeepsItsRowsWithNoTagHashAfterTheUpgrade) {
     EXPECT_FALSE(query.next());
 }
 // End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
+TEST_F(SchemaManagerTest, LibraryRowsHaveNoLabelAfterTheUpgradeTo49) {
+    // Categories slice 4: the record label column comes with revision 49.
+    // (An upgrade to a missing revision is a debug assertion that ends the
+    // test program, so stop here without it.)
+    ASSERT_EQ(49, MixxxDb::kRequiredSchemaVersion);
+    // A library of the version before the label, with one track row.
+    {
+        SchemaManager schemaManager(dbConnection());
+        ASSERT_EQ(SchemaManager::Result::UpgradeSucceeded,
+                schemaManager.upgradeToSchemaVersion(
+                        48, MixxxDb::kDefaultSchemaFile));
+        QSqlQuery query(dbConnection());
+        ASSERT_TRUE(query.exec(
+                "INSERT INTO library (artist, title) VALUES ('Bonobo', 'Kerala')"));
+        EXPECT_FALSE(query.exec("SELECT label FROM library"));
+    }
+
+    SchemaManager schemaManager(dbConnection());
+    ASSERT_EQ(SchemaManager::Result::UpgradeSucceeded,
+            schemaManager.upgradeToSchemaVersion(
+                    49, MixxxDb::kDefaultSchemaFile));
+    EXPECT_EQ(49, schemaManager.readCurrentVersion());
+
+    // The row stays, with no label; a label can be written.
+    QSqlQuery query(dbConnection());
+    ASSERT_TRUE(query.exec("SELECT artist, label FROM library"));
+    ASSERT_TRUE(query.next());
+    EXPECT_EQ(QStringLiteral("Bonobo"), query.value(0).toString());
+    EXPECT_TRUE(query.value(1).isNull());
+    EXPECT_FALSE(query.next());
+    ASSERT_TRUE(query.exec("UPDATE library SET label = 'Ninja Tune'"));
+    ASSERT_TRUE(query.exec("SELECT label FROM library"));
+    ASSERT_TRUE(query.next());
+    EXPECT_EQ(QStringLiteral("Ninja Tune"), query.value(0).toString());
+}
+// End of AI-generated text.

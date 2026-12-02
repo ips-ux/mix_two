@@ -308,10 +308,17 @@ bool TrackRecord::mergeExtraMetadataFromSource(
     modified |= copyIfNotNull(
             pMergedAlbumInfo->ptrMusicBrainzReleaseId(),
             importedAlbumInfo.getMusicBrainzReleaseId());
-    modified |= copyIfNotNull(
-            pMergedAlbumInfo->ptrRecordLabel(),
-            importedAlbumInfo.getRecordLabel());
 #endif // __EXTRA_METADATA__
+    // AI-generated (Claude Code): Mix Two: a track saved before the label
+    // column (schema 49) has no label; a re-read of the file tags fills it.
+    {
+        AlbumInfo* pMergedAlbum = m_metadata.ptrAlbumInfo();
+        const QString& importedLabel = importedMetadata.getAlbumInfo().getRecordLabel();
+        if (pMergedAlbum->getRecordLabel().isEmpty() && !importedLabel.isEmpty()) {
+            pMergedAlbum->setRecordLabel(importedLabel);
+            modified = true;
+        }
+    }
     return modified;
 }
 
