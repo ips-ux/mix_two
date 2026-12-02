@@ -221,7 +221,10 @@ QList<PlusTrack> threePlusTracks() {
 /// withPlaylists is true, it adds the playlist "Top list" (tracks 3 and 1)
 /// and the folder "Folder A" with the playlist "Inner list" (track 2), in
 /// this order.
-bool writePlusLibrary(const QDir& root, const QList<PlusTrack>& tracks, bool withPlaylists) {
+bool writePlusLibrary(const QDir& root,
+        const QList<PlusTrack>& tracks,
+        bool withPlaylists,
+        const std::function<void(DeviceLibraryPlusDb&, const QList<qint64>&)>& addMore = {}) {
     QString error;
     auto pDb = DeviceLibraryPlusDb::create(root.path(), QStringLiteral("TEST STICK"), 1234, &error);
     if (!pDb) {
@@ -269,6 +272,9 @@ bool writePlusLibrary(const QDir& root, const QList<PlusTrack>& tracks, bool wit
         pDb->setPlaylistContents(top, {ids[2], ids[0]});
         pDb->setPlaylistContents(inner, {ids[1]});
     }
+    if (addMore) {
+        addMore(*pDb, ids);
+    }
     pDb->updateContentCount();
     if (!pDb->lastErrorMessage().isEmpty() || !pDb->save(&error)) {
         ADD_FAILURE() << qPrintable(pDb->lastErrorMessage()) << qPrintable(error);
@@ -276,6 +282,39 @@ bool writePlusLibrary(const QDir& root, const QList<PlusTrack>& tracks, bool wit
     }
     return true;
 }
+
+// AI-generated (Hermes implementer subagent). Start of AI-generated text.
+/// Adds My Tag rows in the shape that rekordbox wrote on a real stick:
+/// categories 1-4 (attribute 1, parent 0, the 4th "Untitled Column"), tags
+/// with random 32-bit IDs (some above INT_MAX, attribute 0), added out of
+/// their sequenceNo order. Track 1 gets Techno, Deep House, Vocal and Peak
+/// Time; track 2 gets only "My Comment" (category 4); track 3 none.
+void addStickStyleMyTags(DeviceLibraryPlusDb& db, const QList<qint64>& ids) {
+    const QList<DlpMyTag> rows = {
+            {1, 0, 0, QStringLiteral("Genre"), 1},
+            {2, 0, 1, QStringLiteral("Components"), 1},
+            {3, 0, 2, QStringLiteral("Situation"), 1},
+            {4, 0, 3, QStringLiteral("Untitled Column"), 1},
+            {166412561, 1, 2, QStringLiteral("Techno"), 0},
+            {3029741607, 1, 0, QStringLiteral("Acid House"), 0},
+            {276215682, 1, 1, QStringLiteral("Deep House"), 0},
+            {747317176, 2, 1, QStringLiteral("Vocal"), 0},
+            {360053262, 2, 0, QStringLiteral("Synth"), 0},
+            {2700525531, 3, 6, QStringLiteral("Peak Time"), 0},
+            {41316737, 3, 0, QStringLiteral("Main Floor"), 0},
+            {2144994683, 4, 0, QStringLiteral("My Comment"), 0},
+    };
+    for (const DlpMyTag& row : rows) {
+        if (db.addMyTag(row) != row.id) {
+            ADD_FAILURE() << "cannot add the myTag row " << row.id;
+        }
+    }
+    if (ids.size() == 3) {
+        db.setMyTagContents(ids[0], {166412561, 276215682, 747317176, 2700525531});
+        db.setMyTagContents(ids[1], {2144994683});
+    }
+}
+// End of AI-generated text.
 
 /// Each file and folder below the root. A file has its size, the time of its
 /// last change and the SHA-256 of its bytes. A folder has only its name: NTFS
@@ -694,6 +733,40 @@ TEST_F(StickWatcherFeature, ReadsTracksAndPlaylistsFromDeviceLibraryPlus) {
     EXPECT_EQ(titlesOf(root.path() + delimiter + "Folder A" + delimiter + "Inner list"),
             QStringList{"Plus Two"});
 }
+
+// AI-generated (Hermes implementer subagent). Start of AI-generated text.
+// The stick view shows the My Tags of a Device Library Plus track in the
+// Tag 1-4 columns: one text for each category, the tags in sequenceNo
+// order, as the library's Tag columns.
+TEST_F(StickWatcherFeature, ShowsTheMyTagsOfDeviceLibraryPlusTracksInTheTagColumns) {
+    QTemporaryDir stick;
+    ASSERT_TRUE(stick.isValid());
+    const QDir root(stick.path());
+    ASSERT_TRUE(writePlusLibrary(root, threePlusTracks(), false, addStickStyleMyTags));
+    auto* feature = this->feature();
+    ASSERT_NE(feature, nullptr);
+    ASSERT_NE(openStick(feature, root), nullptr);
+
+    QSqlQuery query(appDatabase());
+    query.prepare(QStringLiteral(
+            "SELECT title, tag1, tag2, tag3, tag4 FROM rekordbox_library "
+            "WHERE device = :device ORDER BY rb_id"));
+    query.bindValue(":device", root.path());
+    ASSERT_TRUE(query.exec());
+    QStringList rows;
+    while (query.next()) {
+        QStringList cells;
+        for (int i = 0; i < 5; ++i) {
+            cells.append(query.value(i).toString());
+        }
+        rows.append(cells.join(QStringLiteral(" | ")));
+    }
+    EXPECT_EQ(rows.join(QLatin1Char('\n')).toStdString(),
+            "Plus One | Deep House, Techno | Vocal | Peak Time | \n"
+            "Plus Two |  |  |  | My Comment\n"
+            "Plus Three |  |  |  | ");
+}
+// End of AI-generated text.
 
 TEST_F(StickWatcherFeature, PrefersDeviceLibraryPlusWhenBothFormatsExist) {
     QTemporaryDir stick;

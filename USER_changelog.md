@@ -22,6 +22,17 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Hermes implementer subagent). Start of AI-generated text. -->
+### My Tag from the stick
+
+The stick view now shows the My Tag of each track of a Device Library Plus
+stick in the Tag 1 to Tag 4 columns. Hold the pointer on a Tag column header
+to see the name of its My Tag category. Update from stick now compares the My
+Tag of each track with its tags in levels 1 to 4. A track with other tags
+shows a Tags row in the dialog. When you tick it, the track gets the tags of
+the stick in levels 1 to 4. Mix Two makes a tag or a level that your
+library does not have. Capital letters do not change the match. A fifth level
+does not change.
+
 ### Corrections from the live check
 
 Update from stick now lists the tracks of a stick at a drive root, for example

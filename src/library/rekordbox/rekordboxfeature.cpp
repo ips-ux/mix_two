@@ -48,6 +48,7 @@
 #include "library/rekordbox/stickplaylistdelete.h"
 #include "library/rekordbox/stickupdate.h"
 #include "library/rekordbox/sticklabel.h"
+#include "library/tags/tagimport.h"
 #include "library/trackcollection.h"
 #include "library/trackcollectionmanager.h"
 #include "library/treeitem.h"
@@ -139,7 +140,15 @@ bool createLibraryTable(QSqlDatabase& database, const QString& tableName) {
             "    rating INTEGER,"
             "    analyze_path TEXT UNIQUE,"
             "    device TEXT,"
-            "    color INTEGER"
+            "    color INTEGER,"
+            // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+            // Mix Two: the My Tags of the track on the stick, one text for
+            // each category 1-4, as the Tag 1-4 columns of the library.
+            "    tag1 TEXT,"
+            "    tag2 TEXT,"
+            "    tag3 TEXT,"
+            "    tag4 TEXT"
+            // End of AI-generated text.
             ");");
 
     if (!query.exec()) {
@@ -326,6 +335,11 @@ struct DeviceTrackRow {
     QString trackNumber;
     QString analyzePath;
     int colorId = 0;
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    /// The Tag 1-4 column texts (My Tag of a Device Library Plus); empty
+    /// for a legacy track.
+    QStringList tags;
+    // End of AI-generated text.
 };
 
 /// Inserts the track into the app table and into the playlist of all the
@@ -375,6 +389,13 @@ void insertDeviceTrack(
     query.bindValue(":device", device);
     query.bindValue(":color",
             mixxx::RgbColor::toQVariant(colorFromID(track.colorId)));
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    for (int i = 0; i < mixxx::rekordbox::kStickTagLevelCount; ++i) {
+        const QString cell = track.tags.value(i);
+        query.bindValue(QStringLiteral(":tag%1").arg(i + 1),
+                cell.isEmpty() ? QVariant() : QVariant(cell));
+    }
+    // End of AI-generated text.
 
     if (!query.exec()) {
         LOG_FAILED_QUERY(query);
@@ -499,10 +520,10 @@ bool parseDeviceDB(mixxx::DbConnectionPoolPtr dbConnectionPool,
     query.prepare("INSERT INTO " + kRekordboxLibraryTable +
             " (rb_id, artist, title, album, year,"
             "genre,comment,tracknumber,bpm, bitrate,duration, location,"
-            "rating,key,analyze_path,device,color) VALUES (:rb_id, :artist, "
-            ":title, :album, :year,:genre,"
+            "rating,key,analyze_path,device,color,tag1,tag2,tag3,tag4) VALUES (:rb_id, "
+            ":artist, :title, :album, :year,:genre,"
             ":comment, :tracknumber,:bpm, :bitrate,:duration, :location,"
-            ":rating,:key,:analyze_path,:device,:color)");
+            ":rating,:key,:analyze_path,:device,:color,:tag1,:tag2,:tag3,:tag4)");
 
     int audioFilesCount = 0;
 
@@ -680,6 +701,27 @@ bool parseDeviceDB(mixxx::DbConnectionPoolPtr dbConnectionPool,
     return transaction.commit();
 }
 
+// AI-generated (Hermes implementer subagent). Start of AI-generated text.
+/// The names of the My Tag categories 1-4 of a Device Library Plus: the rows
+/// with parent 0, in their order.
+QStringList stickTagLevelNames(const QList<mixxx::rekordbox::DlpMyTag>& rows) {
+    QList<mixxx::rekordbox::DlpMyTag> categories;
+    for (const auto& row : rows) {
+        if (row.parentId == 0) {
+            categories.append(row);
+        }
+    }
+    std::stable_sort(categories.begin(), categories.end(), [](const auto& a, const auto& b) {
+        return a.sequenceNo < b.sequenceNo;
+    });
+    QStringList names;
+    for (int i = 0; i < categories.size() && i < mixxx::rekordbox::kStickTagLevelCount; ++i) {
+        names.append(categories[i].name);
+    }
+    return names;
+}
+// End of AI-generated text.
+
 // AI-generated (Claude Code). Start of AI-generated text.
 /// Fills the app tables from the Device Library Plus database of a stick, as
 /// parseDeviceDB() does from export.pdb. It reads a copy of the database file
@@ -689,7 +731,8 @@ bool parseDeviceLibraryPlus(mixxx::DbConnectionPoolPtr dbConnectionPool,
         TreeItem* deviceItem,
         const QString& dbPath,
         const std::atomic_bool& canceled,
-        QString* pError) {
+        QString* pError,
+        QStringList* pTagLevelNames) {
     const QString devicePath = deviceItem->getData().toList().at(0).toString();
     const QString& device = devicePath;
     if (canceled.load()) {
@@ -713,6 +756,18 @@ bool parseDeviceLibraryPlus(mixxx::DbConnectionPoolPtr dbConnectionPool,
     if (!library || canceled.load()) {
         return false;
     }
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    // The My Tags of each track, found by its path (legacyFromDlp() gives
+    // the tracks new IDs), and the names of the categories 1-4.
+    const auto myTagsByContent = mixxx::rekordbox::stickMyTagsOf(*pDb);
+    QHash<QString, qint64> contentIdByPath;
+    for (const auto& row : pDb->listContents()) {
+        contentIdByPath.insert(row.path, row.id);
+    }
+    if (pTagLevelNames) {
+        *pTagLevelNames = stickTagLevelNames(pDb->listMyTags());
+    }
+    // End of AI-generated text.
 
     const mixxx::DbConnectionPooler dbConnectionPooler(dbConnectionPool);
     QSqlDatabase database = mixxx::DbConnectionPooled(dbConnectionPool);
@@ -727,10 +782,10 @@ bool parseDeviceLibraryPlus(mixxx::DbConnectionPoolPtr dbConnectionPool,
     query.prepare("INSERT INTO " + kRekordboxLibraryTable +
             " (rb_id, artist, title, album, year,"
             "genre,comment,tracknumber,bpm, bitrate,duration, location,"
-            "rating,key,analyze_path,device,color) VALUES (:rb_id, :artist, "
-            ":title, :album, :year,:genre,"
+            "rating,key,analyze_path,device,color,tag1,tag2,tag3,tag4) VALUES (:rb_id, "
+            ":artist, :title, :album, :year,:genre,"
             ":comment, :tracknumber,:bpm, :bitrate,:duration, :location,"
-            ":rating,:key,:analyze_path,:device,:color)");
+            ":rating,:key,:analyze_path,:device,:color,:tag1,:tag2,:tag3,:tag4)");
 
     const int playlistID = createDevicePlaylist(database, devicePath);
     if (playlistID == kInvalidPlaylistId) {
@@ -783,6 +838,10 @@ bool parseDeviceLibraryPlus(mixxx::DbConnectionPoolPtr dbConnectionPool,
         row.trackNumber = QString::number(track.trackNumber);
         row.analyzePath = track.analyzePath;
         row.colorId = static_cast<int>(track.colorId);
+        // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+        row.tags = mixxx::rekordbox::stickTagCells(
+                myTagsByContent.value(contentIdByPath.value(track.filePath, -1)));
+        // End of AI-generated text.
         insertDeviceTrack(database,
                 row,
                 query,
@@ -1452,6 +1511,26 @@ bool RekordboxPlaylistModel::isColumnHiddenByDefault(int column) {
     return BaseSqlTableModel::isColumnHiddenByDefault(column);
 }
 
+// AI-generated (Hermes implementer subagent). Start of AI-generated text.
+void RekordboxPlaylistModel::setTagLevelNames(const QStringList& names) {
+    constexpr ColumnCache::Column kTagColumns[] = {ColumnCache::COLUMN_LIBRARYTABLE_TAG1,
+            ColumnCache::COLUMN_LIBRARYTABLE_TAG2,
+            ColumnCache::COLUMN_LIBRARYTABLE_TAG3,
+            ColumnCache::COLUMN_LIBRARYTABLE_TAG4};
+    for (int i = 0; i < 4; ++i) {
+        const int section = fieldIndex(kTagColumns[i]);
+        if (section < 0 || section >= columnCount()) {
+            continue;
+        }
+        const QString name = names.value(i);
+        setHeaderData(section,
+                Qt::Horizontal,
+                name.isEmpty() ? QVariant() : QVariant(name),
+                Qt::ToolTipRole);
+    }
+}
+// End of AI-generated text.
+
 bool RekordboxPlaylistModel::isColumnInternal(int column) {
     return column == fieldIndex(ColumnCache::COLUMN_REKORDBOX_ANALYZE_PATH) ||
             BaseExternalPlaylistModel::isColumnInternal(column);
@@ -1481,6 +1560,12 @@ RekordboxFeature::RekordboxFeature(
             LIBRARYTABLE_BPM,
             LIBRARYTABLE_KEY,
             LIBRARYTABLE_COLOR,
+            // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+            LIBRARYTABLE_TAG1,
+            LIBRARYTABLE_TAG2,
+            LIBRARYTABLE_TAG3,
+            LIBRARYTABLE_TAG4,
+            // End of AI-generated text.
             REKORDBOX_ANALYZE_PATH};
 
     const QStringList searchColumns = {
@@ -1797,6 +1882,9 @@ void RekordboxFeature::removeVolume(const QString& root) {
     }
     m_formats.remove(root);
     m_plusReadErrors.remove(root);
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    m_stickTagLevelNames.remove(root);
+    // End of AI-generated text.
     // AI-generated (Claude Code). Start of AI-generated text.
     m_legacyUpdateOffers.remove(root);
     m_deckSettingsOffers.remove(root);
@@ -1841,6 +1929,9 @@ void RekordboxFeature::removeDevice(const QString& root) {
 void RekordboxFeature::showDevicePlaylist(const QString& root, const QString& playlist) {
     m_modelRoot = root;
     m_pRekordboxPlaylistModel->setPlaylist(playlist);
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    m_pRekordboxPlaylistModel->setTagLevelNames(m_stickTagLevelNames.value(root));
+    // End of AI-generated text.
     emit showTrackModel(m_pRekordboxPlaylistModel);
 }
 
@@ -1868,12 +1959,19 @@ void RekordboxFeature::startNextDatabaseJob() {
     m_importCanceled = std::make_shared<std::atomic_bool>(false);
     const auto formats = m_formats.value(m_importRoot);
     m_importPlusError = std::make_shared<QString>();
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    m_importTagLevelNames = std::make_shared<QStringList>();
+    // End of AI-generated text.
     m_databaseBusy = true;
     // The worker owns a detached tree. A removal can delete the sidebar row immediately.
     auto result = std::make_shared<TreeItem>(item->getLabel(), item->getData());
     m_databaseJob.setFuture(QtConcurrent::run(
-            [pool, result, formats, canceled = m_importCanceled, plusError = m_importPlusError]()
-                    -> std::shared_ptr<TreeItem> {
+            [pool,
+                    result,
+                    formats,
+                    canceled = m_importCanceled,
+                    plusError = m_importPlusError,
+                    tagLevelNames = m_importTagLevelNames]() -> std::shared_ptr<TreeItem> {
                 auto tree = result;
                 try {
                     // A stick with both formats shows its Device Library Plus.
@@ -1882,7 +1980,8 @@ void RekordboxFeature::startNextDatabaseJob() {
                                     tree.get(),
                                     formats.deviceLibraryPlusPath,
                                     *canceled,
-                                    plusError.get())) {
+                                    plusError.get(),
+                                    tagLevelNames.get())) {
                             return tree;
                         }
                         if (canceled->load() || !formats.hasLegacy()) {
@@ -1908,6 +2007,12 @@ void RekordboxFeature::onDatabaseJobFinished() {
     const auto result = m_databaseJob.result();
     const bool canceled = m_importCanceled && m_importCanceled->load();
     const auto plusError = std::exchange(m_importPlusError, {});
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    const auto tagLevelNames = std::exchange(m_importTagLevelNames, {});
+    if (result && !canceled && tagLevelNames) {
+        m_stickTagLevelNames.insert(root, *tagLevelNames);
+    }
+    // End of AI-generated text.
     if (!canceled && plusError && !plusError->isEmpty() && m_formats.contains(root)) {
         showPlusReadError(root, *plusError);
     }
@@ -2326,6 +2431,13 @@ void RekordboxFeature::startStickUpdate(const QString& root, const QString& labe
     const qint64 masterDbId = m_pConfig->getValue<int>(kMasterDbIdConfigKey, 0);
     auto* pManager = m_pLibrary->trackCollectionManager();
     const auto pool = m_pLibrary->dbConnectionPool();
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    // The tags of the library, read here once: the worker needs no tag
+    // database.
+    const TagDao& tagDao = m_pTrackCollection->getTagDao();
+    const auto libraryTagLevels = mixxx::stickTagLevelsOf(tagDao);
+    const auto libraryTags = mixxx::libraryTagsByTrack(tagDao);
+    // End of AI-generated text.
 
     // The stick and the library are read on a worker thread. The worker
     // gets each library track from the GUI thread, as the export does.
@@ -2339,7 +2451,13 @@ void RekordboxFeature::startStickUpdate(const QString& root, const QString& labe
         continueStickUpdate(root, label, scan);
     });
     QPointer<RekordboxFeature> pThis(this);
-    pWatcher->setFuture(QtConcurrent::run([pThis, pManager, pool, root, masterDbId] {
+    pWatcher->setFuture(QtConcurrent::run([pThis,
+                                                  pManager,
+                                                  pool,
+                                                  root,
+                                                  masterDbId,
+                                                  libraryTagLevels,
+                                                  libraryTags] {
         using namespace mixxx::rekordbox;
         const mixxx::DbConnectionPooler pooler(pool);
         StickUpdateScan scan;
@@ -2381,6 +2499,10 @@ void RekordboxFeature::startStickUpdate(const QString& root, const QString& labe
             }
             return analysis;
         };
+        // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+        readers.readLibraryTags = [&](qint64 trackId) { return libraryTags.value(trackId); };
+        readers.libraryTagLevels = libraryTagLevels;
+        // End of AI-generated text.
         scan.diff = compareStickWithLibrary(*tracks, masterDbId, readers);
         QString historyError;
         scan.histories = readStickHistories(root, findLibraryTrack, &historyError)
@@ -2531,6 +2653,10 @@ void RekordboxFeature::takeStickUpdate(const QString& label,
     auto* pManager = m_pLibrary->trackCollectionManager();
     int tracksChanged = 0;
     int gridsRefused = 0;
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    QList<TrackId> tagged;
+    int tagsFailed = 0;
+    // End of AI-generated text.
     for (const auto& pick : choice.tracks) {
         const StickTrackChange& change = scan.diff.changes.at(pick.first);
         const StickTakePicks& picks = pick.second;
@@ -2538,11 +2664,30 @@ void RekordboxFeature::takeStickUpdate(const QString& label,
         if (!pTrack) {
             continue;
         }
-        if (applyStickAnalysis(pTrack.get(), change.onStick, picks).beatGridRefused) {
+        // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+        StickTakePicks analysisPicks = picks;
+        analysisPicks.tags = false;
+        if (analysisPicks.any() &&
+                applyStickAnalysis(pTrack.get(), change.onStick, analysisPicks)
+                        .beatGridRefused) {
             ++gridsRefused;
         }
+        if (picks.tags) {
+            if (mixxx::applyStickTags(
+                        m_pTrackCollection->tagDao(), pTrack->getId(), change.tagsOnStick)
+                            .ok) {
+                tagged.append(pTrack->getId());
+            } else {
+                ++tagsFailed;
+            }
+        }
+        // End of AI-generated text.
         ++tracksChanged;
     }
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    // The Tag columns show the new tags.
+    m_pTrackCollection->tagsOfTracksChanged(tagged);
+    // End of AI-generated text.
     // The copies go into the library as "Import Track" adds them.
     QHash<QString, TrackId> added;
     for (auto it = copies.cbegin(); it != copies.cend(); ++it) {
@@ -2582,6 +2727,12 @@ void RekordboxFeature::takeStickUpdate(const QString& label,
                 tr("Mix Two added %n track(s) from the stick to your library.",
                         nullptr,
                         static_cast<int>(added.size()));
+    }
+    // End of AI-generated text.
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    if (tagsFailed > 0) {
+        message += QLatin1Char('\n') +
+                tr("Mix Two cannot set the tags of %n track(s).", nullptr, tagsFailed);
     }
     // End of AI-generated text.
     if (gridsRefused > 0) {

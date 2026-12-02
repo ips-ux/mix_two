@@ -58,6 +58,57 @@ struct StickTrackAnalysis {
     QString comment;
 };
 
+// AI-generated (Hermes implementer subagent). Start of AI-generated text.
+class DeviceLibraryPlusDb;
+
+/// The My Tag categories that Mix Two reads: rekordbox has four.
+constexpr int kStickTagLevelCount = 4;
+
+/// A My Tag of a track: rekordbox category N is the library level at place
+/// N-1 (`level` 0-3), and the tag is found by its name in that level.
+struct StickTag {
+    /// 0 = category 1 = level 1.
+    int level = 0;
+    /// The name of the category (on the stick) or of the level (in the
+    /// library). Take uses it when it makes a level that is missing.
+    QString levelName;
+    QString name;
+};
+
+/// A level of the library, as the compare needs it: its name and the names
+/// of its tags, in their order.
+struct StickTagLevel {
+    QString name;
+    QStringList tags;
+};
+
+/// The My Tags of each content row of a Device Library Plus, from the rows
+/// of `myTag` (DlpMyTag as id, parentId, sequenceNo, name) and of
+/// `myTag_content` (myTag_id, content_id). The categories are the rows with
+/// parent 0, in `sequenceNo` order; only the first four count. Each list is
+/// ordered by category, then by the `sequenceNo` of the tag. Content rows
+/// with no tag are not in the hash.
+struct StickMyTagRow {
+    qint64 id = 0;
+    qint64 parentId = 0;
+    int sequenceNo = 0;
+    QString name;
+};
+QHash<qint64, QList<StickTag>> stickMyTagsByContent(
+        const QList<StickMyTagRow>& rows, const QList<QPair<qint64, qint64>>& links);
+
+/// stickMyTagsByContent() with the rows of an open Device Library Plus.
+QHash<qint64, QList<StickTag>> stickMyTagsOf(DeviceLibraryPlusDb& db);
+
+/// The four Tag column texts of a track (level 1-4): the tag names of each
+/// level joined with ", ", as the Tag columns of the library show them.
+QStringList stickTagCells(const QList<StickTag>& tags);
+
+/// The tags as text for a row of the dialog: "Genre: House, Techno;
+/// Situation: Peak Time", or "no tags".
+QString stickTagsText(const QList<StickTag>& tags);
+// End of AI-generated text.
+
 /// A track of the library on the stick (Device Library Plus, or the legacy
 /// library when the stick has no Device Library Plus).
 struct StickTrackRef {
@@ -76,6 +127,13 @@ struct StickTrackRef {
     int colorId = 0;
     int rating = 0;
     QString comment;
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    /// True when the stick format has My Tag (Device Library Plus). A legacy
+    /// stick has none until Mix Two reads `exportExt.pdb`.
+    bool hasMyTags = false;
+    /// The My Tags of the track on the stick (stickMyTagsByContent()).
+    QList<StickTag> myTags;
+    // End of AI-generated text.
 };
 
 /// The readers that the compare uses.
@@ -93,6 +151,13 @@ struct StickUpdateReaders {
     /// wrote (the check by file size and name); no value when it is not in
     /// the library.
     std::function<std::optional<qint64>(const StickTrackRef&)> findLibraryTrack;
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    /// The tags in levels 1-4 of the library track with this track ID (an
+    /// empty list for a track with no tag). Empty function: no tag compare.
+    std::function<QList<StickTag>(qint64 trackId)> readLibraryTags;
+    /// The first four levels of the library, for the "new tag" check.
+    QList<StickTagLevel> libraryTagLevels;
+    // End of AI-generated text.
 };
 
 /// A track whose analysis on the stick is not the same as in the library.
@@ -108,6 +173,15 @@ struct StickTrackChange {
     bool commentChanged = false;
     StickTrackAnalysis onStick;
     StickTrackAnalysis inLibrary;
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    /// The tags of levels 1-4 differ (names compared without case).
+    bool tagsChanged = false;
+    QList<StickTag> tagsOnStick;
+    QList<StickTag> tagsInLibrary;
+    /// The tags of `tagsOnStick` that the library does not have in that
+    /// level. Take makes them.
+    QList<StickTag> newTags;
+    // End of AI-generated text.
 };
 
 /// What compareStickWithLibrary() found.
@@ -172,8 +246,12 @@ struct StickTakePicks {
     bool color = false;
     bool rating = false;
     bool comment = false;
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    bool tags = false;
+    // End of AI-generated text.
     bool any() const {
-        return hotCues || memoryCues || loops || beatGrid || color || rating || comment;
+        return hotCues || memoryCues || loops || beatGrid || color || rating || comment ||
+                tags;
     }
 };
 
@@ -248,6 +326,10 @@ enum class StickUpdateItemKind {
     Color,
     Rating,
     Comment,
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    /// The My Tags of the track (levels 1-4).
+    Tags,
+    // End of AI-generated text.
     /// Import the history as a playlist.
     History,
     /// Add the tracks of the history that are not in the library.

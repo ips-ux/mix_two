@@ -1467,6 +1467,7 @@ add_library(
   src/library/tags/tagcells.cpp
   src/library/tags/tageditormodel.cpp
   src/library/tags/tagexport.cpp
+  src/library/tags/tagimport.cpp
   src/library/tags/tagsfeature.cpp
   src/library/tags/wtageditor.cpp
   src/library/tags/dlgcratestotags.cpp
@@ -3115,6 +3116,7 @@ if(BUILD_TESTING)
     src/test/hotcuebankdao_test.cpp
     src/test/hotcuebankviewmodel_test.cpp
     src/test/stickupdate_test.cpp
+    src/test/stickupdatetags_test.cpp
     src/test/stickwatcher_test.cpp
     src/test/removablevolume_test.cpp
     src/test/relocate_test.cpp

@@ -56,6 +56,12 @@ class RekordboxPlaylistModel : public BaseExternalPlaylistModel {
     TrackPointer getTrack(const QModelIndex& index) const override;
     bool isColumnHiddenByDefault(int column) override;
     bool isColumnInternal(int column) override;
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    /// Sets the tooltips of the Tag 1-4 headers to the My Tag category names
+    /// of the stick that the view shows. An empty name gives the library's
+    /// level name. Call it after setPlaylist().
+    void setTagLevelNames(const QStringList& names);
+    // End of AI-generated text.
 
   protected:
     void initSortColumnMapping() override;
@@ -185,6 +191,12 @@ class RekordboxFeature : public BaseExternalLibraryFeature {
     // AI-generated (Claude Code). Start of AI-generated text.
     /// The worker writes the reason why the Device Library Plus cannot be read.
     std::shared_ptr<QString> m_importPlusError;
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    /// The My Tag category names that the running read finds.
+    std::shared_ptr<QStringList> m_importTagLevelNames;
+    /// The My Tag category names of each read stick, by root.
+    QHash<QString, QStringList> m_stickTagLevelNames;
+    // End of AI-generated text.
     /// For each connected stick: the reason that showPlusReadError() showed.
     QHash<QString, QString> m_plusReadErrors;
     /// The connected sticks that got the notice of offerLegacyStickUpdate().

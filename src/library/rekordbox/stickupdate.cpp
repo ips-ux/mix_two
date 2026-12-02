@@ -257,6 +257,10 @@ struct StickLibraries {
     std::optional<LegacyLibrary> plus;
     /// The rows of the Device Library Plus by path, for the library IDs.
     QHash<QString, DlpContentRef> plusRows;
+    // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    /// The My Tags of the Device Library Plus by content ID.
+    QHash<qint64, QList<StickTag>> plusMyTags;
+    // End of AI-generated text.
     std::optional<LegacyLibrary> legacy;
 };
 
@@ -278,6 +282,9 @@ StickLibraries readStickLibrariesWith(const QString& root,
         for (const DlpContentRef& row : rows) {
             result.plusRows.insert(row.path, row);
         }
+        // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+        result.plusMyTags = stickMyTagsOf(*pPlusDb);
+        // End of AI-generated text.
         if (!result.plus) {
             errors.append(error);
         }
@@ -471,6 +478,156 @@ QString stickRootForOpen(const QString& stickRoot) {
 }
 // End of AI-generated text.
 
+// AI-generated (Hermes implementer subagent). Start of AI-generated text.
+namespace {
+
+/// A tag of a stick with the place that orders it in its category.
+struct StickTagPlace {
+    StickTag tag;
+    int sequenceNo = 0;
+};
+
+/// The folded tag names of each level 1-4, to compare without case and
+/// order.
+QList<QSet<QString>> foldedTagSets(const QList<StickTag>& tags) {
+    QList<QSet<QString>> sets(kStickTagLevelCount);
+    for (const StickTag& item : tags) {
+        if (item.level >= 0 && item.level < kStickTagLevelCount) {
+            sets[item.level].insert(item.name.toCaseFolded());
+        }
+    }
+    return sets;
+}
+
+/// The tags of `onStick` that the library level does not have.
+QList<StickTag> newTagsOf(const QList<StickTag>& onStick, const QList<StickTagLevel>& levels) {
+    QList<StickTag> result;
+    for (const StickTag& item : onStick) {
+        if (item.level < 0 || item.level >= kStickTagLevelCount) {
+            continue;
+        }
+        bool found = false;
+        if (item.level < levels.size()) {
+            const QString folded = item.name.toCaseFolded();
+            for (const QString& name : levels[item.level].tags) {
+                if (name.toCaseFolded() == folded) {
+                    found = true;
+                    break;
+                }
+            }
+        }
+        if (!found) {
+            result.append(item);
+        }
+    }
+    return result;
+}
+
+} // namespace
+
+QHash<qint64, QList<StickTag>> stickMyTagsByContent(
+        const QList<StickMyTagRow>& rows, const QList<QPair<qint64, qint64>>& links) {
+    // The categories: parent 0, in their order; only the first four count.
+    QList<StickMyTagRow> categories;
+    for (const StickMyTagRow& row : rows) {
+        if (row.parentId == 0) {
+            categories.append(row);
+        }
+    }
+    std::stable_sort(categories.begin(),
+            categories.end(),
+            [](const StickMyTagRow& a, const StickMyTagRow& b) {
+                return a.sequenceNo < b.sequenceNo;
+            });
+    QHash<qint64, int> levelOfCategory;
+    for (int i = 0; i < categories.size() && i < kStickTagLevelCount; ++i) {
+        levelOfCategory.insert(categories[i].id, i);
+    }
+    QHash<qint64, StickTagPlace> tagsById;
+    for (const StickMyTagRow& row : rows) {
+        const auto level = levelOfCategory.constFind(row.parentId);
+        if (row.parentId == 0 || level == levelOfCategory.constEnd()) {
+            continue;
+        }
+        tagsById.insert(row.id,
+                StickTagPlace{StickTag{*level, categories[*level].name, row.name},
+                        row.sequenceNo});
+    }
+    QHash<qint64, QList<StickTagPlace>> placesByContent;
+    for (const auto& link : links) {
+        const auto place = tagsById.constFind(link.first);
+        if (place != tagsById.constEnd()) {
+            placesByContent[link.second].append(*place);
+        }
+    }
+    QHash<qint64, QList<StickTag>> result;
+    for (auto it = placesByContent.begin(); it != placesByContent.end(); ++it) {
+        QList<StickTagPlace>& places = it.value();
+        std::stable_sort(places.begin(),
+                places.end(),
+                [](const StickTagPlace& a, const StickTagPlace& b) {
+                    return a.tag.level != b.tag.level ? a.tag.level < b.tag.level
+                                                      : a.sequenceNo < b.sequenceNo;
+                });
+        QList<StickTag> tags;
+        tags.reserve(places.size());
+        for (const StickTagPlace& place : places) {
+            tags.append(place.tag);
+        }
+        result.insert(it.key(), tags);
+    }
+    return result;
+}
+
+QHash<qint64, QList<StickTag>> stickMyTagsOf(DeviceLibraryPlusDb& db) {
+    QList<StickMyTagRow> rows;
+    const QList<DlpMyTag> myTags = db.listMyTags();
+    rows.reserve(myTags.size());
+    for (const DlpMyTag& myTag : myTags) {
+        rows.append(StickMyTagRow{myTag.id, myTag.parentId, myTag.sequenceNo, myTag.name});
+    }
+    return stickMyTagsByContent(rows, db.listMyTagContents());
+}
+
+QStringList stickTagCells(const QList<StickTag>& tags) {
+    QList<QStringList> names(kStickTagLevelCount);
+    for (const StickTag& item : tags) {
+        if (item.level >= 0 && item.level < kStickTagLevelCount) {
+            names[item.level].append(item.name);
+        }
+    }
+    QStringList cells;
+    for (const QStringList& level : names) {
+        cells.append(level.join(QStringLiteral(", ")));
+    }
+    return cells;
+}
+
+QString stickTagsText(const QList<StickTag>& tags) {
+    if (tags.isEmpty()) {
+        return text("no tags");
+    }
+    QList<QStringList> names(kStickTagLevelCount);
+    QStringList levelNames(kStickTagLevelCount);
+    for (const StickTag& item : tags) {
+        if (item.level >= 0 && item.level < kStickTagLevelCount) {
+            names[item.level].append(item.name);
+            if (levelNames[item.level].isEmpty()) {
+                levelNames[item.level] = item.levelName;
+            }
+        }
+    }
+    QStringList parts;
+    for (int i = 0; i < kStickTagLevelCount; ++i) {
+        if (!names[i].isEmpty()) {
+            parts.append(levelNames[i] + QStringLiteral(": ") +
+                    names[i].join(QStringLiteral(", ")));
+        }
+    }
+    return parts.isEmpty() ? text("no tags") : parts.join(QStringLiteral("; "));
+}
+// End of AI-generated text.
+
 StickTrackDiff compareStickWithLibrary(const QList<StickTrackRef>& stickTracks,
         qint64 mixTwoMasterDbId,
         const StickUpdateReaders& readers) {
@@ -530,9 +687,22 @@ StickTrackDiff compareStickWithLibrary(const QList<StickTrackRef>& stickTracks,
             change.ratingChanged = onStick->rating != inLibrary->rating;
             change.commentChanged = onStick->comment != inLibrary->comment;
         }
+        // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+        // My Tag: only a stick format that has it; names without case or
+        // order.
+        if (track.hasMyTags && readers.readLibraryTags) {
+            const QList<StickTag> libraryTags = readers.readLibraryTags(*libraryTrackId);
+            if (foldedTagSets(track.myTags) != foldedTagSets(libraryTags)) {
+                change.tagsChanged = true;
+                change.tagsOnStick = track.myTags;
+                change.tagsInLibrary = libraryTags;
+                change.newTags = newTagsOf(track.myTags, readers.libraryTagLevels);
+            }
+        }
+        // End of AI-generated text.
         if (change.hotCuesChanged || change.memoryCuesChanged || change.loopsChanged ||
                 change.beatGridChanged || change.colorChanged || change.ratingChanged ||
-                change.commentChanged) {
+                change.commentChanged || change.tagsChanged) {
             change.onStick = *onStick;
             change.inLibrary = *inLibrary;
             diff.changes.append(change);
@@ -605,6 +775,15 @@ std::optional<QList<StickTrackRef>> readStickTracks(const QString& stickRoot, QS
     QList<StickTrackRef> tracks;
     for (const LegacyTrack& track : library->tracks) {
         StickTrackRef ref = refOf(track, artists, libraries.plusRows);
+        // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+        if (libraries.plus) {
+            ref.hasMyTags = true;
+            const auto row = libraries.plusRows.constFind(track.filePath);
+            if (row != libraries.plusRows.constEnd()) {
+                ref.myTags = libraries.plusMyTags.value(row->id);
+            }
+        }
+        // End of AI-generated text.
         if (ref.fileSize <= 0) {
             ref.fileSize = QFileInfo(root + ref.stickPath).size();
         }
@@ -788,6 +967,19 @@ QList<StickUpdateItem> stickUpdateItems(
             add(StickUpdateItemKind::Comment,
                     text("Comment on the stick: \"%1\"").arg(onStick.comment));
         }
+        // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+        if (change.tagsChanged) {
+            QString itemText = text("Tags: %1 on the stick, %2 in the library")
+                                       .arg(stickTagsText(change.tagsOnStick),
+                                               stickTagsText(change.tagsInLibrary));
+            if (!change.newTags.isEmpty()) {
+                itemText += (change.newTags.size() == 1 ? text(" (new tag: %1)")
+                                                        : text(" (new tags: %1)"))
+                                    .arg(stickTagsText(change.newTags));
+            }
+            add(StickUpdateItemKind::Tags, itemText);
+        }
+        // End of AI-generated text.
     }
     // The tracks that are not in the library: the DJ can add each one, as
     // the tracks of a history.
@@ -886,6 +1078,9 @@ StickUpdateChoice stickUpdateChoice(
             break;
         case StickUpdateItemKind::Comment:
             picks[item.index].comment = true;
+            break;
+        case StickUpdateItemKind::Tags:
+            picks[item.index].tags = true;
             break;
         case StickUpdateItemKind::History:
             if (!histories.contains(item.index)) {
