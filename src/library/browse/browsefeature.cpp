@@ -350,7 +350,7 @@ void BrowseFeature::onRightClickChild(const QPoint& globalPos, const QModelIndex
     // and it may have become a dangling pointer
     m_lastRightClickedIndex = index;
 
-    QMenu menu(m_pSidebarWidget);
+    QMenu menu(menuParent(m_pSidebarWidget));
 
     if (pItem->parent()->getData().toString() == QUICK_LINK_NODE ||
             m_quickLinkList.contains(path)) {

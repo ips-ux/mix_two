@@ -979,6 +979,30 @@ TEST_F(DrillInSidebarKnobTest, AMouseClickHidesTheHighlightAndTheNextTurnStartsT
     EXPECT_EQ(SidebarKnobItem::Kind::MoreRow, m_pKnob->highlighted().kind);
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// The track list takes the focus: the highlight hides at once; the cursor
+// stays and the next turn goes on from there.
+TEST_F(DrillInSidebarKnobTest, TheHighlightHidesWhenTheTrackListTakesTheFocus) {
+    m_pKnob->move(2);
+    ASSERT_TRUE(m_pKnob->isHighlightVisible());
+    const SidebarKnobItem before = m_pKnob->cursor();
+    QSignalSpy changed(m_pKnob.get(), &SidebarKnob::changed);
+
+    m_pKnob->hideHighlight();
+
+    EXPECT_FALSE(m_pKnob->isHighlightVisible());
+    EXPECT_FALSE(m_pKnob->highlighted().isValid());
+    EXPECT_EQ(0, m_pKnob->msUntilHide());
+    EXPECT_EQ(1, changed.count());
+    EXPECT_EQ(before.label, m_pKnob->cursor().label);
+    // Hidden already: no change.
+    m_pKnob->hideHighlight();
+    EXPECT_EQ(1, changed.count());
+    m_pKnob->move(1);
+    EXPECT_TRUE(m_pKnob->isHighlightVisible());
+}
+// End of AI-generated text.
+
 TEST_F(DrillInSidebarKnobTest, BackFromTheTracksPutsTheCursorOnTheOpenList) {
     ASSERT_TRUE(m_pSections->selectIndex(find({"Rekordbox", "STICK_A", "Lists", "Set 2"})));
 

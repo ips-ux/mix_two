@@ -289,7 +289,7 @@ bool MixxxLibraryFeature::dragMoveAccept(const QList<QUrl>& urls) {
 }
 
 void MixxxLibraryFeature::onRightClick(const QPoint& globalPos) {
-    QMenu menu(m_pSidebarWidget);
+    QMenu menu(menuParent(m_pSidebarWidget));
     menu.addAction(m_pExportLibraryToDeviceAction.get());
 #ifdef __ENGINEPRIME__
     menu.addAction(m_pExportLibraryAction.get());

@@ -98,7 +98,7 @@ QVariant PlaylistFeature::title() {
 
 void PlaylistFeature::onRightClick(const QPoint& globalPos) {
     m_lastRightClickedIndex = QModelIndex();
-    QMenu menu(m_pSidebarWidget);
+    QMenu menu(menuParent(m_pSidebarWidget));
     menu.addAction(m_pCreatePlaylistAction);
     menu.addAction(m_pCreateFolderAction);
     menu.addSeparator();
@@ -125,7 +125,7 @@ void PlaylistFeature::onRightClickChild(
 
     const int folderId = folderIdFromIndex(index);
     if (folderId != kInvalidPlaylistFolderId) {
-        QMenu menu(m_pSidebarWidget);
+        QMenu menu(menuParent(m_pSidebarWidget));
         menu.addAction(m_pCreatePlaylistAction);
         menu.addAction(m_pCreateFolderAction);
         menu.addSeparator();
@@ -159,7 +159,7 @@ void PlaylistFeature::onRightClickChild(
 
     m_pLockPlaylistAction->setText(locked ? tr("Unlock") : tr("Lock"));
 
-    QMenu menu(m_pSidebarWidget);
+    QMenu menu(menuParent(m_pSidebarWidget));
     menu.addAction(m_pCreatePlaylistAction);
     menu.addAction(m_pCreateFolderAction);
     menu.addSeparator();

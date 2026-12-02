@@ -4,9 +4,11 @@
 #include <QIcon>
 #include <QList>
 #include <QObject>
+#include <QPointer>
 #include <QString>
 #include <QUrl>
 #include <QVariant>
+#include <QWidget>
 
 #include "library/coverartcache.h"
 #include "library/dao/trackdao.h"
@@ -122,6 +124,14 @@ class LibraryFeature : public QObject {
     virtual void bindLibraryWidget(WLibrary* /* libraryWidget */,
                             KeyboardEventFilter* /* keyboard */) {}
     virtual void bindSidebarWidget(WLibrarySidebar* /* sidebar widget */) {}
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The parent of the context menus when the drill-in sidebar shows
+    // (there is no tree sidebar then). With a parent in the skin, a menu
+    // gets the skin's style.
+    void setMenuParent(QWidget* pParent) {
+        m_pMenuParent = pParent;
+    }
+    // End of AI-generated text.
     virtual TreeItemModel* sidebarModel() const = 0;
 
     virtual bool hasTrackTable() {
@@ -129,6 +139,14 @@ class LibraryFeature : public QObject {
     }
 
   protected:
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The parent of a context menu: the tree sidebar, else the menu
+    // parent (the drill-in sidebar).
+    QWidget* menuParent(QWidget* pTreeSidebar) const {
+        return pTreeSidebar ? pTreeSidebar : m_pMenuParent.data();
+    }
+    // End of AI-generated text.
+
     QStringList getPlaylistFiles() const {
         return getPlaylistFiles(QFileDialog::ExistingFiles);
     }
@@ -219,6 +237,9 @@ class LibraryFeature : public QObject {
             bool useRelativePath);
 
   private:
+    // AI-generated (Claude Code). Start of AI-generated text.
+    QPointer<QWidget> m_pMenuParent;
+    // End of AI-generated text.
     QStringList getPlaylistFiles(QFileDialog::FileMode mode) const;
 
     QString m_iconName;

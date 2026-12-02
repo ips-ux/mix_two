@@ -1253,6 +1253,7 @@ WLibrarySidebar,
 #LibraryFeatureControls QRadioButton,
 /* Tooltip and menus */
 QToolTip,
+WDrillSidebar QMenu,
 WLibrarySidebar QMenu,
 WTrackTableViewHeader QMenu,
 WTrackTableViewHeader QMenu QCheckBox,
@@ -3309,6 +3310,7 @@ WLibrarySidebar::branch:open:has-children:has-siblings {
 *************** QSpinBox, QMenu, QToolTip *************************************/
 QToolTip,
 #MainMenu QMenu,
+WDrillSidebar QMenu,
 WLibrarySidebar QMenu,
 WTrackTableViewHeader QMenu,
 WLibraryTextBrowser QMenu,
@@ -3333,7 +3335,9 @@ QToolTip,
 #MainMenu QMenu,
 #MainMenu QMenu::item,
 #MainMenu QMenu QCheckBox,
+WDrillSidebar QMenu,
 WLibrarySidebar QMenu,
+WDrillSidebar QMenu::item,
 WLibrarySidebar QMenu::item,
 WTrackTableViewHeader QMenu,
 WTrackTableViewHeader QMenu::item,
@@ -3375,6 +3379,7 @@ WSearchLineEdit::item {
 #MainMenu QMenu::indicator:checked:selected,
 /* ::indicator:!checked won't work. use 'unchecked' */
 #MainMenu QMenu::indicator:unchecked:selected,
+WDrillSidebar QMenu::item:selected,
 WLibrarySidebar QMenu::item:selected,
 WTrackTableViewHeader QMenu::item:selected,
 WTrackTableViewHeader QMenu QCheckBox:selected,
@@ -3439,6 +3444,7 @@ WSearchLineEdit::item:selected,
 /* disabled menu items and checkboxes */
 #MainMenu::item:disabled,
 #MainMenu QMenu::item:disabled,
+WDrillSidebar QMenu::item:disabled,
 WLibrarySidebar QMenu::item:disabled,
 WLibraryTextBrowser QMenu::item:disabled,
 WTrackMenu::item:disabled,
@@ -3450,6 +3456,7 @@ QPlainTextEdit QMenu::item:disabled {
 }
 
   #MainMenu QMenu::separator,
+  WDrillSidebar QMenu::separator,
   WLibrarySidebar QMenu::separator,
   WTrackTableViewHeader QMenu::separator,
   WTrackMenu::separator,
@@ -3489,6 +3496,7 @@ QPlainTextEdit QMenu::item:disabled {
       image: url(skins:LateNight/palemoon/buttons/btn__menu_checkbox.svg);
     }
 
+  WDrillSidebar QMenu::indicator:checked,
   WLibrarySidebar QMenu::indicator:checked,
   WTrackTableViewHeader QMenu QCheckBox::indicator:checked,
   #LibraryPlayedCheckbox::indicator:checked,
@@ -3518,7 +3526,9 @@ QPlainTextEdit QMenu::item:disabled {
 
 /* explicitly remove icons from unchecked items otherwise
   selected, unchecked items would have a checkmark */
+WDrillSidebar QMenu::indicator:unchecked,
 WLibrarySidebar QMenu::indicator:unchecked,
+WDrillSidebar QMenu::indicator:unchecked:selected,
 WLibrarySidebar QMenu::indicator:unchecked:selected,
 WTrackTableViewHeader QMenu QCheckBox::indicator:unchecked,
 WTrackTableViewHeader QMenu QCheckBox::indicator:unchecked:selected,

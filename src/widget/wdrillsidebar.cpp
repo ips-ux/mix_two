@@ -684,6 +684,27 @@ void WDrillSidebar::setSidebarModel(SidebarModel* pModel) {
     m_pKnob->setActivateHook([this](const QModelIndex& index) {
         activateSource(index);
     });
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The track list takes the focus (a press, Enter, a click, Tab): the
+    // knob highlight hides at once. BACK from the tracks shows it again.
+    connect(this, &WDrillSidebar::setLibraryFocus, this, [this](FocusWidget newFocus) {
+        if (m_pKnob && newFocus == FocusWidget::TracksTable) {
+            m_pKnob->hideHighlight();
+        }
+    });
+    connect(qApp, &QApplication::focusChanged, this, [this](QWidget* pOld, QWidget* pNow) {
+        // A popup (a context menu) or another window keeps it.
+        if (!m_pKnob || !pNow || pNow->window() != window() ||
+                pNow->windowType() == Qt::Popup) {
+            return;
+        }
+        const bool wasInside = pOld && (pOld == this || isAncestorOf(pOld));
+        const bool isInside = pNow == this || isAncestorOf(pNow);
+        if (wasInside && !isInside) {
+            m_pKnob->hideHighlight();
+        }
+    });
+    // End of AI-generated text.
     m_pKnobTimer = new QTimer(this);
     m_pKnobTimer->setSingleShot(true);
     connect(m_pKnobTimer, &QTimer::timeout, this, &WDrillSidebar::updateKnobHighlight);

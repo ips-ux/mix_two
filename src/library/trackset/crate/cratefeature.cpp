@@ -386,7 +386,7 @@ bool CrateFeature::isChildIndexSelectedInSidebar(const QModelIndex& index) {
 
 void CrateFeature::onRightClick(const QPoint& globalPos) {
     m_lastRightClickedIndex = QModelIndex();
-    QMenu menu(m_pSidebarWidget);
+    QMenu menu(menuParent(m_pSidebarWidget));
     menu.addAction(m_pCreateCrateAction.get());
     menu.addSeparator();
     menu.addAction(m_pCreateImportPlaylistAction.get());
@@ -424,7 +424,7 @@ void CrateFeature::onRightClickChild(
 
     m_pLockCrateAction->setText(crate.isLocked() ? tr("Unlock") : tr("Lock"));
 
-    QMenu menu(m_pSidebarWidget);
+    QMenu menu(menuParent(m_pSidebarWidget));
     menu.addAction(m_pCreateCrateAction.get());
     menu.addSeparator();
     menu.addAction(m_pRenameCrateAction.get());

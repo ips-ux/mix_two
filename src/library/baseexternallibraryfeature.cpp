@@ -70,7 +70,7 @@ void BaseExternalLibraryFeature::onRightClickChild(
     // Save the model index so we can get it in the action slots...
     // Make sure that this is reset when the related TreeItem is deleted.
     m_lastRightClickedIndex = index;
-    QMenu menu(m_pSidebarWidget);
+    QMenu menu(menuParent(m_pSidebarWidget));
     menu.addAction(m_pAddToAutoDJAction);
     menu.addAction(m_pAddToAutoDJTopAction);
     menu.addAction(m_pAddToAutoDJReplaceAction);

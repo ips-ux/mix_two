@@ -395,7 +395,7 @@ void AutoDJFeature::constructCrateChildModel() {
 }
 
 void AutoDJFeature::onRightClick(const QPoint& globalPos) {
-    QMenu menu(m_pSidebarWidget);
+    QMenu menu(menuParent(m_pSidebarWidget));
     if (m_pAutoDJProcessor->getState() == AutoDJProcessor::ADJ_DISABLED) {
         menu.addAction(m_pEnableAutoDJAction.get());
     } else {
@@ -414,11 +414,11 @@ void AutoDJFeature::onRightClick(const QPoint& globalPos) {
 void AutoDJFeature::onRightClickChild(const QPoint& globalPos,
         const QModelIndex& index) {
     TreeItem* pClickedItem = static_cast<TreeItem*>(index.internalPointer());
-    QMenu menu(m_pSidebarWidget);
+    QMenu menu(menuParent(m_pSidebarWidget));
     if (m_pCratesTreeItem == pClickedItem) {
         // The "Crates" parent item was right-clicked.
         // Bring up the context menu.
-        QMenu crateMenu(m_pSidebarWidget);
+        QMenu crateMenu(menuParent(m_pSidebarWidget));
         crateMenu.setTitle(tr("Add Crate as Track Source"));
         CrateSelectResult nonAutoDjCrates(m_pTrackCollection->crates().selectAutoDjCrates(false));
         Crate crate;

@@ -236,7 +236,7 @@ void SetlogFeature::onRightClickChild(const QPoint& globalPos, const QModelIndex
         return;
     }
 
-    QMenu menu(m_pSidebarWidget);
+    QMenu menu(menuParent(m_pSidebarWidget));
     if (playlistId == m_yearNodeId) {
         // this is a YEAR item
         menu.addAction(m_pLockAllChildPlaylists);

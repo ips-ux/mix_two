@@ -378,6 +378,14 @@ void SidebarKnob::syncToMouse(const QModelIndex& source) {
     emit changed();
 }
 
+void SidebarKnob::hideHighlight() {
+    if (!isHighlightVisible()) {
+        return;
+    }
+    m_hasAction = false;
+    emit changed();
+}
+
 bool SidebarKnob::isHighlightVisible() const {
     return m_hasAction && m_clock() - m_lastAction < kHighlightMs;
 }

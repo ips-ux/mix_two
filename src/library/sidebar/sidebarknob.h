@@ -102,6 +102,11 @@ class SidebarKnob : public QObject {
     // invalid index is the Library header): the highlight hides and the next
     // turn starts from the clicked item.
     void syncToMouse(const QModelIndex& source);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The track list (or another widget outside the sidebar) takes the
+    // focus: the highlight hides at once. The cursor stays.
+    void hideHighlight();
+    // End of AI-generated text.
 
     // True while the highlight shows.
     bool isHighlightVisible() const;

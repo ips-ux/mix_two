@@ -86,6 +86,7 @@ QLabel#labelRecFilename {
 #SkinSettingsMixerToggle,
 #SkinSettingsText,
 QToolTip,
+WDrillSidebar QMenu,
 WLibrarySidebar QMenu,
 WTrackTableViewHeader QMenu,
 WLibraryTextBrowser,
@@ -176,6 +177,7 @@ WSearchLineEdit::item:selected,
   border: 0px;
 }
 
+  WDrillSidebar QMenu::indicator,
   WLibrarySidebar QMenu::indicator,
   WTrackMenu QMenu QCheckBox::indicator,
   WEffectChainPresetButton QMenu QCheckBox::indicator {
@@ -1241,5 +1243,13 @@ WLibrarySidebar {
 }
 #HotCueBankHint {
   color: #aaa;
+}
+/* The handle between the list area and the pads: dark, not the light
+   default. */
+#HotCueBanks QSplitter::handle {
+  background-color: #1a1a1a;
+}
+#HotCueBanks QSplitter::handle:hover {
+  background-color: #444;
 }
 /* End of AI-generated text. */

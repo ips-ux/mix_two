@@ -497,6 +497,12 @@ void Library::slotPinPlaylistRequested(const QModelIndex& index, bool pin) {
 
 void Library::bindSidebarWidget(WDrillSidebar* pSidebarWidget) {
     m_pLibraryControl->bindSidebarWidget(pSidebarWidget);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The context menus of the features get the skin's style.
+    for (LibraryFeature* pFeature : std::as_const(m_features)) {
+        pFeature->setMenuParent(pSidebarWidget);
+    }
+    // End of AI-generated text.
 
     pSidebarWidget->setSlideDurationMs(mixxx::library::sidebarSlideDurationMs(
             m_pConfig->getValue(mixxx::library::kSidebarSlideConfigKey, true)));
