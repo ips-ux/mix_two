@@ -1,6 +1,7 @@
 // AI-generated (Claude Code). Start of AI-generated text.
 #include "library/rekordbox/sticklabel.h"
 
+#include <QDir>
 #include <QFileInfo>
 #include <QStorageInfo>
 
@@ -25,7 +26,12 @@ QString stickLabel(const QString& root, const QString& volumeName) {
 }
 
 QString stickLabel(const QString& root) {
-    return stickLabel(root, QStorageInfo(root).name());
+    // The volume name belongs to the stick only when the root is the root of
+    // the volume. A folder deeper on a disk (a test stick, or a folder that
+    // the DJ picked) keeps its own name.
+    const QStorageInfo storage(root);
+    const bool isVolumeRoot = QDir(storage.rootPath()) == QDir(root);
+    return stickLabel(root, isVolumeRoot ? storage.name() : QString());
 }
 
 } // namespace rekordbox
