@@ -1814,6 +1814,14 @@ QWidget* LegacySkinParser::parseLibrarySidebar(const QDomElement& node) {
     // AI-generated (Claude Code). Start of AI-generated text.
     // The preference selects the tree or the drill-in sidebar; without a
     // saved preference the skin's <DefaultStyle> selects it (slice 7a).
+    // One info line gives the build time, so a slow start shows in the log.
+    PerformanceTimer timer;
+    timer.start();
+    const auto logBuildTime = [&timer](const char* pStyleName) {
+        qInfo().noquote() << QStringLiteral("Library sidebar (%1) built in %2 ms")
+                                     .arg(QString::fromLatin1(pStyleName))
+                                     .arg(timer.elapsed().toDoubleMillis(), 0, 'f', 1);
+    };
     const auto style = librarySidebarStyle(node, m_pConfig);
     if (style == mixxx::library::SidebarStyle::DrillIn) {
         WDrillSidebar* pDrillSidebar = new WDrillSidebar(m_pParent);
@@ -1823,6 +1831,7 @@ QWidget* LegacySkinParser::parseLibrarySidebar(const QDomElement& node) {
                 m_pControllerManager->getControllerLearningEventFilter());
         m_pLibrary->bindSidebarWidget(pDrillSidebar);
         commonWidgetSetup(node, pDrillSidebar, false);
+        logBuildTime("drill-in");
         return pDrillSidebar;
     }
     // End of AI-generated text.
@@ -1831,6 +1840,9 @@ QWidget* LegacySkinParser::parseLibrarySidebar(const QDomElement& node) {
     pLibrarySidebar->installEventFilter(m_pControllerManager->getControllerLearningEventFilter());
     m_pLibrary->bindSidebarWidget(pLibrarySidebar);
     commonWidgetSetup(node, pLibrarySidebar, false);
+    // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+    logBuildTime("tree");
+    // End of AI-generated text.
     return pLibrarySidebar;
 }
 
