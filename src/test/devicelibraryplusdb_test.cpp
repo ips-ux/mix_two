@@ -546,6 +546,33 @@ TEST_F(DeviceLibraryPlusDbTest, CreateRefusesExistingLibrary) {
     EXPECT_EQ(before, readFile(stickFile()));
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+TEST_F(DeviceLibraryPlusDbTest, OpenAcceptsAnEmptyDeviceName) {
+    // rekordbox can write a library with no device name (an empty text or
+    // NULL). Such a stick opens, and its device name is the empty text.
+    QString error;
+    {
+        auto pDb = DeviceLibraryPlusDb::create(root(), QString(), 1234, &error);
+        ASSERT_TRUE(pDb) << qPrintable(error);
+        ASSERT_TRUE(pDb->save(&error)) << qPrintable(error);
+    }
+    {
+        auto pDb = DeviceLibraryPlusDb::open(root(), &error);
+        ASSERT_TRUE(pDb) << qPrintable(error);
+        EXPECT_TRUE(pDb->deviceName().isEmpty());
+        EXPECT_FALSE(pDb->deviceName().isNull());
+        EXPECT_EQ(QString(), scalar(handleOf(*pDb), "SELECT deviceName FROM property"));
+        exec(handleOf(*pDb), "UPDATE property SET deviceName = NULL");
+        ASSERT_TRUE(pDb->save(&error)) << qPrintable(error);
+    }
+    auto pDb = DeviceLibraryPlusDb::open(root(), &error);
+    ASSERT_TRUE(pDb) << qPrintable(error);
+    EXPECT_TRUE(pDb->deviceName().isEmpty());
+    // A null text would go to the Mix Two library as NULL.
+    EXPECT_FALSE(pDb->deviceName().isNull());
+}
+// End of AI-generated text.
+
 TEST_F(DeviceLibraryPlusDbTest, OpenRefusesStickWithoutLibrary) {
     QString error;
     EXPECT_FALSE(DeviceLibraryPlusDb::open(root(), &error));
@@ -2206,7 +2233,9 @@ TEST_F(DeviceLibraryPlusDbTest, ReferenceStickOpens) {
         QString error;
         auto pDb = DeviceLibraryPlusDb::open(referenceRoot, &error);
         ASSERT_TRUE(pDb) << qPrintable(error);
-        EXPECT_FALSE(pDb->deviceName().isEmpty());
+        // AI-generated (Claude Code): a stick of rekordbox can have an empty
+        // device name; the name is never a null text.
+        EXPECT_FALSE(pDb->deviceName().isNull());
 
         sqlite3* pHandle = handleOf(*pDb);
         const QString contentRows = scalar(pHandle, "SELECT COUNT(*) FROM content");

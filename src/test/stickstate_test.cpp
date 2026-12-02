@@ -67,6 +67,28 @@ TEST_F(StickStateDaoTest, RecordsAndReadsTheTracksOfOneStick) {
     EXPECT_EQ(tracks[1].mark, StickStateMark::Exported);
 }
 
+TEST_F(StickStateDaoTest, AStickWithNoDeviceNameHasARecordOfItsVolume) {
+    // A stick of rekordbox can have no device name: the volume alone is the
+    // key. A null and an empty name are the same key.
+    const StickStateKey noName{m_key.volume, QString()};
+    const StickStateKey emptyName{m_key.volume, QStringLiteral("")};
+    ASSERT_TRUE(m_dao.recordTracks(noName, {state(kPathA, "a1", "ca")}));
+    ASSERT_TRUE(m_dao.recordHistories(noName, {QStringLiteral("HISTORY 001")}));
+    ASSERT_TRUE(m_dao.recordTracks(emptyName, {state(kPathB, "b1", "cb")}));
+
+    for (const StickStateKey& key : {noName, emptyName}) {
+        const QList<StickTrackState> tracks = m_dao.tracks(key);
+        ASSERT_EQ(tracks.size(), 2);
+        EXPECT_EQ(tracks[0].stickPath, kPathA);
+        EXPECT_EQ(tracks[1].stickPath, kPathB);
+        EXPECT_EQ(m_dao.seenHistories(key), QSet<QString>{QStringLiteral("HISTORY 001")});
+    }
+    const QHash<QString, StickRecord> records = m_dao.recordsOfVolume(m_key.volume);
+    ASSERT_EQ(records.size(), 1);
+    EXPECT_TRUE(records.contains(QString()));
+    EXPECT_EQ(records.value(QString()).tracks.size(), 2);
+}
+
 TEST_F(StickStateDaoTest, ARecordReplacesTheHashesOfATrackAndKeepsTheOthers) {
     ASSERT_TRUE(m_dao.recordTracks(m_key, {state(kPathA, "a1", "ca"), state(kPathB, "b1", "cb")}));
     ASSERT_TRUE(m_dao.recordTracks(m_key, {state(kPathA, "a2", "ca2", StickStateMark::Taken)}));

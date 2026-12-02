@@ -11,6 +11,13 @@ namespace {
 constexpr int kKindTrack = 0;
 constexpr int kKindHistory = 1;
 
+/// A stick of rekordbox can have no device name: then the volume alone is the
+/// key. The column is NOT NULL, and a null text binds as NULL, so a null name
+/// is the empty text.
+QString deviceNameOf(const StickStateKey& key) {
+    return key.deviceName.isNull() ? QStringLiteral("") : key.deviceName;
+}
+
 } // namespace
 
 bool StickStateDao::recordTracks(const StickStateKey& key, const QList<StickTrackState>& tracks) {
@@ -22,7 +29,7 @@ bool StickStateDao::recordTracks(const StickStateKey& key, const QList<StickTrac
             "VALUES (:volume, :device_name, :kind, :item, :anlz_hash, :cue_hash, :mark)"));
     for (const StickTrackState& track : tracks) {
         query.bindValue(QStringLiteral(":volume"), key.volume);
-        query.bindValue(QStringLiteral(":device_name"), key.deviceName);
+        query.bindValue(QStringLiteral(":device_name"), deviceNameOf(key));
         query.bindValue(QStringLiteral(":kind"), kKindTrack);
         query.bindValue(QStringLiteral(":item"), track.stickPath);
         query.bindValue(QStringLiteral(":anlz_hash"), track.anlzHash);
@@ -45,7 +52,7 @@ bool StickStateDao::recordHistories(const StickStateKey& key, const QStringList&
             "VALUES (:volume, :device_name, :kind, :item)"));
     for (const QString& name : names) {
         query.bindValue(QStringLiteral(":volume"), key.volume);
-        query.bindValue(QStringLiteral(":device_name"), key.deviceName);
+        query.bindValue(QStringLiteral(":device_name"), deviceNameOf(key));
         query.bindValue(QStringLiteral(":kind"), kKindHistory);
         query.bindValue(QStringLiteral(":item"), name);
         if (!query.exec()) {
@@ -64,7 +71,7 @@ QList<StickTrackState> StickStateDao::tracks(const StickStateKey& key) const {
             "WHERE volume = :volume AND device_name = :device_name AND kind = :kind "
             "ORDER BY item"));
     query.bindValue(QStringLiteral(":volume"), key.volume);
-    query.bindValue(QStringLiteral(":device_name"), key.deviceName);
+    query.bindValue(QStringLiteral(":device_name"), deviceNameOf(key));
     query.bindValue(QStringLiteral(":kind"), kKindTrack);
     QList<StickTrackState> result;
     if (!query.exec()) {
@@ -93,7 +100,7 @@ QSet<QString> StickStateDao::seenHistories(const StickStateKey& key) const {
             "SELECT item FROM stick_state "
             "WHERE volume = :volume AND device_name = :device_name AND kind = :kind"));
     query.bindValue(QStringLiteral(":volume"), key.volume);
-    query.bindValue(QStringLiteral(":device_name"), key.deviceName);
+    query.bindValue(QStringLiteral(":device_name"), deviceNameOf(key));
     query.bindValue(QStringLiteral(":kind"), kKindHistory);
     QSet<QString> result;
     if (!query.exec()) {

@@ -423,7 +423,7 @@ bool DeviceLibraryPlusDb::buildNewLibrary(
         return false;
     }
 
-    m_deviceName = deviceName;
+    m_deviceName = deviceName.isNull() ? QStringLiteral("") : deviceName;
     return true;
 }
 
@@ -468,7 +468,10 @@ bool DeviceLibraryPlusDb::checkExistingLibrary(QString* pErrorMessage) {
         setError(pErrorMessage, structureError());
         return false;
     }
-    m_deviceName = *deviceName;
+    // AI-generated (Claude Code): rekordbox can leave the device name empty or
+    // NULL. Both are accepted; deviceName() is then the empty text, never a
+    // null text (a null text goes to the Mix Two library as NULL).
+    m_deviceName = deviceName->isNull() ? QStringLiteral("") : *deviceName;
     return true;
 }
 
