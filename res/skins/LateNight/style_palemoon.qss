@@ -4396,6 +4396,12 @@ WPushButton#HudDeckBadgeOff:hover {
 #SidebarPinnedList::item:disabled {
   color: #5a5a5a;
 }
+/* AI-generated (Claude Code). Start of AI-generated text. */
+/* A category of a later update: greyed, as a missing pin. */
+#SidebarLevelList::item:disabled {
+  color: #5a5a5a;
+}
+/* End of AI-generated text. */
 #SidebarCategoriesPlaceholder {
   color: #808080;
   background-color: #0f0f0f;

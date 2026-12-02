@@ -281,4 +281,17 @@ TEST_F(CategoriesWidgetTest, AKnobPressOnArtistDrillsIn) {
     EXPECT_EQ(QStringList({QStringLiteral("Air"), QStringLiteral("Daft Punk")}), labels());
 }
 
+TEST_F(CategoriesWidgetTest, ALaterCategoryIsGreyedAndTheMouseCannotSelectIt) {
+    showPage(QStringLiteral("Categories"));
+    const QModelIndex byTag = rowIndex(QStringLiteral("By Tag"));
+    ASSERT_TRUE(byTag.isValid());
+    EXPECT_FALSE(byTag.flags() & Qt::ItemIsEnabled);
+    EXPECT_FALSE(byTag.flags() & Qt::ItemIsSelectable);
+    EXPECT_TRUE(rowIndex(QStringLiteral("Artist")).flags() & Qt::ItemIsEnabled);
+
+    clickRow(QStringLiteral("By Tag"));
+    EXPECT_FALSE(list()->selectionModel()->isSelected(rowIndex(QStringLiteral("By Tag"))));
+    EXPECT_TRUE(labels().contains(QStringLiteral("Artist")));
+}
+
 // End of AI-generated text.

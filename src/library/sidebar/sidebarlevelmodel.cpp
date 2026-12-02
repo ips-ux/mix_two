@@ -186,8 +186,18 @@ Qt::ItemFlags SidebarLevelModel::flags(const QModelIndex& index) const {
         return Qt::NoItemFlags;
     }
     // Rename happens through the feature (F2), not by an editor in the list.
-    Qt::ItemFlags flags = (m_pSource->flags(source) & ~Qt::ItemIsEditable) |
-            Qt::ItemIsEnabled | Qt::ItemIsSelectable;
+    const Qt::ItemFlags sourceFlags = m_pSource->flags(source);
+    Qt::ItemFlags flags = sourceFlags & ~Qt::ItemIsEditable;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // An item that the source disables (a category of a later update) shows
+    // greyed and the mouse cannot select it.
+    if (sourceFlags & Qt::ItemIsEnabled) {
+        flags |= Qt::ItemIsEnabled | Qt::ItemIsSelectable;
+    } else {
+        flags &= ~(Qt::ItemIsEnabled | Qt::ItemIsSelectable);
+        return flags;
+    }
+    // End of AI-generated text.
     if (m_dragIdFunction && !m_dragIdFunction(source).isEmpty()) {
         flags |= Qt::ItemIsDragEnabled;
     }
