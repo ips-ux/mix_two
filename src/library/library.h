@@ -261,6 +261,9 @@ class Library: public QObject {
       void onPlayerManagerTrackAnalyzerIdle();
 
   private:
+    // The drill-in sidebar whose saved place onSkinLoadFinished restores.
+    QPointer<WDrillSidebar> m_pDrillSidebarToRestore;
+
     const UserSettingsPointer m_pConfig;
 
     // The Mixxx database connection pool

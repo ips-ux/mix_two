@@ -704,10 +704,12 @@ void Library::bindSidebarWidget(WDrillSidebar* pSidebarWidget) {
             pSidebarWidget,
             &WDrillSidebar::slotSetFont);
     // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
-    // The sidebar opens where the DJ left it. Deferred, so it comes after the
-    // start selection of Tracks (onSkinLoadFinished) and wins over it.
+    // The sidebar opens where the DJ left it. The restore runs from
+    // onSkinLoadFinished, after the start selection of Tracks, so it wins
+    // over it. A deferred call did not: the skin load processes events
+    // before it emits skinLoaded.
     pSidebarWidget->setStateConfig(m_pConfig);
-    QTimer::singleShot(0, pSidebarWidget, &WDrillSidebar::restoreSavedState);
+    m_pDrillSidebarToRestore = pSidebarWidget;
     // End of AI-generated text.
 }
 // End of AI-generated text.
@@ -951,6 +953,12 @@ void Library::slotCreateCrate() {
 void Library::onSkinLoadFinished() {
     // Enable the default selection when a new skin is loaded.
     m_pSidebarModel->activateDefaultSelection();
+    // AI-generated (Claude Code). Start of AI-generated text.
+    if (m_pDrillSidebarToRestore) {
+        m_pDrillSidebarToRestore->restoreSavedState();
+        m_pDrillSidebarToRestore = nullptr;
+    }
+    // End of AI-generated text.
 }
 
 // AI-generated (Claude Code). Start of AI-generated text.
