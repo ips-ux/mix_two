@@ -3617,4 +3617,19 @@ WPushButton#HudDeckBadgeOff:hover {
 #SidebarLevelList::item:selected {
   background-color: #5e4507;
 }
+#SidebarSectionHeader {
+  color: #d2d2d2;
+  background-color: #1e1e1e;
+  border-top: 1px solid #444;
+}
+#SidebarSectionHeader:hover {
+  color: #fff;
+}
+#SidebarSectionHeader[open="true"] {
+  color: #d09300;
+}
+#SidebarSectionReading {
+  color: #808080;
+  background-color: #0f0f0f;
+}
 /* End of AI-generated text. */

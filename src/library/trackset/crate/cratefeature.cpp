@@ -453,6 +453,11 @@ void CrateFeature::slotCreateCrate() {
     if (crateId.isValid() && m_pSidebarWidget) {
         // expand Crates and scroll to new crate
         m_pSidebarWidget->selectChildIndex(indexFromCrateId(crateId), false);
+    } else if (crateId.isValid()) {
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // The drill-in sidebar (no tree widget).
+        emit featureSelect(this, indexFromCrateId(crateId));
+        // End of AI-generated text.
     }
 }
 

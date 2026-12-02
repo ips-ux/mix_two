@@ -924,6 +924,17 @@ WLibrarySidebar {
 #SidebarLevelList::item {
   padding: 2px 2px;
 }
+/* Sections: one header line per section (Library, each stick). */
+#SidebarSectionHeader {
+  border: none;
+  padding: 3px 4px;
+  text-align: left;
+  font-weight: bold;
+}
+#SidebarSectionReading {
+  padding: 3px 6px;
+  font-style: italic;
+}
 /* End of AI-generated text. */
 /************** Library *******************************************************/
 

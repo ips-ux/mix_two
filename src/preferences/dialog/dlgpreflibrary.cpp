@@ -346,6 +346,7 @@ void DlgPrefLibrary::slotResetToDefaults() {
     checkBox_show_track_count->setChecked(kShowTrackCountInSidebarDefault);
     comboBox_sidebar_style->setCurrentIndex(comboBox_sidebar_style->findData(
             mixxx::library::sidebarStyleToString(mixxx::library::SidebarStyle::Tree)));
+    checkBox_sidebar_slide->setChecked(true);
     checkBox_center_selected_track->setChecked(kCenterSelectedTrackDefault);
     checkBox_artwork_whole->setChecked(kCoverArtShowWholeDefault);
     checkBox_show_cue_marks->setChecked(kShowCueMarksOnPreviewDefault);
@@ -484,6 +485,8 @@ void DlgPrefLibrary::slotUpdate() {
     comboBox_sidebar_style->setCurrentIndex(comboBox_sidebar_style->findData(
             mixxx::library::sidebarStyleToString(mixxx::library::sidebarStyleFromString(
                     m_pConfig->getValueString(mixxx::library::kSidebarStyleConfigKey)))));
+    checkBox_sidebar_slide->setChecked(
+            m_pConfig->getValue(mixxx::library::kSidebarSlideConfigKey, true));
     const bool centerSelectedTrack = m_pConfig->getValue(
             kCenterSelectedTrackConfigKey, kCenterSelectedTrackDefault);
     checkBox_center_selected_track->setChecked(centerSelectedTrack);
@@ -800,6 +803,8 @@ void DlgPrefLibrary::slotApply() {
             checkBox_show_track_count->isChecked());
     m_pConfig->setValue(mixxx::library::kSidebarStyleConfigKey,
             comboBox_sidebar_style->currentData().toString());
+    m_pConfig->setValue(mixxx::library::kSidebarSlideConfigKey,
+            checkBox_sidebar_slide->isChecked());
     m_pConfig->setValue(kCenterSelectedTrackConfigKey,
             checkBox_center_selected_track->isChecked());
     WTrackTableView::setCenterSelectedTrack(checkBox_center_selected_track->isChecked());

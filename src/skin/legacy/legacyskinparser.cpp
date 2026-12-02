@@ -1807,7 +1807,7 @@ QWidget* LegacySkinParser::parseLibrarySidebar(const QDomElement& node) {
     if (style == mixxx::library::SidebarStyle::DrillIn) {
         WDrillSidebar* pDrillSidebar = new WDrillSidebar(m_pParent);
         pDrillSidebar->installEventFilter(m_pKeyboard);
-        pDrillSidebar->listView()->installEventFilter(m_pKeyboard);
+        pDrillSidebar->installListEventFilter(m_pKeyboard);
         pDrillSidebar->installEventFilter(
                 m_pControllerManager->getControllerLearningEventFilter());
         m_pLibrary->bindSidebarWidget(pDrillSidebar);
@@ -2811,9 +2811,26 @@ QString LegacySkinParser::stylesheetAbsIconPaths(QString& style) {
     // Now this also replaces the 'skins:' alias which allows skin mods in the
     // user skins directory to use image urls referencing files in the system
     // skins directory for the launch image style.
-    style.replace("url(skins:", "url(" + m_pConfig->getResourcePath() + "skins/");
-    return style.replace("url(skin:", "url(" + m_pContext->getSkinBasePath());
+    // AI-generated (Claude Code). Start of AI-generated text.
+    style = absoluteStyleUrls(style, m_pConfig->getResourcePath(), m_pContext->getSkinBasePath());
+    return style;
+    // End of AI-generated text.
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+QString LegacySkinParser::absoluteStyleUrls(QString style,
+        const QString& resourcePath,
+        const QString& skinBasePath) {
+    QString resources = QDir::fromNativeSeparators(resourcePath);
+    while (resources.endsWith(QLatin1Char('/'))) {
+        resources.chop(1);
+    }
+    style.replace(QStringLiteral("url(skins:"),
+            QStringLiteral("url(") + resources + QStringLiteral("/skins/"));
+    return style.replace(QStringLiteral("url(skin:"),
+            QStringLiteral("url(") + QDir::fromNativeSeparators(skinBasePath));
+}
+// End of AI-generated text.
 
 bool LegacySkinParser::requiresStem(const QDomElement& node) {
     QDomElement requiresStemNode = node.firstChildElement("RequiresStem");

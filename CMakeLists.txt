@@ -1541,6 +1541,7 @@ add_library(
   src/library/rekordbox/stickplaylistdelete.cpp
   src/library/rekordbox/dlgstickupdate.cpp
   src/library/rekordbox/stickupdate.cpp
+  src/library/rekordbox/sticklabel.cpp
   src/library/rekordbox/stickwatcher.cpp
   src/library/rekordbox/sqlciphercodec.cpp
   src/library/rekordbox/anlzwaveform.cpp
@@ -1562,6 +1563,7 @@ add_library(
   src/library/sidebar/sidebarbreadcrumb.cpp
   src/library/sidebar/sidebarlevelmodel.cpp
   src/library/sidebar/sidebarpath.cpp
+  src/library/sidebar/sidebarsections.cpp
   src/library/sidebar/sidebarstyle.cpp
   src/library/sidebarmodel.cpp
   src/library/starrating.cpp

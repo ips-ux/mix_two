@@ -149,4 +149,19 @@ SidebarPath SidebarPath::fromString(const QString& text) {
     return SidebarPath(std::move(steps));
 }
 
+QString SidebarPath::keyFromItemData(const QVariant& data) {
+    if (!data.isValid()) {
+        return QString();
+    }
+    if (data.typeId() == QMetaType::QStringList) {
+        const QStringList list = data.toStringList();
+        return list.isEmpty() ? QString() : list.first();
+    }
+    if (data.typeId() == QMetaType::QVariantList) {
+        const QVariantList list = data.toList();
+        return list.isEmpty() ? QString() : list.first().toString();
+    }
+    return data.toString();
+}
+
 // End of AI-generated text.

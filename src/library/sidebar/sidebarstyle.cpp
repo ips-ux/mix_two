@@ -31,6 +31,13 @@ QString sidebarStyleToString(SidebarStyle style) {
     return kTreeText;
 }
 
+const ConfigKey kSidebarSlideConfigKey =
+        ConfigKey{QStringLiteral("[Library]"), QStringLiteral("sidebar_slide")};
+
+int sidebarSlideDurationMs(bool slideOn) {
+    return slideOn ? 150 : 0;
+}
+
 } // namespace library
 } // namespace mixxx
 

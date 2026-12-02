@@ -588,6 +588,17 @@
        </widget>
       </item>
 
+      <item row="3" column="0" colspan="3">
+       <widget class="QCheckBox" name="checkBox_sidebar_slide">
+        <property name="toolTip">
+         <string>The drill-in sidebar sections slide open and closed. Clear this box to change the sections at once. The change shows after you restart Mix Two.</string>
+        </property>
+        <property name="text">
+         <string>Slide the sidebar sections</string>
+        </property>
+       </widget>
+      </item>
+
      </layout>
     </widget>
    </item>

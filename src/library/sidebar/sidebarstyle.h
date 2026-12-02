@@ -22,6 +22,12 @@ extern const ConfigKey kSidebarStyleConfigKey;
 SidebarStyle sidebarStyleFromString(const QString& text);
 QString sidebarStyleToString(SidebarStyle style);
 
+// [Library],sidebar_slide = 1 (default) | 0: the sections slide when one
+// opens, or change at once.
+extern const ConfigKey kSidebarSlideConfigKey;
+// The slide time in ms: 150 when the slide is on, else 0.
+int sidebarSlideDurationMs(bool slideOn);
+
 } // namespace library
 } // namespace mixxx
 

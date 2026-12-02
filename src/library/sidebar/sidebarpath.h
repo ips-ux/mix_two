@@ -7,6 +7,7 @@
 #include <QList>
 #include <QModelIndex>
 #include <QString>
+#include <QVariant>
 #include <functional>
 
 class QAbstractItemModel;
@@ -36,6 +37,10 @@ class SidebarPath {
     // (A tree item model gives an index of its hidden root item as the parent
     // of a top-level item.)
     static QModelIndex parentOf(const QModelIndex& index);
+
+    // The key of the item data of a sidebar item: a text as it is; a list
+    // (a stick row has {root, kind}) gives its first entry; else empty.
+    static QString keyFromItemData(const QVariant& data);
 
     // Default key: the display label of the index.
     static QString defaultKey(const QModelIndex& index);

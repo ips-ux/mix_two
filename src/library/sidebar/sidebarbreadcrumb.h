@@ -24,12 +24,21 @@ class SidebarBreadcrumb : public QObject {
             QObject* pParent = nullptr);
 
     // The section root. Invalid (the default) = the top level of the model.
+    // An item root is found again by its key path after a model reset.
     void setRootIndex(const QModelIndex& rootIndex);
+    QModelIndex rootIndex() const {
+        return m_rootIndex;
+    }
+    // The label of step 0 (a stick section shows the stick name).
+    void setRootLabel(const QString& rootLabel);
 
     // Library section only: the first level shows the top-level items with
     // these keys, in this order, then one "More" line that opens a level with
     // the other top-level items in model order.
     void setFirstLevel(const QStringList& primaryKeys, const QString& moreLabel);
+    // Library section only: top-level items with these keys are not shown
+    // behind "More" (the stick parent: its children are sections).
+    void setHiddenKeys(const QStringList& hiddenKeys);
 
     // Number of steps below the section root (0 = at the root).
     int depth() const;
@@ -65,6 +74,8 @@ class SidebarBreadcrumb : public QObject {
   signals:
     // The steps or the open level changed.
     void changed();
+    // The item root is gone (removed, or not found after a model reset).
+    void rootLost();
 
   private:
     struct Step {
@@ -75,6 +86,7 @@ class SidebarBreadcrumb : public QObject {
 
     bool hasFirstLevel() const;
     bool isPrimary(const QModelIndex& index) const;
+    bool isHidden(const QModelIndex& index) const;
     QList<QPersistentModelIndex> childrenOf(const QModelIndex& parent) const;
     Step stepOf(const QModelIndex& index) const;
     Step moreStep() const;
@@ -93,6 +105,9 @@ class SidebarBreadcrumb : public QObject {
     QPersistentModelIndex m_rootIndex;
     QStringList m_primaryKeys;
     QString m_moreLabel;
+    QStringList m_hiddenKeys;
+    // The path of an item root from the top level of the model.
+    SidebarPath m_rootPath;
     QList<Step> m_steps;
     SidebarPath m_pathBeforeReset;
 };

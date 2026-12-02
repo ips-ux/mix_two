@@ -47,6 +47,7 @@
 #include "library/rekordbox/dlgstickupdate.h"
 #include "library/rekordbox/stickplaylistdelete.h"
 #include "library/rekordbox/stickupdate.h"
+#include "library/rekordbox/sticklabel.h"
 #include "library/trackcollection.h"
 #include "library/trackcollectionmanager.h"
 #include "library/treeitem.h"
@@ -1762,10 +1763,11 @@ void RekordboxFeature::probeVolume(const QString& root, int retriesLeft) {
             return;
         }
         std::vector<std::unique_ptr<TreeItem>> rows;
-        QString label = QFileInfo(root).fileName();
-        if (label.isEmpty()) {
-            label = root.endsWith(QLatin1Char('/')) && root.size() > 1 ? root.chopped(1) : root;
-        }
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // The volume label, as the DJ named the stick; else the drive letter
+        // or the folder name.
+        const QString label = mixxx::rekordbox::stickLabel(root);
+        // End of AI-generated text.
         rows.push_back(std::make_unique<TreeItem>(label,
                 QVariant(QList<QString>{root, IS_RECORDBOX_DEVICE})));
         m_pSidebarModel->insertTreeItemRows(std::move(rows), m_pSidebarModel->rowCount());
@@ -1908,8 +1910,13 @@ void RekordboxFeature::onDatabaseJobFinished() {
     if (result && !canceled) {
         const auto index = deviceIndex(root);
         if (index.isValid()) {
-            auto* item = m_pSidebarModel->getItem(index);
-            item->setData(QVariant(QList<QString>{root, IS_NOT_RECORDBOX_DEVICE}));
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // Through the model, so that the drill-in sidebar sees that the
+            // stick is read (also when it has no playlists).
+            m_pSidebarModel->setData(index,
+                    QVariant(QList<QString>{root, IS_NOT_RECORDBOX_DEVICE}),
+                    TreeItemModel::kDataRole);
+            // End of AI-generated text.
             std::vector<std::unique_ptr<TreeItem>> children;
             for (const auto* child : result->children()) {
                 children.push_back(copyPlaylistTree(*child));

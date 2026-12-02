@@ -116,6 +116,12 @@ QString computeResourcePathImpl() {
                 "__APPLE__??");
     }
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Forward slashes only: the skins put this path into style sheet urls,
+    // where a backslash starts an escape and Qt drops the whole sheet.
+    qResourcePath = QDir::fromNativeSeparators(qResourcePath);
+    // End of AI-generated text.
+
     // If the directory does not end with a "/", add one
     if (!qResourcePath.endsWith("/")) {
         qResourcePath.append("/");

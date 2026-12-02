@@ -60,6 +60,16 @@ class LegacySkinParser : public QObject, public SkinParser {
 
     static QString getStyleFromNode(const QDomNode& node);
     static QDomElement openSkin(const QString& skinPath);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Replaces the "skins:" and "skin:" url aliases of a style sheet with
+    // absolute paths with forward slashes. A path with backslashes (a
+    // --resource-path given in Windows form) would break the style sheet:
+    // a backslash in a QSS url starts an escape, and Qt then drops the whole
+    // sheet.
+    static QString absoluteStyleUrls(QString style,
+            const QString& resourcePath,
+            const QString& skinBasePath);
+    // End of AI-generated text.
 
   private:
 

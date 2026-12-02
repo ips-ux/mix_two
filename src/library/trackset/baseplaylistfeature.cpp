@@ -263,15 +263,21 @@ int BasePlaylistFeature::folderIdOfTreeItem(const QModelIndex& index) {
 // End of AI-generated text.
 
 void BasePlaylistFeature::selectPlaylistInSidebar(int playlistId, bool select) {
-    if (!m_pSidebarWidget) {
-        return;
-    }
     if (playlistId == kInvalidPlaylistId) {
         return;
     }
     QModelIndex index = indexFromPlaylistId(playlistId);
-    if (index.isValid()) {
+    if (!index.isValid()) {
+        return;
+    }
+    if (m_pSidebarWidget) {
         m_pSidebarWidget->selectChildIndex(index, select);
+    } else {
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // The drill-in sidebar has no tree widget: it opens the level of the
+        // playlist and selects it through the sidebar model.
+        emit featureSelect(this, index);
+        // End of AI-generated text.
     }
 }
 

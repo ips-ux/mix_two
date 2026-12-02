@@ -22,6 +22,21 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Drill-in sidebar: one section for each USB stick
+
+The drill-in sidebar now has sections. The "Library" header comes first,
+then one header for each connected USB stick. The stick header shows the
+name of the stick (its volume label). Click a header to open its section.
+The open section slides up and the other sections shrink to their header.
+In a stick section, the header is the first step of the path row. A new
+playlist or crate now shows as selected in its level. To stop the slide,
+clear Preferences > Library > "Slide the sidebar sections". The skin now
+also shows its colours when Mix Two starts with a Windows-style resource
+path.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
+
 ### Tags on tracks
 
 The library has four tag levels: Genre, Components, Situation and Level 4.
@@ -41,7 +56,7 @@ You can now show the library sidebar one level at a time. Go to
 Preferences > Library > Sidebar style and select "Drill-in". The change
 shows after you restart Mix Two. The first level shows Tracks,
 Playlists, Queued, History and "More". "More" opens the other sources, for
-example Crates, Computer and the rekordbox devices. Click an item to show its
+example Crates and Computer. Click an item to show its
 tracks. An item with lists or folders in it also opens its level. The path
 row above the list shows the open level. Click a name in the path row to go
 back to that level. Push Backspace or Esc to go up one level. "Tree" is the

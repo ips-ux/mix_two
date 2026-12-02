@@ -32,6 +32,7 @@
 #include "library/rekordbox/rekordboxfeature.h"
 #include "library/rhythmbox/rhythmboxfeature.h"
 #include "library/serato/seratofeature.h"
+#include "library/sidebar/sidebarstyle.h"
 #include "library/sidebarmodel.h"
 #include "library/trackcollection.h"
 #include "library/trackcollectionmanager.h"
@@ -475,6 +476,8 @@ void Library::bindSidebarWidget(WLibrarySidebar* pSidebarWidget) {
 void Library::bindSidebarWidget(WDrillSidebar* pSidebarWidget) {
     m_pLibraryControl->bindSidebarWidget(pSidebarWidget);
 
+    pSidebarWidget->setSlideDurationMs(mixxx::library::sidebarSlideDurationMs(
+            m_pConfig->getValue(mixxx::library::kSidebarSlideConfigKey, true)));
     pSidebarWidget->setSidebarModel(m_pSidebarModel);
     connect(m_pSidebarModel,
             &SidebarModel::selectIndex,

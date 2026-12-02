@@ -5,16 +5,23 @@
 // They run on a plain tree model that looks like the library sidebar.
 #include <gtest/gtest.h>
 
+#include <QFile>
+#include <QListView>
 #include <QSignalSpy>
+#include <QWidget>
 #include <memory>
 #include <vector>
 
 #include "library/sidebar/sidebarbreadcrumb.h"
 #include "library/sidebar/sidebarlevelmodel.h"
+#include "library/rekordbox/sticklabel.h"
 #include "library/sidebar/sidebarpath.h"
+#include "library/sidebar/sidebarsections.h"
 #include "library/sidebar/sidebarstyle.h"
 #include "library/treeitem.h"
 #include "library/treeitemmodel.h"
+#include "skin/legacy/legacyskinparser.h"
+#include "test/mixxxtest.h"
 
 namespace {
 
@@ -486,6 +493,287 @@ TEST_F(DrillInSidebarTest, ARowInsertedInTheOpenLevelShowsInItsRows) {
 }
 
 // ---------------------------------------------------------------------------
+// Sections (slice 2): the Library section and one section per stick
+
+// AI-generated (Claude Code). Start of AI-generated text.
+const QString kStickMarker = QStringLiteral("::isRecordboxDevice::");
+
+// The key of a sections test item: the first entry of its data (a stick row
+// has {root, kind}), else its label. Same rule as the sidebar widget.
+QString sectionsKey(const QModelIndex& index) {
+    const QString key = SidebarPath::keyFromItemData(index.data(TreeItemModel::kDataRole));
+    if (!key.isEmpty()) {
+        return key;
+    }
+    return index.data(Qt::DisplayRole).toString();
+}
+
+class DrillInSidebarSectionsTest : public DrillInSidebarTest {
+  protected:
+    void SetUp() override {
+        m_pModel = std::make_unique<TreeItemModel>();
+        m_pModel->setRootItem(buildSticksTree(false));
+        m_pSections = std::make_unique<SidebarSections>(m_pModel.get(), sectionsKey);
+        m_pSections->setStickParentKey(QStringLiteral("rekordbox"));
+        m_pSections->setLibrary(QStringLiteral("Library"), kPrimaryKeys, QStringLiteral("More"));
+    }
+
+    // Collection (tracks), Queued (autodj),
+    // Playlists (playlist) > Folder A (node:1) > House (node:2); Warmup (node:6)
+    // Crates (crates) > Crate X (c1)
+    // Rekordbox (rekordbox) > STICK_A {E:/} > Lists (p:1) > Set 1 (p:2), Set 2 (p:3)
+    // History (history)
+    // `rebuilt`: Warmup first in Playlists (as after a feature rebuild).
+    static std::unique_ptr<TreeItem> buildSticksTree(bool rebuilt) {
+        auto pRoot = std::make_unique<TreeItem>();
+        pRoot->appendChild(QStringLiteral("Collection"), QStringLiteral("tracks"));
+        pRoot->appendChild(QStringLiteral("Queued"), QStringLiteral("autodj"));
+        TreeItem* pPlaylists =
+                pRoot->appendChild(QStringLiteral("Playlists"), QStringLiteral("playlist"));
+        if (rebuilt) {
+            pPlaylists->appendChild(QStringLiteral("Warmup"), QStringLiteral("node:6"));
+        }
+        TreeItem* pFolderA =
+                pPlaylists->appendChild(QStringLiteral("Folder A"), QStringLiteral("node:1"));
+        pFolderA->appendChild(QStringLiteral("House"), QStringLiteral("node:2"));
+        if (!rebuilt) {
+            pPlaylists->appendChild(QStringLiteral("Warmup"), QStringLiteral("node:6"));
+        }
+        TreeItem* pCrates = pRoot->appendChild(QStringLiteral("Crates"), QStringLiteral("crates"));
+        pCrates->appendChild(QStringLiteral("Crate X"), QStringLiteral("c1"));
+        TreeItem* pRekordbox =
+                pRoot->appendChild(QStringLiteral("Rekordbox"), QStringLiteral("rekordbox"));
+        TreeItem* pStick = pRekordbox->appendChild(QStringLiteral("STICK_A"),
+                QVariant(QStringList{QStringLiteral("E:/"), kStickMarker}));
+        TreeItem* pLists = pStick->appendChild(QStringLiteral("Lists"), QStringLiteral("p:1"));
+        pLists->appendChild(QStringLiteral("Set 1"), QStringLiteral("p:2"));
+        pLists->appendChild(QStringLiteral("Set 2"), QStringLiteral("p:3"));
+        TreeItem* pHistory =
+                pRoot->appendChild(QStringLiteral("History"), QStringLiteral("history"));
+        pHistory->appendChild(QStringLiteral("2026-12-01"));
+        return pRoot;
+    }
+
+    void addStick(const QString& label, const QString& root) {
+        std::vector<std::unique_ptr<TreeItem>> rows;
+        rows.push_back(std::make_unique<TreeItem>(
+                label, QVariant(QStringList{root, kStickMarker})));
+        const QModelIndex parent = find({"Rekordbox"});
+        m_pModel->insertTreeItemRows(std::move(rows), m_pModel->rowCount(parent), parent);
+    }
+
+    void removeStick(const QString& label) {
+        const QModelIndex stick = find({"Rekordbox", label});
+        ASSERT_TRUE(stick.isValid());
+        m_pModel->removeRows(stick.row(), 1, find({"Rekordbox"}));
+    }
+
+    std::unique_ptr<SidebarSections> m_pSections;
+};
+
+TEST_F(DrillInSidebarSectionsTest, SectionsAreTheLibraryThenOneSectionPerStick) {
+    ASSERT_EQ(2, m_pSections->count());
+    EXPECT_TRUE(m_pSections->isLibrary(0));
+    EXPECT_EQ(QStringLiteral("Library"), m_pSections->label(0));
+    EXPECT_FALSE(m_pSections->isLibrary(1));
+    EXPECT_EQ(QStringLiteral("STICK_A"), m_pSections->label(1));
+    EXPECT_EQ(QStringLiteral("E:/"), m_pSections->key(1));
+    EXPECT_EQ(find({"Rekordbox", "STICK_A"}), m_pSections->rootIndex(1));
+    EXPECT_EQ(-1, m_pSections->openSection());
+}
+
+TEST_F(DrillInSidebarSectionsTest, TheStickParentIsNeitherASectionNorBehindMore) {
+    SidebarBreadcrumb* pLibrary = m_pSections->breadcrumb(0);
+    ASSERT_NE(nullptr, pLibrary);
+    EXPECT_EQ(QStringList({"Collection", "Playlists", "Queued", "History"}),
+            labelsOf(pLibrary->levelRows()));
+    ASSERT_TRUE(pLibrary->pushMore());
+    EXPECT_EQ(QStringList({"Crates"}), labelsOf(pLibrary->levelRows()));
+    EXPECT_EQ(-1, m_pSections->sectionOf(find({"Rekordbox"})));
+}
+
+TEST_F(DrillInSidebarSectionsTest, AStickRowInsertedAddsASectionAfterTheOthers) {
+    QSignalSpy changed(m_pSections.get(), &SidebarSections::sectionsChanged);
+
+    addStick(QStringLiteral("STICK_B"), QStringLiteral("F:/"));
+
+    EXPECT_GE(changed.count(), 1);
+    ASSERT_EQ(3, m_pSections->count());
+    EXPECT_EQ(QStringLiteral("STICK_B"), m_pSections->label(2));
+    EXPECT_EQ(QStringLiteral("F:/"), m_pSections->key(2));
+}
+
+TEST_F(DrillInSidebarSectionsTest, AStickRowRemovedRemovesItsSection) {
+    addStick(QStringLiteral("STICK_B"), QStringLiteral("F:/"));
+    ASSERT_EQ(3, m_pSections->count());
+    QSignalSpy changed(m_pSections.get(), &SidebarSections::sectionsChanged);
+
+    removeStick(QStringLiteral("STICK_A"));
+
+    EXPECT_GE(changed.count(), 1);
+    ASSERT_EQ(2, m_pSections->count());
+    EXPECT_EQ(QStringLiteral("STICK_B"), m_pSections->label(1));
+}
+
+TEST_F(DrillInSidebarSectionsTest, RemovingTheOpenStickGoesBackToTheOverview) {
+    m_pSections->open(1);
+    ASSERT_EQ(1, m_pSections->openSection());
+    QSignalSpy opened(m_pSections.get(), &SidebarSections::openSectionChanged);
+
+    removeStick(QStringLiteral("STICK_A"));
+
+    EXPECT_EQ(-1, m_pSections->openSection());
+    EXPECT_GE(opened.count(), 1);
+}
+
+TEST_F(DrillInSidebarSectionsTest, RemovingAnotherStickKeepsTheOpenSection) {
+    addStick(QStringLiteral("STICK_B"), QStringLiteral("F:/"));
+    m_pSections->open(2);
+
+    removeStick(QStringLiteral("STICK_A"));
+
+    ASSERT_EQ(1, m_pSections->openSection());
+    EXPECT_EQ(QStringLiteral("STICK_B"), m_pSections->label(1));
+}
+
+TEST_F(DrillInSidebarSectionsTest, TheHeaderIsTheFirstBreadcrumbStepOfAStick) {
+    m_pSections->open(1);
+    SidebarBreadcrumb* pStick = m_pSections->breadcrumb(1);
+    ASSERT_NE(nullptr, pStick);
+    EXPECT_EQ(QStringList({"STICK_A"}), pStick->labels());
+    EXPECT_EQ(QStringList({"Lists"}), labelsOf(pStick->levelRows()));
+
+    ASSERT_TRUE(pStick->push(find({"Rekordbox", "STICK_A", "Lists"})));
+    EXPECT_EQ(QStringList({"STICK_A", "Lists"}), pStick->labels());
+    EXPECT_EQ(QStringList({"Set 1", "Set 2"}), labelsOf(pStick->levelRows()));
+
+    // A click on the header of the open section = breadcrumb step 0.
+    m_pSections->activateHeader(1);
+    EXPECT_EQ(1, m_pSections->openSection());
+    EXPECT_EQ(0, pStick->depth());
+}
+
+TEST_F(DrillInSidebarSectionsTest, AHeaderOfAShrunkSectionOpensIt) {
+    m_pSections->open(0);
+    ASSERT_EQ(0, m_pSections->openSection());
+
+    m_pSections->activateHeader(1);
+
+    EXPECT_EQ(1, m_pSections->openSection());
+}
+
+TEST_F(DrillInSidebarSectionsTest, ALabelChangeOfAStickRowChangesItsHeader) {
+    QSignalSpy changed(m_pSections.get(), &SidebarSections::sectionsChanged);
+
+    m_pModel->setData(find({"Rekordbox", "STICK_A"}), QStringLiteral("DJ BAG"), Qt::DisplayRole);
+
+    EXPECT_GE(changed.count(), 1);
+    EXPECT_EQ(QStringLiteral("DJ BAG"), m_pSections->label(1));
+}
+
+TEST_F(DrillInSidebarSectionsTest, AnOpenStickSectionSurvivesAModelReset) {
+    m_pSections->open(1);
+    ASSERT_NE(nullptr, m_pSections->breadcrumb(1));
+    ASSERT_TRUE(m_pSections->breadcrumb(1)->push(find({"Rekordbox", "STICK_A", "Lists"})));
+
+    m_pModel->setRootItem(buildSticksTree(true));
+
+    ASSERT_EQ(2, m_pSections->count());
+    EXPECT_EQ(1, m_pSections->openSection());
+    EXPECT_EQ(find({"Rekordbox", "STICK_A"}), m_pSections->rootIndex(1));
+    ASSERT_NE(nullptr, m_pSections->breadcrumb(1));
+    EXPECT_EQ(QStringList({"STICK_A", "Lists"}), m_pSections->breadcrumb(1)->labels());
+    EXPECT_EQ(find({"Rekordbox", "STICK_A", "Lists"}), m_pSections->breadcrumb(1)->levelParent());
+}
+
+TEST_F(DrillInSidebarSectionsTest, SelectingAnItemOpensItsSectionAndLevel) {
+    QSignalSpy selected(m_pSections.get(), &SidebarSections::selectionChanged);
+
+    ASSERT_TRUE(m_pSections->selectIndex(find({"Rekordbox", "STICK_A", "Lists", "Set 2"})));
+
+    EXPECT_GE(selected.count(), 1);
+    EXPECT_EQ(1, m_pSections->openSection());
+    ASSERT_NE(nullptr, m_pSections->breadcrumb(1));
+    EXPECT_EQ(QStringList({"STICK_A", "Lists"}), m_pSections->breadcrumb(1)->labels());
+    EXPECT_EQ(find({"Rekordbox", "STICK_A", "Lists", "Set 2"}), m_pSections->selectedIndex());
+    EXPECT_EQ(1, m_pSections->selectedRow());
+}
+
+TEST_F(DrillInSidebarSectionsTest, ALibraryItemSelectedFromCodeIsSelectedInItsLevel) {
+    // A feature selects a new playlist (featureSelect -> selectIndex).
+    ASSERT_TRUE(m_pSections->selectIndex(find({"Playlists", "Warmup"})));
+
+    EXPECT_EQ(0, m_pSections->openSection());
+    EXPECT_EQ(QStringList({"Library", "Playlists"}), m_pSections->breadcrumb(0)->labels());
+    EXPECT_EQ(1, m_pSections->selectedRow());
+}
+
+TEST_F(DrillInSidebarSectionsTest, TheSelectionIsFoundAgainAfterAModelReset) {
+    ASSERT_TRUE(m_pSections->selectIndex(find({"Playlists", "Warmup"})));
+    ASSERT_EQ(1, m_pSections->selectedRow());
+
+    m_pModel->setRootItem(buildSticksTree(true));
+
+    EXPECT_EQ(0, m_pSections->openSection());
+    EXPECT_EQ(find({"Playlists", "Warmup"}), m_pSections->selectedIndex());
+    EXPECT_EQ(0, m_pSections->selectedRow());
+}
+
+TEST_F(DrillInSidebarSectionsTest, AnItemOfNoSectionIsNotSelected) {
+    EXPECT_FALSE(m_pSections->selectIndex(find({"Rekordbox"})));
+    EXPECT_EQ(-1, m_pSections->openSection());
+    EXPECT_FALSE(m_pSections->selectedIndex().isValid());
+}
+
+TEST_F(DrillInSidebarTest, AnItemRootedBreadcrumbFindsItsRootAgainAfterTheTreeIsRebuilt) {
+    SidebarBreadcrumb crumb(m_pModel.get(), QStringLiteral("STICK"), testKey);
+    crumb.setRootIndex(find({"Playlists", "Folder A"}));
+    ASSERT_TRUE(crumb.push(find({"Playlists", "Folder A", "Folder Deep"})));
+
+    m_pModel->setRootItem(buildTree(true));
+
+    EXPECT_EQ(QStringList({"STICK", "Folder Deep"}), crumb.labels());
+    EXPECT_EQ(find({"Playlists", "Folder A2", "Folder Deep"}), crumb.levelParent());
+    EXPECT_EQ(QStringList({"Deep 1"}), labelsOf(crumb.levelRows()));
+}
+
+TEST(DrillInSidebarKeyTest, AStickRowKeyIsItsRootAndTextDataIsTheKey) {
+    EXPECT_EQ(QStringLiteral("E:/"),
+            SidebarPath::keyFromItemData(
+                    QVariant(QStringList{QStringLiteral("E:/"), kStickMarker})));
+    EXPECT_EQ(QStringLiteral("E:/"),
+            SidebarPath::keyFromItemData(QVariant(QVariantList{
+                    QStringLiteral("E:/"), kStickMarker})));
+    EXPECT_EQ(QStringLiteral("node:4"),
+            SidebarPath::keyFromItemData(QVariant(QStringLiteral("node:4"))));
+    EXPECT_EQ(QStringLiteral("12"), SidebarPath::keyFromItemData(QVariant(12)));
+    EXPECT_TRUE(SidebarPath::keyFromItemData(QVariant()).isEmpty());
+}
+
+// ---------------------------------------------------------------------------
+// Stick label (volume name, else drive letter)
+
+TEST(DrillInSidebarStickLabelTest, TheVolumeNameIsTheLabel) {
+    EXPECT_EQ(QStringLiteral("DJ BAG"),
+            mixxx::rekordbox::stickLabel(QStringLiteral("E:/"), QStringLiteral("DJ BAG")));
+    EXPECT_EQ(QStringLiteral("DJ BAG"),
+            mixxx::rekordbox::stickLabel(QStringLiteral("E:/"), QStringLiteral(" DJ BAG ")));
+}
+
+TEST(DrillInSidebarStickLabelTest, NoVolumeNameGivesTheDriveLetter) {
+    EXPECT_EQ(QStringLiteral("E:"),
+            mixxx::rekordbox::stickLabel(QStringLiteral("E:/"), QString()));
+    EXPECT_EQ(QStringLiteral("E:"),
+            mixxx::rekordbox::stickLabel(QStringLiteral("E:/"), QStringLiteral("  ")));
+}
+
+TEST(DrillInSidebarStickLabelTest, NoVolumeNameGivesTheFolderNameOfAFolderRoot) {
+    EXPECT_EQ(QStringLiteral("STICK1"),
+            mixxx::rekordbox::stickLabel(QStringLiteral("/media/dj/STICK1"), QString()));
+}
+// End of AI-generated text.
+
+// ---------------------------------------------------------------------------
 // Sidebar style preference
 
 TEST(DrillInSidebarStyleTest, DrillInTextSelectsTheDrillInSidebar) {
@@ -507,6 +795,108 @@ TEST(DrillInSidebarStyleTest, TheKeyIsLibrarySidebarStyle) {
     EXPECT_EQ(QStringLiteral("[Library]"), kSidebarStyleConfigKey.group);
     EXPECT_EQ(QStringLiteral("sidebar_style"), kSidebarStyleConfigKey.item);
 }
+
+
+// AI-generated (Claude Code). Start of AI-generated text.
+TEST(DrillInSidebarStyleTest, TheSlideTakes150MsOrNothing) {
+    using namespace mixxx::library;
+    EXPECT_EQ(150, sidebarSlideDurationMs(true));
+    EXPECT_EQ(0, sidebarSlideDurationMs(false));
+    EXPECT_EQ(QStringLiteral("[Library]"), kSidebarSlideConfigKey.group);
+    EXPECT_EQ(QStringLiteral("sidebar_slide"), kSidebarSlideConfigKey.item);
+}
+
+// The LateNight style sheets must parse: Qt drops a whole style sheet that
+// does not parse, and the skin then shows white, unstyled widgets.
+QStringList s_styleWarnings;
+QtMessageHandler s_previousHandler = nullptr;
+
+void collectStyleWarnings(QtMsgType type, const QMessageLogContext& context, const QString& text) {
+    if (text.contains(QStringLiteral("Could not parse"))) {
+        s_styleWarnings.append(text);
+    }
+    if (s_previousHandler) {
+        s_previousHandler(type, context, text);
+    }
+}
+
+class DrillInSidebarSkinTest : public MixxxTest,
+                               public ::testing::WithParamInterface<const char*> {};
+
+TEST_P(DrillInSidebarSkinTest, LateNightStyleSheetParses) {
+    const QString path = config()->getResourcePath() + QStringLiteral("skins/") +
+            QString::fromUtf8(GetParam());
+    QFile file(path);
+    ASSERT_TRUE(file.open(QIODevice::ReadOnly | QIODevice::Text)) << path.toStdString();
+    const QString styleSheet = QString::fromUtf8(file.readAll());
+
+    s_styleWarnings.clear();
+    s_previousHandler = qInstallMessageHandler(collectStyleWarnings);
+    {
+        QWidget widget;
+        widget.setObjectName(QStringLiteral("DrillSidebar"));
+        auto* pList = new QListView(&widget);
+        pList->setObjectName(QStringLiteral("SidebarLevelList"));
+        widget.setStyleSheet(styleSheet);
+        widget.ensurePolished();
+        pList->ensurePolished();
+    }
+    qInstallMessageHandler(s_previousHandler);
+    s_previousHandler = nullptr;
+
+    EXPECT_TRUE(s_styleWarnings.isEmpty()) << s_styleWarnings.join('\n').toStdString();
+}
+
+// The live check of slice 1 showed a white, unstyled skin: the log said
+// "Could not parse stylesheet of object WWidgetGroup Mixxx". The app was
+// started with --resource-path in Windows form (backslashes), and the skin
+// puts that path into every url(skins:...) of the style sheet.
+QStringList parseWarningsOf(const QString& styleSheet) {
+    s_styleWarnings.clear();
+    s_previousHandler = qInstallMessageHandler(collectStyleWarnings);
+    {
+        QWidget widget;
+        auto* pList = new QListView(&widget);
+        pList->setObjectName(QStringLiteral("SidebarLevelList"));
+        widget.setStyleSheet(styleSheet);
+        widget.ensurePolished();
+        pList->ensurePolished();
+    }
+    qInstallMessageHandler(s_previousHandler);
+    s_previousHandler = nullptr;
+    return s_styleWarnings;
+}
+
+const QString kUrlStyle = QStringLiteral(
+        "#SidebarLevelList { image: url(skins:LateNight/palemoon/icon.svg); }\n"
+        "#SidebarLevelList::item { image: url(skin:/icon.svg); }\n");
+
+TEST(DrillInSidebarSkinUrlTest, AStyleUrlWithBackslashesDoesNotParse) {
+    // Shows the cause: the raw replacement with a Windows path.
+    QString style = kUrlStyle;
+    style.replace(QStringLiteral("url(skins:"),
+            QStringLiteral("url(Z:\\Development\\ips-ux\\tools\\mix_two_e\\res\\/skins/"));
+    EXPECT_FALSE(parseWarningsOf(style).isEmpty());
+}
+
+TEST(DrillInSidebarSkinUrlTest, AbsoluteStyleUrlsUseForwardSlashesAndParse) {
+    const QString style = LegacySkinParser::absoluteStyleUrls(kUrlStyle,
+            QStringLiteral("Z:\\Development\\ips-ux\\tools\\mix_two_e\\res\\/"),
+            QStringLiteral("Z:\\Development\\ips-ux\\tools\\mix_two_e\\res\\skins\\LateNight"));
+    EXPECT_TRUE(style.contains(QStringLiteral(
+            "url(Z:/Development/ips-ux/tools/mix_two_e/res/skins/LateNight/palemoon/icon.svg)")))
+            << style.toStdString();
+    EXPECT_FALSE(style.contains(QLatin1Char('\\'))) << style.toStdString();
+    EXPECT_TRUE(parseWarningsOf(style).isEmpty());
+}
+
+INSTANTIATE_TEST_SUITE_P(LateNight,
+        DrillInSidebarSkinTest,
+        ::testing::Values("LateNight/style.qss",
+                "LateNight/style_palemoon.qss",
+                "LateNight/style_classic.qss",
+                "default-menu-styles-windows.qss"));
+// End of AI-generated text.
 
 } // namespace
 

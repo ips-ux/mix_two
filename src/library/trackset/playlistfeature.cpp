@@ -732,6 +732,11 @@ void PlaylistFeature::slotCreateFolder() {
     const QModelIndex index = indexFromFolderId(folderId);
     if (m_pSidebarWidget && index.isValid()) {
         m_pSidebarWidget->selectChildIndex(index, false);
+    } else if (index.isValid()) {
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // The drill-in sidebar (no tree widget).
+        emit featureSelect(this, index);
+        // End of AI-generated text.
     }
 }
 

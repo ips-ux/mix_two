@@ -41,7 +41,16 @@ SidebarBreadcrumb::SidebarBreadcrumb(
 
 void SidebarBreadcrumb::setRootIndex(const QModelIndex& rootIndex) {
     m_rootIndex = rootIndex;
+    m_rootPath = SidebarPath::fromIndex(rootIndex, QModelIndex(), m_keyFunction);
     m_steps.clear();
+    emit changed();
+}
+
+void SidebarBreadcrumb::setRootLabel(const QString& rootLabel) {
+    if (m_rootLabel == rootLabel) {
+        return;
+    }
+    m_rootLabel = rootLabel;
     emit changed();
 }
 
@@ -51,6 +60,15 @@ void SidebarBreadcrumb::setFirstLevel(
     m_moreLabel = moreLabel;
     m_steps.clear();
     emit changed();
+}
+
+void SidebarBreadcrumb::setHiddenKeys(const QStringList& hiddenKeys) {
+    m_hiddenKeys = hiddenKeys;
+    emit changed();
+}
+
+bool SidebarBreadcrumb::isHidden(const QModelIndex& index) const {
+    return !m_hiddenKeys.isEmpty() && m_hiddenKeys.contains(m_keyFunction(index));
 }
 
 bool SidebarBreadcrumb::hasFirstLevel() const {
@@ -144,7 +162,7 @@ QList<QPersistentModelIndex> SidebarBreadcrumb::levelRows() const {
         QList<QPersistentModelIndex> rows;
         const QList<QPersistentModelIndex> children = childrenOf(m_rootIndex);
         for (const auto& child : children) {
-            if (!isPrimary(child)) {
+            if (!isPrimary(child) && !isHidden(child)) {
                 rows.append(child);
             }
         }
@@ -212,7 +230,7 @@ void SidebarBreadcrumb::setPath(const QModelIndex& index) {
         chain.prepend(item);
         item = SidebarPath::parentOf(item);
     }
-    if (item != m_rootIndex || chain.isEmpty()) {
+    if (item != m_rootIndex || chain.isEmpty() || isHidden(chain.first())) {
         return;
     }
     const bool topIsBehindMore = hasFirstLevel() && !isPrimary(chain.first());
@@ -262,10 +280,30 @@ void SidebarBreadcrumb::restorePath(const SidebarPath& path) {
 }
 
 void SidebarBreadcrumb::slotModelAboutToBeReset() {
+    if (!m_rootPath.isEmpty() && m_rootIndex.isValid()) {
+        // Rows above the root can have moved since setRootIndex().
+        m_rootPath = SidebarPath::fromIndex(m_rootIndex, QModelIndex(), m_keyFunction);
+    }
     m_pathBeforeReset = path();
 }
 
 void SidebarBreadcrumb::slotModelReset() {
+    if (!m_rootPath.isEmpty()) {
+        // An item root: find it again; all of its path must exist.
+        int depth = 0;
+        const QModelIndex root = m_rootPath.resolve(
+                *m_pModel, QModelIndex(), m_keyFunction, &depth);
+        if (depth != m_rootPath.depth() || !root.isValid()) {
+            m_rootIndex = QPersistentModelIndex();
+            m_steps.clear();
+            m_pathBeforeReset = SidebarPath();
+            emit changed();
+            emit rootLost();
+            return;
+        }
+        m_rootIndex = root;
+        m_rootPath = SidebarPath::fromIndex(root, QModelIndex(), m_keyFunction);
+    }
     restorePath(m_pathBeforeReset);
     m_pathBeforeReset = SidebarPath();
     emit changed();
@@ -280,6 +318,14 @@ void SidebarBreadcrumb::slotRowsInserted(const QModelIndex& parent) {
 }
 
 void SidebarBreadcrumb::slotRowsRemoved(const QModelIndex& parent) {
+    if (!m_rootPath.isEmpty() && !m_rootIndex.isValid()) {
+        // The item root itself was removed.
+        m_rootPath = SidebarPath();
+        m_steps.clear();
+        emit changed();
+        emit rootLost();
+        return;
+    }
     // Keep the steps before the first step whose item is gone.
     for (int i = 0; i < m_steps.size(); ++i) {
         if (!m_steps[i].isMore && !m_steps[i].index.isValid()) {
