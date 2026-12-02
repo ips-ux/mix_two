@@ -340,7 +340,11 @@ void insertDeviceTrack(
         const QString& device,
         int audioFilesCount) {
     const int rbID = track.rbId;
-    QString anlzPath = devicePath + track.analyzePath;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The root of a drive ends with '/' ("E:/") and the paths of the stick
+    // start with '/': the join gives one '/'.
+    QString anlzPath = mixxx::rekordbox::dlpStickFilePath(devicePath, track.analyzePath);
+    // End of AI-generated text.
     // AI-generated (Claude Code). Start of AI-generated text.
     // A stick can have the USBANLZ folders in any letter case. The search
     // runs only when the path of the database does not exist.
@@ -360,7 +364,7 @@ void insertDeviceTrack(
     query.bindValue(":genre", track.genre);
     query.bindValue(":year", track.year);
     query.bindValue(":duration", track.duration);
-    query.bindValue(":location", QString(devicePath + track.filePath));
+    query.bindValue(":location", mixxx::rekordbox::dlpStickFilePath(devicePath, track.filePath));
     query.bindValue(":rating", track.rating);
     query.bindValue(":comment", track.comment);
     query.bindValue(":tracknumber", track.trackNumber);
@@ -2483,7 +2487,8 @@ void RekordboxFeature::continueStickUpdate(const QString& root,
     pWatcher->setFuture(QtConcurrent::run([root, toCopy, copyFolder] {
         QHash<QString, QString> copies;
         for (const QString& stickPath : toCopy) {
-            const QString copy = copyFromStick(root + stickPath, copyFolder);
+            const QString copy = copyFromStick(
+                    mixxx::rekordbox::dlpStickFilePath(root, stickPath), copyFolder);
             if (!copy.isEmpty()) {
                 copies.insert(stickPath, copy);
             }
