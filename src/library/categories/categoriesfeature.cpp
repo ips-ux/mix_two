@@ -99,9 +99,38 @@ TreeItemModel* CategoriesFeature::sidebarModel() const {
     return m_pSidebarModel;
 }
 
-DrillFilter CategoriesFeature::drillFilterOf(const QModelIndex& index) const {
+QModelIndex CategoriesFeature::sourceIndexOf(const QModelIndex& index) const {
+    if (!index.isValid()) {
+        return QModelIndex();
+    }
+    if (index.model() == m_pSidebarModel) {
+        return index;
+    }
+    // An index of the SidebarModel (the widget and the knob use it): its
+    // internal pointer is the tree item. The feature root of the SidebarModel
+    // has the SidebarModel as its pointer.
+    if (index.internalPointer() == static_cast<const void*>(index.model())) {
+        return QModelIndex();
+    }
+    const auto* pItem = static_cast<const TreeItem*>(index.internalPointer());
+    if (!pItem || pItem->feature() != this) {
+        return QModelIndex();
+    }
+    QList<int> rows;
+    for (; pItem && pItem->hasParent(); pItem = pItem->parent()) {
+        rows.prepend(pItem->parentRow());
+    }
+    QModelIndex source;
+    for (int row : std::as_const(rows)) {
+        source = m_pSidebarModel->index(row, 0, source);
+    }
+    return source;
+}
+
+DrillFilter CategoriesFeature::drillFilterOf(const QModelIndex& anyIndex) const {
     DrillFilter filter;
-    if (!index.isValid() || index.model() != m_pSidebarModel) {
+    const QModelIndex index = sourceIndexOf(anyIndex);
+    if (!index.isValid()) {
         return filter;
     }
     const QList<const TreeItem*> chain = chainOf(m_pSidebarModel->getItem(index));
@@ -121,9 +150,11 @@ void CategoriesFeature::activate() {
     emit enableCoverArtDisplay(false);
 }
 
-void CategoriesFeature::activateChild(const QModelIndex& index) {
-    if (!index.isValid() || index.model() != m_pSidebarModel ||
-            !(m_pSidebarModel->flags(index) & Qt::ItemIsEnabled)) {
+void CategoriesFeature::activateChild(const QModelIndex& anyIndex) {
+    // The widget gives an index of the SidebarModel, the tests one of the
+    // feature model: both go to the item of the feature model.
+    const QModelIndex index = sourceIndexOf(anyIndex);
+    if (!index.isValid() || !(m_pSidebarModel->flags(index) & Qt::ItemIsEnabled)) {
         return;
     }
     const QList<const TreeItem*> chain = chainOf(m_pSidebarModel->getItem(index));

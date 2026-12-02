@@ -22,6 +22,11 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Categories page and dialogs: fixes
+
+A click, a double click or a push on the knob on Artist, Album or Genre
+now opens the list of values. Before, the row was only selected.
+
 ### Warning before an export: My Tag changes
 
 The warning before an export now also finds My Tag changes on the stick.

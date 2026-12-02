@@ -53,8 +53,12 @@ class CategoriesFeature final : public LibraryFeature {
     TreeItemModel* sidebarModel() const override;
 
     /// The drill filter of an item of the sidebar model: one step per value
-    /// from the category down to the item (empty for a category).
+    /// from the category down to the item (empty for a category). The index
+    /// can be of the feature model or of the SidebarModel that shows it.
     DrillFilter drillFilterOf(const QModelIndex& index) const;
+    /// The index of the feature model for an index of the feature model or
+    /// of a SidebarModel that shows this feature (invalid for another item).
+    QModelIndex sourceIndexOf(const QModelIndex& index) const;
     /// The drill filter of the item that was activated last.
     DrillFilter currentDrillFilter() const {
         return m_currentFilter;
