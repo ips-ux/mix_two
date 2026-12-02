@@ -11,10 +11,12 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QMap>
+#include <QSignalSpy>
 #include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QThread>
 #include <QTimer>
+#include <QToolButton>
 #include <QtEndian>
 #include <tuple>
 
@@ -24,12 +26,14 @@
 #include "library/rekordbox/devicelibraryplusdb.h"
 #include "library/rekordbox/rekordboxfeature.h"
 #include "library/rekordbox/stickwatcher.h"
+#include "library/sidebarmodel.h"
 #include "library/trackcollection.h"
 #include "library/treeitem.h"
 #include "library/trackcollectionmanager.h"
 #include "test/mixxxtest.h"
 #include "util/cmdlineargs.h"
 #include "util/versionstore.h"
+#include "widget/wdrillsidebar.h"
 
 namespace mixxx::rekordbox {
 namespace {
@@ -993,6 +997,69 @@ TEST_F(StickWatcherFeature, SelectingTracksOfAStickAddsNothingToTheLibrary) {
     EXPECT_EQ(shown->getTrackForSelection(index), loaded);
     EXPECT_EQ(shown->getTrackIdForSelection(index), loaded->getId());
     EXPECT_EQ(libraryCount(), before + 1);
+}
+
+// A right-click on the header of a stick in the drill-in sidebar gives the
+// feature the stick item, as the tree sidebar does: Update from stick shows.
+// A right-click on an item of the stick gives the feature that item.
+TEST_F(StickWatcherFeature, TheDrillInSidebarGivesTheStickMenuOnItsHeaderAndItems) {
+    QTemporaryDir stick;
+    ASSERT_TRUE(stick.isValid());
+    const QDir root(stick.path());
+    ASSERT_TRUE(writePlusLibrary(root, threePlusTracks(), true));
+    auto* feature = this->feature();
+    ASSERT_NE(feature, nullptr);
+    ASSERT_NE(openStick(feature, root), nullptr);
+
+    SidebarModel sidebarModel;
+    sidebarModel.addLibraryFeature(feature);
+    WDrillSidebar sidebar;
+    sidebar.setSidebarModel(&sidebarModel);
+    sidebar.setSlideDurationMs(0);
+    sidebar.resize(300, 600);
+    sidebar.show();
+    QCoreApplication::processEvents();
+    QSignalSpy rightClicked(&sidebar, &WDrillSidebar::rightClicked);
+
+    QToolButton* pHeader = nullptr;
+    const auto headers =
+            sidebar.findChildren<QToolButton*>(QStringLiteral("SidebarSectionHeader"));
+    for (auto* pButton : headers) {
+        if (!pButton->toolTip().isEmpty() && QDir(pButton->toolTip()) == root) {
+            pHeader = pButton;
+        }
+    }
+    ASSERT_NE(pHeader, nullptr);
+    EXPECT_EQ(pHeader->contextMenuPolicy(), Qt::CustomContextMenu);
+    emit pHeader->customContextMenuRequested(QPoint(2, 2));
+    ASSERT_EQ(rightClicked.count(), 1);
+    const auto stickIndex = rightClicked.at(0).at(1).value<QModelIndex>();
+    EXPECT_EQ(QDir(updateFromStickRoot(feature, stickIndex)), root);
+    EXPECT_FALSE(deleteMenuState(feature, stickIndex).visible);
+
+    // An item of the stick in the open list: the feature gets the playlist.
+    pHeader->click();
+    QCoreApplication::processEvents();
+    QListView* pList = sidebar.listView();
+    ASSERT_NE(pList, nullptr);
+    int listRow = -1;
+    for (int row = 0; row < pList->model()->rowCount(); ++row) {
+        if (pList->model()->index(row, 0).data().toString() == QStringLiteral("Top list")) {
+            listRow = row;
+        }
+    }
+    ASSERT_GE(listRow, 0);
+    const QPoint pos = pList->visualRect(pList->model()->index(listRow, 0)).center();
+    QContextMenuEvent event(
+            QContextMenuEvent::Mouse, pos, pList->viewport()->mapToGlobal(pos));
+    QCoreApplication::sendEvent(pList->viewport(), &event);
+    ASSERT_EQ(rightClicked.count(), 2);
+    const auto listIndex = rightClicked.at(1).at(1).value<QModelIndex>();
+    EXPECT_EQ(listIndex.data().toString(), QStringLiteral("Top list"));
+    const auto state = deleteMenuState(feature, listIndex);
+    EXPECT_TRUE(state.visible);
+    EXPECT_TRUE(state.enabled);
+    EXPECT_TRUE(updateFromStickRoot(feature, listIndex).isEmpty());
 }
 // End of AI-generated text.
 

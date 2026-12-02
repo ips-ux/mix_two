@@ -825,6 +825,25 @@ void WDrillSidebar::slotSectionsChanged() {
             pSection->pHeader->setToolButtonStyle(Qt::ToolButtonTextOnly);
             pSection->pHeader->setFocusPolicy(Qt::NoFocus);
             pSection->pHeader->setCursor(Qt::PointingHandCursor);
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // A right-click on a stick header gives the feature the stick
+            // item, as the tree sidebar does: the feature shows its menu
+            // (Update from stick). The Library header has none.
+            pSection->pHeader->setContextMenuPolicy(Qt::CustomContextMenu);
+            connect(pSection->pHeader,
+                    &QToolButton::customContextMenuRequested,
+                    this,
+                    [this, pSection](const QPoint& pos) {
+                        if (pSection->isLibrary || !m_pSections) {
+                            return;
+                        }
+                        const QModelIndex root =
+                                m_pSections->rootIndex(indexOfSection(pSection));
+                        if (root.isValid()) {
+                            emit rightClicked(pSection->pHeader->mapToGlobal(pos), root);
+                        }
+                    });
+            // End of AI-generated text.
             pSection->pBody = new QWidget(this);
             pSection->pBody->setObjectName(QStringLiteral("SidebarSectionBody"));
             pSection->pBody->setMinimumHeight(0);

@@ -22,6 +22,23 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Stick menu in the drill-in sidebar
+
+Right-click the header of a stick in the drill-in sidebar to open the stick
+menu, with Update from stick. Right-click a list of the stick to open its
+menu, with Delete from stick.
+
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Browsing a stick
+
+When you select tracks in a stick list, Mix Two does not add them to your
+library. A track goes into the library only when you load it to a deck.
+
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Browsing a stick
 
 When you select tracks in a stick list, Mix Two does not add them to your
