@@ -3720,10 +3720,14 @@ WPushButton#HudDeckBadgeOff:hover {
 
 /* AI-generated (Claude Code). Start of AI-generated text. */
 /* Mix Two: the dialogs of the library that have a parent in the skin:
-   Update from stick, Confirm Deletion, Export to a USB stick. */
+   Update from stick, Confirm Deletion, Export to a USB stick, Create New
+   Playlist and the message boxes of the stick view. */
 #DlgStickUpdate,
 #DlgDeviceExport,
-QMessageBox#ConfirmDeletion {
+QMessageBox#ConfirmDeletion,
+QInputDialog#CreatePlaylist,
+QMessageBox#CreatePlaylist,
+QMessageBox#RekordboxInfo {
   background-color: #151517;
   color: #ddd;
 }
@@ -3731,7 +3735,10 @@ QMessageBox#ConfirmDeletion {
 #DlgDeviceExport QLabel,
 #DlgDeviceExport QCheckBox,
 #DlgDeviceExport QRadioButton,
-QMessageBox#ConfirmDeletion QLabel {
+QMessageBox#ConfirmDeletion QLabel,
+QInputDialog#CreatePlaylist QLabel,
+QMessageBox#CreatePlaylist QLabel,
+QMessageBox#RekordboxInfo QLabel {
   background-color: transparent;
   color: #ddd;
 }
@@ -3751,6 +3758,7 @@ QMessageBox#ConfirmDeletion QLabel {
   left: 6px;
   padding: 0px 3px;
 }
+QInputDialog#CreatePlaylist QLineEdit,
 #DlgStickUpdate QTreeWidget,
 #DlgDeviceExport QListWidget,
 #DlgDeviceExport QComboBox,
@@ -3774,7 +3782,10 @@ QMessageBox#ConfirmDeletion QLabel {
 }
 #DlgStickUpdate QPushButton,
 #DlgDeviceExport QPushButton,
-QMessageBox#ConfirmDeletion QPushButton {
+QMessageBox#ConfirmDeletion QPushButton,
+QInputDialog#CreatePlaylist QPushButton,
+QMessageBox#CreatePlaylist QPushButton,
+QMessageBox#RekordboxInfo QPushButton {
   background-color: #2a2a2a;
   color: #ddd;
   border: 1px solid #444;
@@ -3784,22 +3795,34 @@ QMessageBox#ConfirmDeletion QPushButton {
 }
 #DlgStickUpdate QPushButton:hover,
 #DlgDeviceExport QPushButton:hover,
-QMessageBox#ConfirmDeletion QPushButton:hover {
+QMessageBox#ConfirmDeletion QPushButton:hover,
+QInputDialog#CreatePlaylist QPushButton:hover,
+QMessageBox#CreatePlaylist QPushButton:hover,
+QMessageBox#RekordboxInfo QPushButton:hover {
   border-color: #8a6a12;
 }
 #DlgStickUpdate QPushButton:pressed,
 #DlgDeviceExport QPushButton:pressed,
-QMessageBox#ConfirmDeletion QPushButton:pressed {
+QMessageBox#ConfirmDeletion QPushButton:pressed,
+QInputDialog#CreatePlaylist QPushButton:pressed,
+QMessageBox#CreatePlaylist QPushButton:pressed,
+QMessageBox#RekordboxInfo QPushButton:pressed {
   background-color: #5E4507;
 }
 #DlgStickUpdate QPushButton:default,
 #DlgDeviceExport QPushButton:default,
-QMessageBox#ConfirmDeletion QPushButton:default {
+QMessageBox#ConfirmDeletion QPushButton:default,
+QInputDialog#CreatePlaylist QPushButton:default,
+QMessageBox#CreatePlaylist QPushButton:default,
+QMessageBox#RekordboxInfo QPushButton:default {
   border-color: #8a6a12;
 }
 #DlgStickUpdate QPushButton:disabled,
 #DlgDeviceExport QPushButton:disabled,
-QMessageBox#ConfirmDeletion QPushButton:disabled {
+QMessageBox#ConfirmDeletion QPushButton:disabled,
+QInputDialog#CreatePlaylist QPushButton:disabled,
+QMessageBox#CreatePlaylist QPushButton:disabled,
+QMessageBox#RekordboxInfo QPushButton:disabled {
   color: #666;
   border-color: #333;
 }

@@ -567,29 +567,37 @@ void BasePlaylistFeature::slotCreatePlaylist() {
     QString name;
     bool validNameGiven = false;
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The dialogs have a parent in the skin and an object name, so the skin
+    // gives them its colours.
+    QWidget* pParent = menuParent(m_pSidebarWidget);
+    const auto warn = [pParent](const QString& text) {
+        QMessageBox box(QMessageBox::Warning,
+                tr("Playlist Creation Failed"),
+                text,
+                QMessageBox::Ok,
+                pParent);
+        box.setObjectName(QStringLiteral("CreatePlaylist"));
+        box.exec();
+    };
+    // End of AI-generated text.
     while (!validNameGiven) {
-        bool ok = false;
-        name = QInputDialog::getText(nullptr,
-                tr("Create New Playlist"),
-                tr("Enter name for new playlist:"),
-                QLineEdit::Normal,
-                tr("Untitled Playlist"),
-                &ok)
-                       .trimmed();
-        if (!ok) {
+        QInputDialog dialog(pParent);
+        dialog.setObjectName(QStringLiteral("CreatePlaylist"));
+        dialog.setWindowTitle(tr("Create New Playlist"));
+        dialog.setLabelText(tr("Enter name for new playlist:"));
+        dialog.setTextValue(tr("Untitled Playlist"));
+        if (dialog.exec() != QDialog::Accepted) {
             return;
         }
+        name = dialog.textValue().trimmed();
 
         int existingId = m_playlistDao.getPlaylistIdFromName(name);
 
         if (existingId != kInvalidPlaylistId) {
-            QMessageBox::warning(nullptr,
-                    tr("Playlist Creation Failed"),
-                    tr("A playlist by that name already exists."));
+            warn(tr("A playlist by that name already exists."));
         } else if (name.isEmpty()) {
-            QMessageBox::warning(nullptr,
-                    tr("Playlist Creation Failed"),
-                    tr("A playlist cannot have a blank name."));
+            warn(tr("A playlist cannot have a blank name."));
         } else {
             validNameGiven = true;
         }

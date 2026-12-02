@@ -72,6 +72,27 @@
 namespace {
 
 // AI-generated (Claude Code). Start of AI-generated text.
+/// The object name of the message boxes of the stick view: the skin gives
+/// them its dark colours, as the other dialogs of the library.
+const QString kStickBoxName = QStringLiteral("RekordboxInfo");
+
+/// A modal message box of the stick view with the object name of the skin.
+QMessageBox::StandardButton stickBox(QWidget* pParent,
+        QMessageBox::Icon icon,
+        const QString& title,
+        const QString& text,
+        QMessageBox::StandardButtons buttons = QMessageBox::Ok,
+        QMessageBox::StandardButton defaultButton = QMessageBox::NoButton) {
+    QMessageBox box(icon, title, text, buttons, pParent);
+    box.setObjectName(kStickBoxName);
+    if (defaultButton != QMessageBox::NoButton) {
+        box.setDefaultButton(defaultButton);
+    }
+    return static_cast<QMessageBox::StandardButton>(box.exec());
+}
+// End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
 // A Windows drive letter can arrive before its filesystem is ready: after an
 // arrival event, try for about three seconds.
 #if defined(Q_OS_WIN)
@@ -2267,7 +2288,8 @@ void RekordboxFeature::slotDeleteFromStick() {
     const QString label = device->getLabel();
 
     // Question 1, on the GUI thread. The audio has its own thread.
-    if (QMessageBox::question(m_pLibraryWidget,
+    if (stickBox(m_pLibraryWidget,
+                QMessageBox::Question,
                 tr("Delete from stick"),
                 tr("Delete the playlist \"%1\" from the stick? Mix Two also deletes "
                    "the tracks that no other list on the stick uses.")
@@ -2316,6 +2338,7 @@ void RekordboxFeature::continueStickDelete(const StickDeleteRequest& request,
         // Not modal: the library stays usable.
         auto* pBox = new QMessageBox(
                 icon, tr("Delete from stick"), text, QMessageBox::Ok, m_pLibraryWidget);
+        pBox->setObjectName(kStickBoxName);
         pBox->setAttribute(Qt::WA_DeleteOnClose);
         pBox->setModal(false);
         pBox->show();
@@ -2346,6 +2369,7 @@ void RekordboxFeature::continueStickDelete(const StickDeleteRequest& request,
                         count),
                 QMessageBox::NoButton,
                 m_pLibraryWidget);
+        box.setObjectName(kStickBoxName);
         QStringList lines = notInLibrary.mid(0, kMaxTracksInQuestion);
         if (count > kMaxTracksInQuestion) {
             lines.append(tr("%n more track(s)", nullptr, count - kMaxTracksInQuestion));
@@ -2612,7 +2636,7 @@ void RekordboxFeature::continueStickUpdate(const QString& root,
     using namespace mixxx::rekordbox;
     if (!scan.error.isEmpty()) {
         m_stickUpdateBusy = false;
-        QMessageBox::warning(m_pLibraryWidget, tr("Update from stick"), scan.error);
+        stickBox(m_pLibraryWidget, QMessageBox::Warning, tr("Update from stick"), scan.error);
         return;
     }
     QList<StickUpdateItem> items = stickUpdateItems(scan.diff, scan.histories);
@@ -2623,7 +2647,7 @@ void RekordboxFeature::continueStickUpdate(const QString& root,
         // End of AI-generated text.
         // The library has what the stick has: no warning at the next export.
         recordStickUpdate(scan, StickUpdateChoice());
-        QMessageBox::information(m_pLibraryWidget, tr("Update from stick"), message);
+        stickBox(m_pLibraryWidget, QMessageBox::Information, tr("Update from stick"), message);
         return;
     }
     // A history that is a playlist already gets no tick at the start.
@@ -2815,6 +2839,7 @@ void RekordboxFeature::takeStickUpdate(const QString& label,
             message,
             QMessageBox::Ok,
             m_pLibraryWidget);
+    pBox->setObjectName(kStickBoxName);
     pBox->setAttribute(Qt::WA_DeleteOnClose);
     pBox->setModal(false);
     pBox->show();
@@ -2853,6 +2878,7 @@ void RekordboxFeature::showPlusReadError(const QString& root, const QString& rea
             text,
             QMessageBox::Ok,
             m_pLibraryWidget);
+    pBox->setObjectName(kStickBoxName);
     pBox->setAttribute(Qt::WA_DeleteOnClose);
     pBox->setModal(false);
     pBox->show();
@@ -2879,6 +2905,7 @@ void RekordboxFeature::offerLegacyStickUpdate(const QString& root) {
                     .arg(root),
             QMessageBox::Close,
             m_pLibraryWidget);
+    pBox->setObjectName(kStickBoxName);
     QPushButton* pUpdate = pBox->addButton(tr("Update stick..."), QMessageBox::ActionRole);
     pBox->setAttribute(Qt::WA_DeleteOnClose);
     pBox->setModal(false);
@@ -2911,6 +2938,7 @@ void RekordboxFeature::offerDeckSettings(const QString& root) {
                     .arg(stick.label),
             QMessageBox::Close,
             m_pLibraryWidget);
+    pBox->setObjectName(kStickBoxName);
     QPushButton* pGlobal =
             pBox->addButton(tr("Assign Global Deck Settings"), QMessageBox::ActionRole);
     QPushButton* pOwn =
@@ -2921,7 +2949,8 @@ void RekordboxFeature::offerDeckSettings(const QString& root) {
         QString error;
         if (!mixxx::rekordbox::assignGlobalDeckSettings(m_pConfig, stick, &error) &&
                 m_pLibraryWidget) {
-            QMessageBox::warning(m_pLibraryWidget,
+            stickBox(m_pLibraryWidget,
+                    QMessageBox::Warning,
                     tr("Deck Settings"),
                     tr("Mix Two cannot write the deck settings to the stick %1.")
                                     .arg(stick.label) +
@@ -2959,6 +2988,7 @@ void RekordboxFeature::updateLegacyStick(const QString& root) {
                 tr("Mix Two updated the stick %1 to Device Library Plus.").arg(root),
                 QMessageBox::Ok,
                 m_pLibraryWidget);
+        pNote->setObjectName(kStickBoxName);
         pNote->setAttribute(Qt::WA_DeleteOnClose);
         pNote->setModal(false);
         pNote->show();
