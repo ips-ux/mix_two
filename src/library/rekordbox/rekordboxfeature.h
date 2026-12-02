@@ -140,6 +140,10 @@ class RekordboxFeature : public BaseExternalLibraryFeature {
     /// older device library, with a button that starts the update. With
     /// "Stop asking in the future" set, it updates the stick at once.
     void offerLegacyStickUpdate(const QString& root);
+    /// Registers the stick for the deck settings page. When the stick has
+    /// no deck settings, it offers the global set or an own set, once for
+    /// each connection.
+    void offerDeckSettings(const QString& root);
     /// Runs the update questions, then reads the stick again.
     void updateLegacyStick(const QString& root);
     /// The root of the stick when the item is the item of a stick that has
@@ -185,6 +189,9 @@ class RekordboxFeature : public BaseExternalLibraryFeature {
     QHash<QString, QString> m_plusReadErrors;
     /// The connected sticks that got the notice of offerLegacyStickUpdate().
     QSet<QString> m_legacyUpdateOffers;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    QSet<QString> m_deckSettingsOffers;
+    // End of AI-generated text.
     QPointer<QWidget> m_pLibraryWidget;
     parented_ptr<QAction> m_pDeleteFromStickAction;
     /// True while a delete from a stick runs. Only one runs at a time.

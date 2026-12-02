@@ -22,6 +22,21 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Deck Settings page
+
+Preferences has a new page, "Deck Settings". It sets the My Settings of the
+players, as rekordbox does. Select "Global Settings" or a connected stick in
+the drop-down at the top. Each stick that has its own settings keeps them.
+For a stick, the box "Adopt Global Deck Settings" shows. When the box is set,
+the options are grey and the stick gets the global settings. When you push
+Apply, Mix Two writes the settings to the connected sticks at once. Push
+"Import from device..." to read the settings that a player saved on a stick.
+When Mix Two finds a stick with no deck settings, a notice shows. Push
+"Assign Global Deck Settings" to give the stick the global settings. Push
+"Assign USB Specific Settings" to set the stick on the Deck Settings page.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Queued tracks
 
 The Auto DJ list in the sidebar has the name "Queued" now. It is the

@@ -39,6 +39,7 @@ class SkinLoader;
 } // namespace skin
 } // namespace mixxx
 
+class DlgPrefDeckSettings;
 class DlgPreferences : public QDialog, public Ui::DlgPreferencesDlg {
     Q_OBJECT
   public:
@@ -148,6 +149,10 @@ class DlgPreferences : public QDialog, public Ui::DlgPreferencesDlg {
     std::shared_ptr<ControllerManager> m_pControllerManager;
     std::unique_ptr<DlgPrefSound> m_pSoundDlg;
     PreferencesPage m_soundPage;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    DlgPrefDeckSettings* m_pDeckSettingsDlg = nullptr;
+    PreferencesPage m_deckSettingsPage;
+    // End of AI-generated text.
     DlgPrefControllers* m_pControllersDlg;
     QTreeWidgetItem* m_pControllersRootItem{nullptr};
 

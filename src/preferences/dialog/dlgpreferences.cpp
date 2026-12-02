@@ -46,6 +46,10 @@
 #include "preferences/dialog/dlgprefcolors.h"
 #include "preferences/dialog/dlgprefcontributions.h"
 #include "preferences/dialog/dlgprefdeck.h"
+// AI-generated (Claude Code). Start of AI-generated text.
+#include "library/rekordbox/decksettingspage.h"
+#include "preferences/dialog/dlgprefdecksettings.h"
+// End of AI-generated text.
 #include "preferences/dialog/dlgprefeffects.h"
 #include "preferences/dialog/dlgprefinterface.h"
 #include "preferences/dialog/dlgprefmixer.h"
@@ -84,6 +88,9 @@ constexpr int kResizeGrip = 8;
 const ConfigKey kRailCollapsedCfgKey("[Preferences]", "rail_collapsed");
 const QString kControllersIcon = QStringLiteral("ic_preferences_controllers.svg");
 const QString kContributionsIcon = QStringLiteral("ic_preferences_contributions.svg");
+// AI-generated (Claude Code). Start of AI-generated text.
+const QString kDeckSettingsIcon = QStringLiteral("ic_preferences_equalizers.svg");
+// End of AI-generated text.
 
 /// The window is always dark. Pages paint some items from the palette, so the
 /// palette must agree with the style sheet.
@@ -292,6 +299,25 @@ DlgPreferences::DlgPreferences(
                           new QTreeWidgetItem(contentsTreeWidget, QTreeWidgetItem::Type)),
             tr("Decks"),
             "ic_preferences_decks.svg");
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    m_pDeckSettingsDlg = new DlgPrefDeckSettings(this, m_pConfig);
+    m_deckSettingsPage = PreferencesPage(m_pDeckSettingsDlg,
+            new QTreeWidgetItem(contentsTreeWidget, QTreeWidgetItem::Type));
+    addPageWidget(m_deckSettingsPage, tr("Deck Settings"), kDeckSettingsIcon);
+    // "Assign USB Specific Settings" for a new stick opens this page.
+    connect(mixxx::rekordbox::DeckSettingsSticks::instance(),
+            &mixxx::rekordbox::DeckSettingsSticks::ownSettingsRequested,
+            this,
+            [this](const QString& root) {
+                show();
+                raise();
+                activateWindow();
+                switchToPage(m_deckSettingsPage.pTreeItem->text(0), m_pDeckSettingsDlg);
+                contentsTreeWidget->setCurrentItem(m_deckSettingsPage.pTreeItem);
+                m_pDeckSettingsDlg->showStick(root, true);
+            });
+    // End of AI-generated text.
 
     addPageWidget(PreferencesPage(
                           new DlgPrefMixer(this, pEffectsManager, m_pConfig),
@@ -855,6 +881,9 @@ QString DlgPreferences::descriptionForIcon(const QString& iconFile) const {
                     tr("Set the track volume normalization.")},
             {QStringLiteral("ic_preferences_decks.svg"),
                     tr("Set the deck display and playback.")},
+            // AI-generated (Claude Code). Start of AI-generated text.
+            {kDeckSettingsIcon, tr("Set the player and mixer settings that go to your sticks.")},
+            // End of AI-generated text.
             {kControllersIcon, tr("Connect and set your controllers.")},
             {QStringLiteral("ic_preferences_vinyl.svg"), tr("Set the timecode vinyl inputs.")},
             {QStringLiteral("ic_preferences_autodj.svg"),
@@ -903,6 +932,7 @@ void DlgPreferences::buildRailGroups() {
                             QStringLiteral("ic_preferences_replaygain.svg")}},
             {tr("Decks and hardware"),
                     {QStringLiteral("ic_preferences_decks.svg"),
+                            kDeckSettingsIcon,
                             kControllersIcon,
                             QStringLiteral("ic_preferences_vinyl.svg"),
                             QStringLiteral("ic_preferences_autodj.svg")}},

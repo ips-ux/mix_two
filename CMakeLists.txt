@@ -1545,6 +1545,7 @@ add_library(
   src/library/rekordbox/anlztrackdata.cpp
   src/library/rekordbox/mysettings.cpp
   src/library/rekordbox/decksettingsstore.cpp
+  src/library/rekordbox/decksettingspage.cpp
   src/library/rhythmbox/rhythmboxfeature.cpp
   src/library/scanner/importfilestask.cpp
   src/library/scanner/libraryscanner.cpp
@@ -1633,6 +1634,8 @@ add_library(
   src/preferences/dialog/dlgprefbeatsdlg.ui
   src/preferences/dialog/dlgprefcolors.cpp
   src/preferences/dialog/dlgprefcontributions.cpp
+  src/preferences/dialog/dlgprefdecksettings.cpp
+  src/preferences/dialog/dlgprefdecksettingsdlg.ui
   src/preferences/dialog/dlgprefcolorsdlg.ui
   src/preferences/dialog/dlgprefdeck.cpp
   src/preferences/dialog/dlgprefdeckdlg.ui
@@ -3110,6 +3113,7 @@ if(BUILD_TESTING)
     src/test/anlztrackdata_test.cpp
     src/test/mysettings_test.cpp
     src/test/decksettingsstore_test.cpp
+    src/test/decksettingspage_test.cpp
     src/test/keyutilstest.cpp
     src/test/lcstest.cpp
     src/test/learningutilstest.cpp

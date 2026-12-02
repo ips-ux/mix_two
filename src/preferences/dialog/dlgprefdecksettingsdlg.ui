@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
+<ui version="4.0">
+ <class>DlgPrefDeckSettingsDlg</class>
+ <widget class="QWidget" name="DlgPrefDeckSettingsDlg">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>560</width>
+    <height>600</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Deck Settings</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayoutMain">
+   <item>
+    <layout class="QHBoxLayout" name="horizontalLayoutEntry">
+     <item>
+      <widget class="QLabel" name="entryLabel">
+       <property name="text">
+        <string>Settings for:</string>
+       </property>
+       <property name="buddy">
+        <cstring>entryComboBox</cstring>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QComboBox" name="entryComboBox">
+       <property name="sizeAdjustPolicy">
+        <enum>QComboBox::AdjustToContents</enum>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="horizontalSpacerEntry">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QPushButton" name="importButton">
+       <property name="text">
+        <string>Import from device...</string>
+       </property>
+       <property name="toolTip">
+        <string>Read the My Settings files that a player saved on a stick.</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QLabel" name="hintLabel">
+     <property name="text">
+      <string>Insert device to set individual settings</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QCheckBox" name="adoptCheckBox">
+     <property name="text">
+      <string>Adopt Global Deck Settings</string>
+     </property>
+     <property name="toolTip">
+      <string>When this box is set, the stick gets the global settings.</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QWidget" name="optionsWidget" native="true"/>
+   </item>
+   <item>
+    <spacer name="verticalSpacerEnd">
+     <property name="orientation">
+      <enum>Qt::Vertical</enum>
+     </property>
+    </spacer>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>
+<!-- End of AI-generated text. -->

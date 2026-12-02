@@ -41,6 +41,9 @@
 #include "library/rekordbox/rekordboxanlz.h"
 #include "library/rekordbox/rekordboxbeats.h"
 #include "library/rekordbox/rekordboxconstants.h"
+// AI-generated (Claude Code). Start of AI-generated text.
+#include "library/rekordbox/decksettingspage.h"
+// End of AI-generated text.
 #include "library/rekordbox/dlgstickupdate.h"
 #include "library/rekordbox/stickplaylistdelete.h"
 #include "library/rekordbox/stickupdate.h"
@@ -1734,12 +1737,18 @@ void RekordboxFeature::probeVolume(const QString& root, int retriesLeft) {
         if (!formats.hasLegacy() && !formats.hasDeviceLibraryPlus()) {
             m_stickWatcher.forgetVolume(root);
             m_formats.remove(root);
+            // AI-generated (Claude Code). Start of AI-generated text.
+            mixxx::rekordbox::DeckSettingsSticks::instance()->remove(root);
+            // End of AI-generated text.
             removeDevice(root);
             return;
         }
 #endif
         m_formats.insert(root, formats);
         if (!formats.hasLegacy() && !formats.hasDeviceLibraryPlus()) {
+            // AI-generated (Claude Code). Start of AI-generated text.
+            mixxx::rekordbox::DeckSettingsSticks::instance()->remove(root);
+            // End of AI-generated text.
             removeDevice(root);
             return;
         }
@@ -1747,6 +1756,7 @@ void RekordboxFeature::probeVolume(const QString& root, int retriesLeft) {
         if (mixxx::isLegacyOnlyStick(formats.hasLegacy(), formats.hasDeviceLibraryPlus())) {
             offerLegacyStickUpdate(root);
         }
+        offerDeckSettings(root);
         // End of AI-generated text.
         if (deviceIndex(root).isValid()) {
             return;
@@ -1783,6 +1793,8 @@ void RekordboxFeature::removeVolume(const QString& root) {
     m_plusReadErrors.remove(root);
     // AI-generated (Claude Code). Start of AI-generated text.
     m_legacyUpdateOffers.remove(root);
+    m_deckSettingsOffers.remove(root);
+    mixxx::rekordbox::DeckSettingsSticks::instance()->remove(root);
     // End of AI-generated text.
     removeDevice(root);
 }
@@ -2625,6 +2637,54 @@ void RekordboxFeature::offerLegacyStickUpdate(const QString& root) {
     connect(pUpdate, &QPushButton::clicked, this, [this, root] {
         // Start after the notice closed.
         QTimer::singleShot(0, this, [this, root] { updateLegacyStick(root); });
+    });
+    pBox->show();
+}
+
+void RekordboxFeature::offerDeckSettings(const QString& root) {
+    const mixxx::rekordbox::DeckSettingsStick stick = mixxx::rekordbox::deckSettingsStickAt(root);
+    mixxx::rekordbox::DeckSettingsSticks::instance()->add(stick);
+    const bool offered = m_deckSettingsOffers.contains(root);
+    m_deckSettingsOffers.insert(root);
+    if (!m_pLibraryWidget) {
+        return;
+    }
+    // The first contact: My Settings files on the stick become its own set.
+    mixxx::rekordbox::DeckSettingsStore store(m_pConfig);
+    store.meetStick(stick.key, stick.root);
+    if (!mixxx::rekordbox::shouldOfferDeckSettings(store, stick.key, offered)) {
+        return;
+    }
+    // Not modal: the tracks of the stick stay usable.
+    auto* pBox = new QMessageBox(QMessageBox::Information,
+            tr("Deck Settings"),
+            tr("The stick %1 has no deck settings. Select the settings that Mix Two "
+               "gives to this stick.")
+                    .arg(stick.label),
+            QMessageBox::Close,
+            m_pLibraryWidget);
+    QPushButton* pGlobal =
+            pBox->addButton(tr("Assign Global Deck Settings"), QMessageBox::ActionRole);
+    QPushButton* pOwn =
+            pBox->addButton(tr("Assign USB Specific Settings"), QMessageBox::ActionRole);
+    pBox->setAttribute(Qt::WA_DeleteOnClose);
+    pBox->setModal(false);
+    connect(pGlobal, &QPushButton::clicked, this, [this, stick] {
+        QString error;
+        if (!mixxx::rekordbox::assignGlobalDeckSettings(m_pConfig, stick, &error) &&
+                m_pLibraryWidget) {
+            QMessageBox::warning(m_pLibraryWidget,
+                    tr("Deck Settings"),
+                    tr("Mix Two cannot write the deck settings to the stick %1.")
+                                    .arg(stick.label) +
+                            QStringLiteral("\n") + error);
+        }
+    });
+    connect(pOwn, &QPushButton::clicked, this, [this, root] {
+        // Open Preferences after the notice closed.
+        QTimer::singleShot(0, this, [root] {
+            mixxx::rekordbox::DeckSettingsSticks::instance()->requestOwnSettings(root);
+        });
     });
     pBox->show();
 }
