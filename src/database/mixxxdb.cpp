@@ -14,7 +14,7 @@
 const QString MixxxDb::kDefaultSchemaFile(":/schema.xml");
 
 //static
-const int MixxxDb::kRequiredSchemaVersion = 46;
+const int MixxxDb::kRequiredSchemaVersion = 47;
 
 namespace {
 

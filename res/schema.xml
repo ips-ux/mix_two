@@ -690,4 +690,35 @@ reapplying those migrations.
         PRIMARY KEY (list_id, slot));
     </sql>
   </revision>
+  <revision version="47" min_compatible="3">
+    <description>
+      Mix Two: the tags of the tracks in levels, as the My Tag categories of
+      rekordbox. A level (tag_levels) has a name and a place (position, 0 is
+      level 1). A tag has a name, a level and a place in its level; the names
+      in one level are unique. A track can have several tags of one level
+      (track_tags). A library starts with the four levels Genre, Components,
+      Situation and Level 4. Older versions ignore the tables.
+    </description>
+    <sql>
+      CREATE TABLE IF NOT EXISTS tag_levels (
+        id INTEGER PRIMARY KEY,
+        position INTEGER NOT NULL,
+        name TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS tags (
+        id INTEGER PRIMARY KEY,
+        level_id INTEGER NOT NULL REFERENCES tag_levels(id),
+        name TEXT NOT NULL,
+        position INTEGER NOT NULL,
+        UNIQUE (level_id, name));
+      CREATE TABLE IF NOT EXISTS track_tags (
+        track_id INTEGER NOT NULL REFERENCES library(id),
+        tag_id INTEGER NOT NULL REFERENCES tags(id),
+        PRIMARY KEY (track_id, tag_id));
+      CREATE INDEX IF NOT EXISTS idx_track_tags_tag ON track_tags(tag_id);
+      INSERT INTO tag_levels (position, name) VALUES (0, 'Genre');
+      INSERT INTO tag_levels (position, name) VALUES (1, 'Components');
+      INSERT INTO tag_levels (position, name) VALUES (2, 'Situation');
+      INSERT INTO tag_levels (position, name) VALUES (3, 'Level 4');
+    </sql>
+  </revision>
 </schema>

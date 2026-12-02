@@ -136,6 +136,7 @@ WTrackMenu::WTrackMenu(
           m_bFindOnWebMenuLoaded(false),
           m_bPlaylistMenuLoaded(false),
           m_bCrateMenuLoaded(false),
+          m_bTagMenuLoaded(false),
           m_eActiveFeatures(flags),
           m_eTrackModelFeatures(Feature::TrackModelFeatures) {
     // Warn if any of the chosen features depend on a TrackModel
@@ -209,6 +210,15 @@ void WTrackMenu::createMenus() {
         m_pCrateMenu->setObjectName("CratesMenu");
         connect(m_pCrateMenu, &QMenu::aboutToShow, this, &WTrackMenu::slotPopulateCrateMenu);
     }
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    if (featureIsEnabled(Feature::Tags)) {
+        m_pTagMenu = make_parented<QMenu>(this);
+        m_pTagMenu->setTitle(tr("Tags"));
+        m_pTagMenu->setObjectName("TagsMenu");
+        connect(m_pTagMenu, &QMenu::aboutToShow, this, &WTrackMenu::slotPopulateTagMenu);
+    }
+    // End of AI-generated text.
 
     if (featureIsEnabled(Feature::Metadata)) {
         m_pMetadataMenu = make_parented<QMenu>(this);
@@ -723,6 +733,12 @@ void WTrackMenu::setupActions() {
         addMenu(m_pCrateMenu);
     }
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    if (featureIsEnabled(Feature::Tags)) {
+        addMenu(m_pTagMenu);
+    }
+    // End of AI-generated text.
+
     if (featureIsEnabled(Feature::Remove)) {
         if (m_pTrackModel->hasCapabilities(TrackModel::Capability::Remove)) {
             addAction(m_pRemoveAct);
@@ -1202,6 +1218,13 @@ void WTrackMenu::updateMenus() {
         // to avoid unnecessary database queries
         m_bCrateMenuLoaded = false;
     }
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    if (featureIsEnabled(Feature::Tags)) {
+        // Loaded when the DJ opens the submenu, as the crate menu.
+        m_bTagMenuLoaded = false;
+    }
+    // End of AI-generated text.
 
     if (featureIsEnabled(Feature::Remove)) {
         bool locked = m_pTrackModel->hasCapabilities(TrackModel::Capability::Locked);
@@ -2119,6 +2142,96 @@ void WTrackMenu::updateSelectionCrates(QWidget* pWidget) {
         }
     }
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+void WTrackMenu::slotPopulateTagMenu() {
+    // As the crate menu: read the database once while the track menu is open.
+    if (m_bTagMenuLoaded) {
+        return;
+    }
+    m_pTagMenu->clear();
+    const TrackIdList trackIds = getTrackIds();
+    const TrackCollection* pCollection =
+            m_pLibrary->trackCollectionManager()->internalCollection();
+    const TagDao& tagDao = pCollection->getTagDao();
+    const QHash<int, int> counts = tagDao.trackCountsOfTags(trackIds);
+    const bool locked = !mixxx::library::isActionAllowed(
+            mixxx::library::ProtectedAction::EditTrackInfo);
+
+    const QList<TagLevel> levels = tagDao.levels();
+    for (const auto& level : levels) {
+        // The level name is a header above the tags of the level.
+        QAction* pHeader = m_pTagMenu->addSection(
+                mixxx::escapeTextPropertyWithoutShortcuts(level.name));
+        pHeader->setEnabled(false);
+        const QList<Tag> tags = tagDao.tags(level.id);
+        if (tags.isEmpty()) {
+            auto pNoTags = make_parented<QAction>(tr("No tags"), m_pTagMenu);
+            pNoTags->setEnabled(false);
+            m_pTagMenu->addAction(pNoTags.get());
+            continue;
+        }
+        for (const auto& tag : tags) {
+            auto pAction = make_parented<QWidgetAction>(m_pTagMenu);
+            auto pCheckBox = make_parented<WMenuCheckBox>(
+                    mixxx::escapeTextPropertyWithoutShortcuts(tag.name),
+                    m_pTagMenu);
+            pCheckBox->setProperty("tagId", tag.id);
+            pCheckBox->setEnabled(!locked);
+            pAction->setEnabled(!locked);
+            pAction->setDefaultWidget(pCheckBox.get());
+            const int count = counts.value(tag.id);
+            if (count == 0) {
+                pCheckBox->setChecked(false);
+            } else if (count == trackIds.size()) {
+                pCheckBox->setChecked(true);
+            } else {
+                pCheckBox->setTristate(true);
+                pCheckBox->setCheckState(Qt::PartiallyChecked);
+            }
+            m_pTagMenu->addAction(pAction.get());
+            connect(pAction.get(),
+                    &QAction::triggered,
+                    this,
+                    [this, pCheckBox{pCheckBox.get()}] {
+                        updateSelectionTag(pCheckBox);
+                    });
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+            connect(pCheckBox.get(),
+                    &QCheckBox::checkStateChanged,
+                    this,
+                    [this, pCheckBox{pCheckBox.get()}] {
+                        updateSelectionTag(pCheckBox);
+                    });
+#else
+            connect(pCheckBox.get(),
+                    &QCheckBox::stateChanged,
+                    this,
+                    [this, pCheckBox{pCheckBox.get()}] {
+                        updateSelectionTag(pCheckBox);
+                    });
+#endif
+        }
+    }
+    m_bTagMenuLoaded = true;
+}
+
+void WTrackMenu::updateSelectionTag(QWidget* pWidget) {
+    auto* pCheckBox = qobject_cast<QCheckBox*>(pWidget);
+    VERIFY_OR_DEBUG_ASSERT(pCheckBox) {
+        return;
+    }
+    const int tagId = pCheckBox->property("tagId").toInt();
+    const TrackIdList trackIds = getTrackIds();
+    if (trackIds.isEmpty()) {
+        return;
+    }
+    // The mixed state goes away after a click and does not come back.
+    pCheckBox->setTristate(false);
+    m_pLibrary->trackCollectionManager()->internalCollection()->setTrackTag(
+            trackIds, tagId, pCheckBox->isChecked());
+}
+// End of AI-generated text.
 
 void WTrackMenu::addSelectionToNewCrate() {
     const TrackIdList trackIds = getTrackIds();
@@ -3583,6 +3696,10 @@ bool WTrackMenu::featureIsEnabled(Feature flag) const {
     // to export.
     case Feature::ExportLoop:
         return false;
+    // Mix Two: tags are for the tracks of the Mix Two library.
+    case Feature::Tags:
+        return m_pLibrary != nullptr &&
+                m_pTrackModel->hasCapabilities(TrackModel::Capability::AddToTrackSet);
     // End of AI-generated text.
     case Feature::Properties:
         return m_pTrackModel->hasCapabilities(TrackModel::Capability::Properties);

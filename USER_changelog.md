@@ -22,6 +22,19 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Tags on tracks
+
+The library has four tag levels: Genre, Components, Situation and Level 4.
+They are the My Tag categories of rekordbox. Right-click a track and open the
+"Tags" menu. The menu shows the tags of each level under the level name. Click
+a tag to give it to the selected tracks, or to remove it. A track can have
+more than one tag in a level. The track list shows the columns "Tag 1" to
+"Tag 4". Each cell shows the tags of that level. Put the mouse on the column
+header to see the level name. A red triangle shows in a cell when a level
+above it has no tag for the track. The tooltip of the triangle tells you which
+level to fill first. A track that you remove from the library loses its tags.
+
+
 ### Drill-in library sidebar
 
 You can now show the library sidebar one level at a time. Go to

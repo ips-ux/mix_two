@@ -55,6 +55,15 @@ const QString LIBRARYTABLE_COVERART_COLOR = QStringLiteral("coverart_color");
 const QString LIBRARYTABLE_COVERART_DIGEST = QStringLiteral("coverart_digest");
 const QString LIBRARYTABLE_COVERART_HASH = QStringLiteral("coverart_hash");
 const QString LIBRARYTABLE_CRATE = QStringLiteral("crate");
+// AI-generated (Claude Code). Start of AI-generated text.
+// Mix Two: the tag columns of the library view, one for each of the first
+// four tag levels. The view computes them; the library table has no such
+// columns.
+const QString LIBRARYTABLE_TAG1 = QStringLiteral("tag1");
+const QString LIBRARYTABLE_TAG2 = QStringLiteral("tag2");
+const QString LIBRARYTABLE_TAG3 = QStringLiteral("tag3");
+const QString LIBRARYTABLE_TAG4 = QStringLiteral("tag4");
+// End of AI-generated text.
 
 const QString TRACKLOCATIONSTABLE_ID = QStringLiteral("id");
 const QString TRACKLOCATIONSTABLE_LOCATION = QStringLiteral("location");

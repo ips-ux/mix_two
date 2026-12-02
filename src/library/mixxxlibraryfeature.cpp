@@ -4,6 +4,7 @@
 #include <QtDebug>
 
 #include "library/basetrackcache.h"
+#include "library/dao/tagdao.h"
 #include "library/dao/trackschema.h"
 #include "library/library.h"
 #include "library/librarytablemodel.h"
@@ -72,7 +73,14 @@ MixxxLibraryFeature::MixxxLibraryFeature(Library* pLibrary,
             LIBRARYTABLE_COVERART_COLOR,
             LIBRARYTABLE_COVERART_DIGEST,
             LIBRARYTABLE_COVERART_HASH,
-            LIBRARYTABLE_WAVESUMMARYHEX};
+            LIBRARYTABLE_WAVESUMMARYHEX,
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // Mix Two: the view computes these (see below).
+            LIBRARYTABLE_TAG1,
+            LIBRARYTABLE_TAG2,
+            LIBRARYTABLE_TAG3,
+            LIBRARYTABLE_TAG4};
+    // End of AI-generated text.
     QStringList searchColumns = {
             LIBRARYTABLE_ARTIST,
             LIBRARYTABLE_ALBUM,
@@ -85,10 +93,23 @@ MixxxLibraryFeature::MixxxLibraryFeature(Library* pLibrary,
             LIBRARYTABLE_CRATE};
 
     QStringList qualifiedTableColumns;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: a tag column is the text of the tags of one level, not a
+    // column of a table.
+    const QStringList tagColumns = {
+            LIBRARYTABLE_TAG1, LIBRARYTABLE_TAG2, LIBRARYTABLE_TAG3, LIBRARYTABLE_TAG4};
     for (const auto& col : columns) {
+        const int tagLevel = tagColumns.indexOf(col);
+        if (tagLevel >= 0) {
+            qualifiedTableColumns.append(
+                    TagDao::columnSql(tagLevel, QStringLiteral("library.id")) +
+                    QStringLiteral(" AS ") + col);
+            continue;
+        }
         qualifiedTableColumns.append(mixxx::trackschema::tableForColumn(col) +
                 QLatin1Char('.') + col);
     }
+    // End of AI-generated text.
 
     QSqlQuery query(m_pTrackCollection->database());
     QString tableName = "library_cache_view";

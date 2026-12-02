@@ -87,6 +87,7 @@ void TrackCollection::connectDatabase(const QSqlDatabase& database) {
     m_directoryDao.initialize(database);
     m_analysisDao.initialize(database);
     m_libraryHashDao.initialize(database);
+    m_tagDao.initialize(database);
     m_crates.connectDatabase(database);
 }
 
@@ -690,6 +691,20 @@ bool TrackCollection::unhideTracks(const QList<TrackId>& trackIds) {
     return true;
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+bool TrackCollection::setTrackTag(const QList<TrackId>& trackIds, int tagId, bool on) {
+    DEBUG_ASSERT_QOBJECT_THREAD_AFFINITY(this);
+    if (!m_tagDao.setTrackTag(trackIds, tagId, on)) {
+        return false;
+    }
+    // The track cache reads the tag columns again for these tracks, and the
+    // track tables show the new text.
+    const QSet<TrackId> changed(trackIds.cbegin(), trackIds.cend());
+    emit m_trackDao.tracksChanged(changed);
+    return true;
+}
+// End of AI-generated text.
+
 bool TrackCollection::purgeTracks(
         const QList<TrackId>& trackIds) {
     DEBUG_ASSERT_QOBJECT_THREAD_AFFINITY(this);
@@ -710,6 +725,11 @@ bool TrackCollection::purgeTracks(
     VERIFY_OR_DEBUG_ASSERT(m_crates.onPurgingTracks(trackIds)) {
         return false;
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    VERIFY_OR_DEBUG_ASSERT(m_tagDao.removeTracks(trackIds)) {
+        return false;
+    }
+    // End of AI-generated text.
     VERIFY_OR_DEBUG_ASSERT(transaction.commit()) {
         return false;
     }

@@ -167,6 +167,20 @@ constexpr ColumnProperties kColumnPropertiesByEnum[] = {
         DI(ColumnCache::COLUMN_LIBRARYTABLE_LAST_PLAYED_AT){&LIBRARYTABLE_LAST_PLAYED_AT,
                 QT_TRANSLATE_NOOP("BaseTrackTableModel", "Last Played"),
                 kDefaultColumnWidth * 3},
+        // AI-generated (Claude Code). Start of AI-generated text.
+        DI(ColumnCache::COLUMN_LIBRARYTABLE_TAG1){&LIBRARYTABLE_TAG1,
+                QT_TRANSLATE_NOOP("BaseTrackTableModel", "Tag 1"),
+                kDefaultColumnWidth * 2},
+        DI(ColumnCache::COLUMN_LIBRARYTABLE_TAG2){&LIBRARYTABLE_TAG2,
+                QT_TRANSLATE_NOOP("BaseTrackTableModel", "Tag 2"),
+                kDefaultColumnWidth * 2},
+        DI(ColumnCache::COLUMN_LIBRARYTABLE_TAG3){&LIBRARYTABLE_TAG3,
+                QT_TRANSLATE_NOOP("BaseTrackTableModel", "Tag 3"),
+                kDefaultColumnWidth * 2},
+        DI(ColumnCache::COLUMN_LIBRARYTABLE_TAG4){&LIBRARYTABLE_TAG4,
+                QT_TRANSLATE_NOOP("BaseTrackTableModel", "Tag 4"),
+                kDefaultColumnWidth * 2},
+        // End of AI-generated text.
         DI(ColumnCache::COLUMN_TRACKLOCATIONSTABLE_LOCATION){&TRACKLOCATIONSTABLE_LOCATION,
                 QT_TRANSLATE_NOOP("BaseTrackTableModel", "Location"),
                 kDefaultColumnWidth * 6},
@@ -244,6 +258,12 @@ void ColumnCache::setColumns(QStringList columns) {
     insertColumnSortByEnum(COLUMN_LIBRARYTABLE_TRACKNUMBER, kSortInt);
     insertColumnSortByEnum(COLUMN_LIBRARYTABLE_FILETYPE, kSortNoCase);
     insertColumnSortByEnum(COLUMN_LIBRARYTABLE_COMMENT, kSortNoCaseLex);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    insertColumnSortByEnum(COLUMN_LIBRARYTABLE_TAG1, kSortNoCaseLex);
+    insertColumnSortByEnum(COLUMN_LIBRARYTABLE_TAG2, kSortNoCaseLex);
+    insertColumnSortByEnum(COLUMN_LIBRARYTABLE_TAG3, kSortNoCaseLex);
+    insertColumnSortByEnum(COLUMN_LIBRARYTABLE_TAG4, kSortNoCaseLex);
+    // End of AI-generated text.
     insertColumnSortByEnum(COLUMN_LIBRARYTABLE_BITRATE, kSortInt);
     insertColumnSortByEnum(COLUMN_LIBRARYTABLE_BIT_DEPTH, kSortInt);
     insertColumnSortByEnum(COLUMN_LIBRARYTABLE_SAMPLERATE, kSortInt);

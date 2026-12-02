@@ -13,6 +13,7 @@
 #include "library/dao/directorydao.h"
 #include "library/dao/libraryhashdao.h"
 #include "library/dao/playlistdao.h"
+#include "library/dao/tagdao.h"
 #include "library/dao/trackdao.h"
 #include "library/trackset/crate/cratestorage.h"
 #include "preferences/usersettings.h"
@@ -128,6 +129,16 @@ class TrackCollection : public QObject,
         DEBUG_ASSERT_QOBJECT_THREAD_AFFINITY(this);
         return m_analysisDao;
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// Mix Two: the tag levels, the tags and the tags of the tracks.
+    const TagDao& getTagDao() const {
+        DEBUG_ASSERT_QOBJECT_THREAD_AFFINITY(this);
+        return m_tagDao;
+    }
+    /// Mix Two: gives a tag to the tracks or takes it away, and updates the
+    /// tag columns of the track tables.
+    bool setTrackTag(const QList<TrackId>& trackIds, int tagId, bool on);
+    // End of AI-generated text.
 
     void connectTrackSource(QSharedPointer<BaseTrackCache> pTrackSource);
     QWeakPointer<BaseTrackCache> disconnectTrackSource();
@@ -280,6 +291,9 @@ class TrackCollection : public QObject,
     AnalysisDao m_analysisDao;
     LibraryHashDAO m_libraryHashDao;
     TrackDAO m_trackDao;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    TagDao m_tagDao;
+    // End of AI-generated text.
 
     QSharedPointer<BaseTrackCache> m_pTrackSource;
 };

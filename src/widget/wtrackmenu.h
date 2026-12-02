@@ -69,12 +69,14 @@ class WTrackMenu : public QMenu {
         ImportToCollection = 1 << 19,
         // Mix Two: "Export Loop As WAV", for the track of a deck with a loop.
         ExportLoop = 1 << 20,
+        // Mix Two: "Tags", the tags of the tag levels.
+        Tags = 1 << 21,
         // End of AI-generated text.
         TrackModelFeatures = Remove | HideUnhidePurge,
         All = AutoDJ | LoadTo | Playlist | Crate | Remove | Metadata | Reset | Analyze |
                 BPM | Color | HideUnhidePurge | RemoveFromDisk | FileBrowser |
                 Properties | SearchRelated | UpdateReplayGainFromPregain | SelectInLibrary |
-                FindOnWeb | ExportTrack | ImportToCollection | ExportLoop
+                FindOnWeb | ExportTrack | ImportToCollection | ExportLoop | Tags
     };
     Q_DECLARE_FLAGS(Features, Feature)
 
@@ -211,6 +213,9 @@ class WTrackMenu : public QMenu {
     void slotPopulatePlaylistMenu();
     void slotPopulateCrateMenu();
     void addSelectionToNewCrate();
+    // AI-generated (Claude Code). Start of AI-generated text.
+    void slotPopulateTagMenu();
+    // End of AI-generated text.
 
     // Auto DJ
     void slotAddToAutoDJBottom();
@@ -283,6 +288,9 @@ class WTrackMenu : public QMenu {
 
     void addSelectionToPlaylist(int iPlaylistId);
     void updateSelectionCrates(QWidget* pWidget);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    void updateSelectionTag(QWidget* pWidget);
+    // End of AI-generated text.
 
     void addToAutoDJ(PlaylistDAO::AutoDJSendLoc loc);
     void addToAnalysis(AnalyzerTrack::Options options = AnalyzerTrack::Options());
@@ -328,6 +336,9 @@ class WTrackMenu : public QMenu {
     parented_ptr<QMenu> m_pSamplerMenu;
     parented_ptr<QMenu> m_pPlaylistMenu;
     parented_ptr<QMenu> m_pCrateMenu;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    parented_ptr<QMenu> m_pTagMenu;
+    // End of AI-generated text.
     parented_ptr<QMenu> m_pMetadataMenu;
     parented_ptr<QMenu> m_pMetadataUpdateExternalCollectionsMenu;
     parented_ptr<QMenu> m_pHotcueMenu;
@@ -447,6 +458,9 @@ class WTrackMenu : public QMenu {
     bool m_bFindOnWebMenuLoaded;
     bool m_bPlaylistMenuLoaded;
     bool m_bCrateMenuLoaded;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    bool m_bTagMenuLoaded;
+    // End of AI-generated text.
 
     Features m_eActiveFeatures;
     const Features m_eTrackModelFeatures;

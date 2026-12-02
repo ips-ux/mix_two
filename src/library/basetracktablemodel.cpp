@@ -1,6 +1,7 @@
 #include "library/basetracktablemodel.h"
 
 #include <QBuffer>
+#include <QIcon>
 #include <QGuiApplication>
 #include <QMimeData>
 #include <QScreen>
@@ -9,6 +10,7 @@
 #include "base/Pitch.h"
 #include "library/coverartcache.h"
 #include "library/dao/trackschema.h"
+#include "library/tags/tagcells.h"
 #include "library/dateformatbroadcaster.h"
 #include "library/libraryprotection.h"
 #include "library/starrating.h"
@@ -49,6 +51,24 @@ constexpr double kRelativeHeightOfCoverartToolTip =
         0.165; // Height of the image for the cover art tooltip (Relative to the available screen size)
 
 constexpr int kReplayGainPrecision = 2;
+
+// AI-generated (Claude Code). Start of AI-generated text.
+const ColumnCache::Column kTagColumns[] = {
+        ColumnCache::COLUMN_LIBRARYTABLE_TAG1,
+        ColumnCache::COLUMN_LIBRARYTABLE_TAG2,
+        ColumnCache::COLUMN_LIBRARYTABLE_TAG3,
+        ColumnCache::COLUMN_LIBRARYTABLE_TAG4};
+
+/// The tag level (1 is the first) of a tag column, or 0 for another column.
+int tagLevelOfField(ColumnCache::Column field) {
+    for (int i = 0; i < static_cast<int>(std::size(kTagColumns)); ++i) {
+        if (kTagColumns[i] == field) {
+            return i + 1;
+        }
+    }
+    return 0;
+}
+// End of AI-generated text.
 
 inline QSqlDatabase cloneDatabase(
         const QSqlDatabase& prototype) {
@@ -282,6 +302,19 @@ QVariant BaseTrackTableModel::headerData(
             if (tooltip.isValid()) {
                 return tooltip;
             }
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // Mix Two: the tooltip of a tag column is the name of its level.
+            if (const int tagLevel = tagLevelOfField(mapColumn(section));
+                    tagLevel > 0 && m_pTrackCollectionManager) {
+                const QList<TagLevel> levels = m_pTrackCollectionManager
+                                                       ->internalCollection()
+                                                       ->getTagDao()
+                                                       .levels();
+                if (tagLevel <= levels.size()) {
+                    return levels[tagLevel - 1].name;
+                }
+            }
+            // End of AI-generated text.
             break;
         }
         case Qt::TextAlignmentRole: {
@@ -662,6 +695,29 @@ QVariant BaseTrackTableModel::roleValue(
     if (field == ColumnCache::COLUMN_LIBRARYTABLE_INVALID) {
         return rawValue;
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: a tag cell shows a warning triangle when a level above it has
+    // no tag for the track.
+    if (const int tagLevel = tagLevelOfField(field);
+            tagLevel > 0 && (role == Qt::ToolTipRole || role == Qt::DecorationRole)) {
+        QStringList cells;
+        for (const auto tagColumn : kTagColumns) {
+            cells.append(rawSiblingValue(index, tagColumn).toString());
+        }
+        const QString warning = mixxx::tagcells::warningToolTip(cells, tagLevel);
+        if (role == Qt::DecorationRole) {
+            if (warning.isEmpty()) {
+                return QVariant();
+            }
+            static const QIcon kWarningIcon(
+                    QStringLiteral(":/images/library/ic_library_tag_warning.svg"));
+            return kWarningIcon;
+        }
+        if (!warning.isEmpty()) {
+            return warning;
+        }
+    }
+    // End of AI-generated text.
     switch (role) {
     case Qt::ToolTipRole:
     case kDataExportRole:
@@ -1096,7 +1152,11 @@ Qt::ItemFlags BaseTrackTableModel::readWriteFlags(
             column == fieldIndex(ColumnCache::COLUMN_TRACKLOCATIONSTABLE_LOCATION) ||
             column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_REPLAYGAIN) ||
             column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_SAMPLERATE) ||
-            column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_WAVESUMMARYHEX)) {
+            column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_WAVESUMMARYHEX) ||
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // Mix Two: the track menu sets the tags, not the cell.
+            tagLevelOfField(mapColumn(column)) > 0) {
+        // End of AI-generated text.
         return readOnlyFlags(index);
     }
 

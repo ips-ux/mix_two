@@ -1463,6 +1463,8 @@ add_library(
   src/library/dao/settingsdao.cpp
   src/library/dao/stickstatedao.cpp
   src/library/dao/hotcuebankdao.cpp
+  src/library/dao/tagdao.cpp
+  src/library/tags/tagcells.cpp
   src/library/hotcuebanks/hotcuebankviewmodel.cpp
   src/library/dao/trackdao.cpp
   src/library/dao/trackschema.cpp
@@ -3189,6 +3191,7 @@ if(BUILD_TESTING)
     src/test/synctrackmetadatatest.cpp
     src/test/tableview_test.cpp
     src/test/taglibtest.cpp
+    src/test/tagdao_test.cpp
     src/test/overviewslipline_test.cpp
     src/test/bitdepth_test.cpp
     src/test/trackdao_test.cpp

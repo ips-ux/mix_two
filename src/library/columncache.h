@@ -59,6 +59,13 @@ class ColumnCache : public QObject {
         COLUMN_LIBRARYTABLE_COVERART_DIGEST,
         COLUMN_LIBRARYTABLE_COVERART_HASH,
         COLUMN_LIBRARYTABLE_LAST_PLAYED_AT,
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // Mix Two: the tags of tag levels 1 to 4.
+        COLUMN_LIBRARYTABLE_TAG1,
+        COLUMN_LIBRARYTABLE_TAG2,
+        COLUMN_LIBRARYTABLE_TAG3,
+        COLUMN_LIBRARYTABLE_TAG4,
+        // End of AI-generated text.
 
         COLUMN_TRACKLOCATIONSTABLE_LOCATION,
         COLUMN_TRACKLOCATIONSTABLE_DIRECTORY,
