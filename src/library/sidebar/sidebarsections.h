@@ -13,6 +13,7 @@
 #include <QStringList>
 
 #include "library/sidebar/sidebarpath.h"
+#include "library/sidebar/sidebarstate.h"
 
 class QAbstractItemModel;
 class SidebarBreadcrumb;
@@ -80,6 +81,28 @@ class SidebarSections : public QObject {
     // The row of the selected item in the open level of the open section;
     // -1 when it is not in that level.
     int selectedRow() const;
+
+    // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+    // Slice 7b: the place to save and to open again at the next start.
+    /// The key of the Library section in a SidebarState ("::library").
+    static QString libraryKey();
+    /// The open section and the path in it: the selected item when it is in
+    /// the open level, else the open level itself; empty for the overview.
+    SidebarState state() const;
+    /// Opens the saved place at the nearest step that still exists:
+    /// - Library key: the deepest found step. A list found at full depth
+    ///   opens its level and is selected (returned, so the caller shows its
+    ///   tracks). A folder (an item with children) opens as the level,
+    ///   nothing selected. A list found short of full depth opens its parent
+    ///   level, nothing selected. No step found: the Library root level.
+    /// - A step with a key in `stopKeys` ends the path there: that item
+    ///   opens as the level, nothing below it is opened or selected
+    ///   (Computer: no folder is read at start).
+    /// - A stick key or an empty / unknown key: the overview. A stick is
+    ///   never opened at start (it would read the stick without a click).
+    /// Returns the selected list, or an invalid index.
+    QModelIndex restoreState(const SidebarState& state, const QStringList& stopKeys = {});
+    // End of AI-generated text.
 
   signals:
     // A section was added or removed, or a header label changed.

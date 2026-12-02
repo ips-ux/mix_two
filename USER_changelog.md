@@ -22,6 +22,17 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
+### The sidebar opens where you left it
+
+The drill-in sidebar now opens at the last place of the Library page when
+you start Mix Two. A list that you selected shows its tracks again. If the
+list is gone, the nearest folder or level that is still there opens. A
+USB stick does not open by itself: the sidebar shows the overview, and
+Mix Two reads the stick when you click it. Computer opens at its first
+level. The Categories page opens again, but at its first level.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
 ### LateNight shows the drill-in sidebar
 
 The LateNight skin now shows the drill-in library sidebar by default. The

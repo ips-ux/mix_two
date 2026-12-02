@@ -321,6 +321,85 @@ QModelIndex SidebarSections::selectedIndex() const {
     return m_selected;
 }
 
+// AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+// Slice 7b: the saved place of the sidebar.
+QString SidebarSections::libraryKey() {
+    return kLibraryKey;
+}
+
+SidebarState SidebarSections::state() const {
+    SidebarState state;
+    const int section = openSection();
+    SidebarBreadcrumb* pBreadcrumb = breadcrumb(section);
+    if (section < 0 || !pBreadcrumb) {
+        return state; // the overview
+    }
+    state.sectionKey = section == 0 ? kLibraryKey : key(section);
+    const QModelIndex sectionRoot = section == 0 ? QModelIndex() : rootIndex(section);
+    if (selectedRow() >= 0) {
+        state.path = SidebarPath::fromIndex(selectedIndex(), sectionRoot, m_keyFunction);
+    } else if (pBreadcrumb->depth() > 0 && pBreadcrumb->levelParent().isValid()) {
+        // The open level itself (on the "More" level: the section root).
+        state.path = SidebarPath::fromIndex(
+                pBreadcrumb->levelParent(), sectionRoot, m_keyFunction);
+    }
+    return state;
+}
+
+QModelIndex SidebarSections::restoreState(const SidebarState& state, const QStringList& stopKeys) {
+    if (state.sectionKey != kLibraryKey || !m_pModel || !m_pLibraryBreadcrumb) {
+        // A stick or an unknown key: the overview. A stick is not opened at
+        // start, also when its row is there, so nothing reads it.
+        closeToOverview();
+        return QModelIndex();
+    }
+    // A step with a stop key ends the path: nothing below it is opened.
+    QList<SidebarPathStep> steps;
+    bool stopped = false;
+    for (const auto& step : state.path.steps()) {
+        steps.append(step);
+        if (stopKeys.contains(step.key)) {
+            stopped = true;
+            break;
+        }
+    }
+    const SidebarPath path(steps);
+    int depth = 0;
+    const QModelIndex found = path.resolve(*m_pModel, QModelIndex(), m_keyFunction, &depth);
+    open(0);
+    if (depth > 0 && found.isValid()) {
+        const bool hasChildren = m_pModel->hasChildren(found);
+        if (depth == path.depth() && !stopped && !hasChildren) {
+            // The saved list: its level opens and it is selected.
+            selectIndex(found);
+            return found;
+        }
+        if (hasChildren) {
+            // A folder or a stop item opens as the level.
+            m_pLibraryBreadcrumb->setPath(found);
+        } else {
+            // A list short of the saved depth: its parent level.
+            const QModelIndex parent = SidebarPath::parentOf(found);
+            if (parent.isValid()) {
+                m_pLibraryBreadcrumb->setPath(parent);
+            } else {
+                m_pLibraryBreadcrumb->popTo(0);
+            }
+        }
+    } else {
+        m_pLibraryBreadcrumb->popTo(0);
+    }
+    // Nothing is selected in the restored level.
+    const bool hadSelection = m_selected.isValid() || !m_selectedPath.isEmpty();
+    m_selected = QPersistentModelIndex();
+    m_selectedPath = SidebarPath();
+    if (hadSelection) {
+        emit selectionChanged();
+    }
+    return QModelIndex();
+}
+// End of AI-generated text.
+
 int SidebarSections::selectedRow() const {
     const int section = openSection();
     if (section < 0 || !m_selected.isValid()) {

@@ -37,6 +37,7 @@
 #include "library/sidebar/sidebarpath.h"
 #include "library/sidebar/sidebarsearch.h"
 #include "library/sidebar/sidebarsections.h"
+#include "library/sidebar/sidebarstate.h"
 #include "library/sidebarmodel.h"
 #include "library/treeitemmodel.h"
 #include "moc_wdrillsidebar.cpp"
@@ -1114,6 +1115,9 @@ void WDrillSidebar::setSidebarModel(SidebarModel* pModel) {
 
     slotSectionsChanged();
     slotOpenSectionChanged();
+    // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+    connectStateSave(); // when setStateConfig came first
+    // End of AI-generated text.
 }
 
 // AI-generated (Claude Code). Start of AI-generated text.
@@ -1241,6 +1245,100 @@ void WDrillSidebar::setKnobColor(const QColor& color) {
 void WDrillSidebar::setSlideDurationMs(int durationMs) {
     m_slideDurationMs = std::max(0, durationMs);
 }
+
+// AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+// Slice 7b: the saved place of the Library page.
+void WDrillSidebar::setStateConfig(UserSettingsPointer pConfig) {
+    m_pStateConfig = std::move(pConfig);
+    if (!m_pStateSaveTimer) {
+        m_pStateSaveTimer = new QTimer(this);
+        m_pStateSaveTimer->setSingleShot(true);
+        m_pStateSaveTimer->setInterval(kSidebarStateSaveDelayMs);
+        connect(m_pStateSaveTimer, &QTimer::timeout, this, &WDrillSidebar::saveState);
+    }
+    connectStateSave();
+}
+
+void WDrillSidebar::connectStateSave() {
+    // The Library page only: the Categories path is not saved.
+    if (!m_pLibrarySections || !m_pStateSaveTimer) {
+        return;
+    }
+    connect(m_pLibrarySections,
+            &SidebarSections::selectionChanged,
+            this,
+            &WDrillSidebar::scheduleStateSave,
+            Qt::UniqueConnection);
+    connect(m_pLibrarySections,
+            &SidebarSections::openSectionChanged,
+            this,
+            &WDrillSidebar::scheduleStateSave,
+            Qt::UniqueConnection);
+    connect(m_pLibrarySections,
+            &SidebarSections::sectionsChanged,
+            this,
+            &WDrillSidebar::connectStateSave,
+            Qt::UniqueConnection);
+    // A level change (drill-in, BACK) of each section; a new stick section
+    // is connected when sectionsChanged comes.
+    for (int section = 0; section < m_pLibrarySections->count(); ++section) {
+        if (SidebarBreadcrumb* pBreadcrumb = m_pLibrarySections->breadcrumb(section)) {
+            connect(pBreadcrumb,
+                    &SidebarBreadcrumb::changed,
+                    this,
+                    &WDrillSidebar::scheduleStateSave,
+                    Qt::UniqueConnection);
+        }
+    }
+}
+
+void WDrillSidebar::scheduleStateSave() {
+    if (m_restoringState || !m_pStateSaveTimer) {
+        return;
+    }
+    m_pStateSaveTimer->start(); // restarts: kSidebarStateSaveDelayMs after the last move
+}
+
+void WDrillSidebar::saveState() {
+    if (!m_pStateConfig || !m_pLibrarySections) {
+        return;
+    }
+    // In memory; the file is written at exit.
+    m_pStateConfig->setValue(kSidebarPathConfigKey,
+            encodeSidebarState(m_pLibrarySections->state()));
+}
+
+void WDrillSidebar::restoreSavedState() {
+    if (m_stateRestored || !m_pStateConfig || !m_pLibrarySections) {
+        return;
+    }
+    m_stateRestored = true;
+    const SidebarState state =
+            decodeSidebarState(m_pStateConfig->getValueString(kSidebarPathConfigKey));
+    m_restoringState = true;
+    // Computer: its root opens, no folder is read at start.
+    const QPersistentModelIndex restored(
+            m_pLibrarySections->restoreState(state, {kComputerKey}));
+    m_restoringState = false;
+    // The restore does not overwrite the saved place (also not a start
+    // selection that came before it).
+    if (m_pStateSaveTimer) {
+        m_pStateSaveTimer->stop();
+    }
+    if (m_onCategoriesPage) {
+        // The Library place is restored behind the Categories page; its
+        // tracks show when the DJ goes to the Library page.
+        return;
+    }
+    WSidebarSection* pSection = activeSection();
+    if (pSection) {
+        slotLevelChanged(pSection);
+    }
+    if (restored.isValid()) {
+        emit clicked(restored);
+    }
+}
+// End of AI-generated text.
 
 void WDrillSidebar::installListEventFilter(QObject* pFilter) {
     m_listEventFilters.append(QPointer<QObject>(pFilter));

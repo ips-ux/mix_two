@@ -27,6 +27,7 @@
 #include "library/rekordbox/sticklabel.h"
 #include "library/sidebar/sidebarpath.h"
 #include "library/sidebar/sidebarsections.h"
+#include "library/sidebar/sidebarstate.h"
 #include "library/sidebar/sidebarstyle.h"
 #include "library/treeitem.h"
 #include "library/treeitemmodel.h"
@@ -2386,6 +2387,163 @@ TEST_F(LegacySkinSidebarStyleTest, LateNightDefaultsToDrillInAndDeereAndShadeToT
         EXPECT_EQ(SidebarStyle::Tree, LegacySkinParser::librarySidebarStyle(node, pConfig))
                 << skin.toStdString();
     }
+}
+
+// ---------------------------------------------------------------------------
+// Slice 7b: the saved place ([Library],sidebar_path) and its restore in the
+// sections (the widget test is in drillinsidebarrestore_test.cpp).
+
+TEST(DrillInSidebarStateTest, TheKeyIsLibrarySidebarPath) {
+    EXPECT_EQ(QStringLiteral("[Library]"), kSidebarPathConfigKey.group);
+    EXPECT_EQ(QStringLiteral("sidebar_path"), kSidebarPathConfigKey.item);
+}
+
+TEST(DrillInSidebarStateTest, TheTextRoundTripKeepsEveryCharacter) {
+    SidebarState state;
+    state.sectionKey = QStringLiteral("E:/odd|key%\nx");
+    state.path = SidebarPath({
+            {QStringLiteral("playlist"), QStringLiteral("Play|lists"), 2},
+            {QStringLiteral("node:1"), QStringLiteral("A/B"), 0},
+            {QStringLiteral("node:2"), QStringLiteral("50% \nnew"), 3}});
+
+    const QString text = encodeSidebarState(state);
+    EXPECT_FALSE(text.isEmpty());
+    EXPECT_EQ(state, decodeSidebarState(text));
+
+    SidebarState library;
+    library.sectionKey = SidebarSections::libraryKey();
+    EXPECT_EQ(library, decodeSidebarState(encodeSidebarState(library)));
+}
+
+TEST(DrillInSidebarStateTest, EmptyOrBadTextGivesTheOverview) {
+    EXPECT_TRUE(decodeSidebarState(QString()).isOverview());
+    EXPECT_TRUE(decodeSidebarState(QStringLiteral("junk without a line break")).isOverview());
+    EXPECT_TRUE(encodeSidebarState(SidebarState()).isEmpty());
+}
+
+TEST_F(DrillInSidebarSectionsTest, TheLibraryKeyIsTheKeyOfTheOpenLibrary) {
+    EXPECT_EQ(QStringLiteral("::library"), SidebarSections::libraryKey());
+}
+
+TEST_F(DrillInSidebarSectionsTest, TheStateIsTheSelectedListOfTheLibrary) {
+    ASSERT_TRUE(m_pSections->selectIndex(find({"Playlists", "Folder A", "House"})));
+
+    const SidebarState state = m_pSections->state();
+    EXPECT_EQ(SidebarSections::libraryKey(), state.sectionKey);
+    EXPECT_EQ(SidebarPath::fromIndex(find({"Playlists", "Folder A", "House"}),
+                      QModelIndex(),
+                      sectionsKey),
+            state.path);
+}
+
+TEST_F(DrillInSidebarSectionsTest, TheStateIsTheOpenFolderWhenNothingInItIsSelected) {
+    m_pSections->open(0);
+    ASSERT_TRUE(m_pSections->breadcrumb(0)->push(find({"Playlists"})));
+    ASSERT_TRUE(m_pSections->breadcrumb(0)->push(find({"Playlists", "Folder A"})));
+
+    const SidebarState state = m_pSections->state();
+    EXPECT_EQ(SidebarSections::libraryKey(), state.sectionKey);
+    EXPECT_EQ(SidebarPath::fromIndex(find({"Playlists", "Folder A"}), QModelIndex(), sectionsKey),
+            state.path);
+}
+
+TEST_F(DrillInSidebarSectionsTest, TheStateOfAnOpenStickHasTheStickKey) {
+    ASSERT_TRUE(m_pSections->selectIndex(find({"Rekordbox", "STICK_A", "Lists", "Set 1"})));
+    EXPECT_EQ(QStringLiteral("E:/"), m_pSections->state().sectionKey);
+}
+
+namespace {
+
+SidebarState libraryState(const QList<SidebarPathStep>& steps) {
+    SidebarState state;
+    state.sectionKey = SidebarSections::libraryKey();
+    state.path = SidebarPath(steps);
+    return state;
+}
+
+SidebarPathStep step(const char* key, const char* label, int row) {
+    return SidebarPathStep{QString::fromUtf8(key), QString::fromUtf8(label), row};
+}
+
+} // namespace
+
+TEST_F(DrillInSidebarSectionsTest, RestoringAListOpensItsLevelAndSelectsIt) {
+    const QModelIndex house = find({"Playlists", "Folder A", "House"});
+
+    const QModelIndex restored = m_pSections->restoreState(libraryState(
+            {step("playlist", "Playlists", 2), step("node:1", "Folder A", 0),
+                    step("node:2", "House", 0)}));
+
+    EXPECT_EQ(house, restored);
+    EXPECT_EQ(0, m_pSections->openSection());
+    EXPECT_EQ(QStringList({"Library", "Playlists", "Folder A"}),
+            m_pSections->breadcrumb(0)->labels());
+    EXPECT_EQ(house, m_pSections->selectedIndex());
+}
+
+TEST_F(DrillInSidebarSectionsTest, RestoringADeletedListOpensItsFolderWithNothingSelected) {
+    const QModelIndex restored = m_pSections->restoreState(libraryState(
+            {step("playlist", "Playlists", 2), step("node:1", "Folder A", 0),
+                    step("node:99", "Gone", 1)}));
+
+    EXPECT_FALSE(restored.isValid());
+    EXPECT_EQ(0, m_pSections->openSection());
+    EXPECT_EQ(QStringList({"Library", "Playlists", "Folder A"}),
+            m_pSections->breadcrumb(0)->labels());
+    EXPECT_FALSE(m_pSections->selectedIndex().isValid());
+}
+
+TEST_F(DrillInSidebarSectionsTest, RestoringADeletedFolderOpensTheLevelAboveIt) {
+    const QModelIndex restored = m_pSections->restoreState(libraryState(
+            {step("playlist", "Playlists", 2), step("node:77", "Folder Gone", 0),
+                    step("node:2", "House", 0)}));
+
+    EXPECT_FALSE(restored.isValid());
+    EXPECT_EQ(0, m_pSections->openSection());
+    EXPECT_EQ(QStringList({"Library", "Playlists"}), m_pSections->breadcrumb(0)->labels());
+    EXPECT_FALSE(m_pSections->selectedIndex().isValid());
+}
+
+TEST_F(DrillInSidebarSectionsTest, RestoringAGoneFeatureOpensTheLibraryRoot) {
+    const QModelIndex restored = m_pSections->restoreState(
+            libraryState({step("gone", "Gone", 9), step("x", "X", 0)}));
+
+    EXPECT_FALSE(restored.isValid());
+    EXPECT_EQ(0, m_pSections->openSection());
+    EXPECT_EQ(QStringList({"Library"}), m_pSections->breadcrumb(0)->labels());
+}
+
+TEST_F(DrillInSidebarSectionsTest, RestoringAStickPathGivesTheOverviewAndOpensNoStick) {
+    SidebarState state;
+    state.sectionKey = QStringLiteral("E:/");
+    state.path = SidebarPath::fromIndex(
+            find({"Rekordbox", "STICK_A", "Lists", "Set 1"}), QModelIndex(), sectionsKey);
+    QSignalSpy opened(m_pSections.get(), &SidebarSections::openSectionChanged);
+
+    EXPECT_FALSE(m_pSections->restoreState(state).isValid());
+    EXPECT_EQ(-1, m_pSections->openSection());
+    EXPECT_EQ(0, opened.count());
+    EXPECT_FALSE(m_pSections->selectedIndex().isValid());
+}
+
+TEST_F(DrillInSidebarSectionsTest, RestoringAnUnknownSectionKeyGivesTheOverview) {
+    SidebarState state;
+    state.sectionKey = QStringLiteral("junk");
+    state.path = SidebarPath({step("playlist", "Playlists", 2)});
+
+    EXPECT_FALSE(m_pSections->restoreState(state).isValid());
+    EXPECT_EQ(-1, m_pSections->openSection());
+}
+
+TEST_F(DrillInSidebarSectionsTest, ARestoredPathEndsAtAStopKey) {
+    const QModelIndex restored = m_pSections->restoreState(
+            libraryState({step("crates", "Crates", 3), step("c1", "Crate X", 0)}),
+            {QStringLiteral("crates")});
+
+    EXPECT_FALSE(restored.isValid());
+    EXPECT_EQ(0, m_pSections->openSection());
+    EXPECT_EQ(QStringLiteral("Crates"), m_pSections->breadcrumb(0)->labels().last());
+    EXPECT_FALSE(m_pSections->selectedIndex().isValid());
 }
 
 // End of AI-generated text.

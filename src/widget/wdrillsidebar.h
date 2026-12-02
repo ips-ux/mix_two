@@ -69,6 +69,18 @@ class WDrillSidebar : public QWidget, public WBaseWidget {
     // End of AI-generated text.
     // The slide time of the sections in ms (0 = no slide).
     void setSlideDurationMs(int durationMs);
+    // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+    // Slice 7b: the place of the Library page is written to
+    // [Library],sidebar_path (in memory; the file is written at exit) after
+    // each navigation, kSidebarStateSaveDelayMs after the last one. The
+    // Categories page is not saved. Before or after setSidebarModel.
+    void setStateConfig(UserSettingsPointer pConfig);
+    // Opens the saved place once (later calls do nothing); Library calls it
+    // deferred after bind, so it comes after the start selection. A restored
+    // list emits `clicked` (its tracks show); a folder, Computer or the
+    // overview emit nothing.
+    void restoreSavedState();
+    // End of AI-generated text.
     // Installs `pFilter` on the list of every section (also later ones).
     void installListEventFilter(QObject* pFilter);
     // AI-generated (Claude Code). Start of AI-generated text.
@@ -239,6 +251,17 @@ class WDrillSidebar : public QWidget, public WBaseWidget {
     QColor m_knobColor = QColor(0x4f, 0xc3, 0xf7);
     // AI-generated (Claude Code). Start of AI-generated text.
     SidebarDragState* m_pDragState = nullptr;
+    // Slice 7b: the config of the saved place and the save delay.
+    UserSettingsPointer m_pStateConfig;
+    QTimer* m_pStateSaveTimer = nullptr;
+    bool m_stateRestored = false;
+    bool m_restoringState = false;
+    // Connects the save delay to the Library page's sections and breadcrumbs.
+    void connectStateSave();
+    // Starts (or restarts) the save delay; not while the restore runs.
+    void scheduleStateSave();
+    // Writes the Library page's place to [Library],sidebar_path.
+    void saveState();
     sidebarexport::FolderPlaylistsFunction m_folderPlaylists;
     // The source of a track drag that is dropped on a pin.
     QPointer<QObject> m_pPinDropSource;

@@ -703,6 +703,12 @@ void Library::bindSidebarWidget(WDrillSidebar* pSidebarWidget) {
             &Library::setTrackTableFont,
             pSidebarWidget,
             &WDrillSidebar::slotSetFont);
+    // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+    // The sidebar opens where the DJ left it. Deferred, so it comes after the
+    // start selection of Tracks (onSkinLoadFinished) and wins over it.
+    pSidebarWidget->setStateConfig(m_pConfig);
+    QTimer::singleShot(0, pSidebarWidget, &WDrillSidebar::restoreSavedState);
+    // End of AI-generated text.
 }
 // End of AI-generated text.
 

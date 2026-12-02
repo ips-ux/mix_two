@@ -1583,6 +1583,7 @@ add_library(
   src/library/sidebar/sidebarpath.cpp
   src/library/sidebar/sidebarsearch.cpp
   src/library/sidebar/sidebarsections.cpp
+  src/library/sidebar/sidebarstate.cpp
   src/library/sidebar/sidebarstyle.cpp
   src/library/sidebarmodel.cpp
   src/library/starrating.cpp
@@ -3182,6 +3183,7 @@ if(BUILD_TESTING)
     src/test/previewclick_test.cpp
     src/test/previewstart_test.cpp
     src/test/drillinsidebar_test.cpp
+    src/test/drillinsidebarrestore_test.cpp
     src/test/categories_test.cpp
     src/test/categorieswidget_test.cpp
     src/test/deviceexportsidebar_test.cpp
