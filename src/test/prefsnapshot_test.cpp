@@ -126,5 +126,23 @@ TEST_F(PrefSnapshotTest, RemovedWidgetsAreIgnored) {
     EXPECT_FALSE(snapshot.differsFromCurrent());
 }
 
+// A page that keeps its own changed state (the Deck Settings page) marks its
+// inputs: a choice of what the page shows is not a setting.
+TEST_F(PrefSnapshotTest, InputsBelowAWidgetWithTheSkipMarkAreIgnored) {
+    QWidget dialog;
+    auto* pPage = new QWidget(&dialog);
+    pPage->setProperty(kPrefSnapshotSkipProperty, true);
+    auto* pEntry = new QComboBox(pPage);
+    pEntry->addItems({"Global Settings", "STICK"});
+    auto* pOther = new QCheckBox("Keylock", &dialog);
+    PrefSnapshot snapshot;
+    snapshot.capture({&dialog});
+
+    pEntry->setCurrentIndex(1);
+    EXPECT_FALSE(snapshot.differsFromCurrent());
+    pOther->setChecked(true);
+    EXPECT_TRUE(snapshot.differsFromCurrent());
+}
+
 } // namespace
 // End of AI-generated text.

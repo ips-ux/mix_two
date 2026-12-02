@@ -9,6 +9,7 @@
 #include <QVBoxLayout>
 
 #include "moc_dlgprefdecksettings.cpp"
+#include "preferences/dialog/prefsnapshot.h"
 
 using namespace mixxx::rekordbox;
 
@@ -16,6 +17,9 @@ DlgPrefDeckSettings::DlgPrefDeckSettings(QWidget* pParent, UserSettingsPointer p
         : DlgPreferencePage(pParent),
           m_pConfig(pConfig) {
     setupUi(this);
+    // The inputs show the set of the entry in "Settings for": the preferences
+    // window asks hasUnappliedChanges() instead of comparing them.
+    setProperty(mixxx::preferences::kPrefSnapshotSkipProperty, true);
 
     // One group per file, in the order of the option table.
     auto* pOptionsLayout = new QVBoxLayout(optionsWidget);
@@ -68,6 +72,10 @@ DlgPrefDeckSettings::DlgPrefDeckSettings(QWidget* pParent, UserSettingsPointer p
 }
 
 DlgPrefDeckSettings::~DlgPrefDeckSettings() = default;
+
+bool DlgPrefDeckSettings::hasUnappliedChanges() const {
+    return m_pModel && m_pModel->isDirty();
+}
 
 void DlgPrefDeckSettings::reload() {
     const QString currentRoot = m_pModel ? m_pModel->entryRoot(m_pModel->current()) : QString();

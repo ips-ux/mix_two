@@ -8,6 +8,11 @@
 
 namespace mixxx::preferences {
 
+/// A widget with this property set to true, and every widget below it, is
+/// not an input for PrefSnapshot: a page that knows its own changed state
+/// (DlgPreferencePage::hasUnappliedChanges()) sets it.
+inline constexpr char kPrefSnapshotSkipProperty[] = "prefSnapshotSkip";
+
 /// Returns the value that the user can change in this widget, or an invalid
 /// QVariant if the widget is not an input. Item views give their editable and
 /// checkable cells, and the row order if the user can drag the rows.

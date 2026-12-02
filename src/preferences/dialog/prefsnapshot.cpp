@@ -64,6 +64,20 @@ QVariant itemViewValue(const QAbstractItemView* pView) {
     return values.join(QChar(0x1f));
 }
 
+/// True when the widget or a parent up to `pRoot` has
+/// kPrefSnapshotSkipProperty.
+bool isSkipped(const QWidget* pWidget, const QWidget* pRoot) {
+    for (const QWidget* pItem = pWidget; pItem; pItem = pItem->parentWidget()) {
+        if (pItem->property(kPrefSnapshotSkipProperty).toBool()) {
+            return true;
+        }
+        if (pItem == pRoot) {
+            break;
+        }
+    }
+    return false;
+}
+
 } // namespace
 
 QVariant prefInputValue(const QWidget* pWidget) {
@@ -119,6 +133,9 @@ void PrefSnapshot::capture(const QList<QWidget*>& roots) {
         }
         const QList<QWidget*> widgets = pRoot->findChildren<QWidget*>();
         for (QWidget* pWidget : widgets) {
+            if (isSkipped(pWidget, pRoot)) {
+                continue;
+            }
             QVariant value = prefInputValue(pWidget);
             if (value.isValid()) {
                 m_items.append(Item{pWidget, std::move(value)});

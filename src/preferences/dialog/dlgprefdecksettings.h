@@ -28,6 +28,10 @@ class DlgPrefDeckSettings : public DlgPreferencePage, public Ui::DlgPrefDeckSett
     void slotApply() override;
     void slotResetToDefaults() override;
 
+  public:
+    /// A choice in "Settings for" is not a change; a changed set is.
+    bool hasUnappliedChanges() const override;
+
   private:
     void reload();
     void refresh();

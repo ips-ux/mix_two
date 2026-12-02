@@ -33,6 +33,9 @@ sidebar keeps the focus. The knob then moves the highlight in the overview.
 
 When the track list has the focus, a turn of the browse knob moves the selected
 row also with the drill-in sidebar.
+
+Preferences > Deck Settings: a different choice in "Settings for" is not a
+change. Close does not ask you to apply when you changed no setting.
 <!-- End of AI-generated text. -->
 
 <!-- AI-generated (Hermes implementer subagent). Start of AI-generated text. -->

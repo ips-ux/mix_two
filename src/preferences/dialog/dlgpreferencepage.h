@@ -38,6 +38,15 @@ class DlgPreferencePage : public QWidget {
     virtual bool okayToClose() const {
         return true;
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// True when the page has changes that are not applied. The preferences
+    /// window also compares the inputs of each page (PrefSnapshot); a page
+    /// whose inputs show more than one set (for example one set per stick)
+    /// marks them with kPrefSnapshotSkipProperty and tells it here.
+    virtual bool hasUnappliedChanges() const {
+        return false;
+    }
+    // End of AI-generated text.
 
     QColor m_pLinkColor;
 

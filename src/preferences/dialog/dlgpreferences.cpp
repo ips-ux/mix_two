@@ -1247,6 +1247,11 @@ void DlgPreferences::captureAppliedState() {
 }
 
 bool DlgPreferences::hasUnappliedChanges() const {
+    for (const PreferencesPage& page : std::as_const(m_allPages)) {
+        if (page.pDlg && page.pDlg->hasUnappliedChanges()) {
+            return true;
+        }
+    }
     return m_appliedState.differsFromCurrent();
 }
 
