@@ -703,8 +703,7 @@ void BasePlaylistFeature::slotDeletePlaylist() {
         return;
     }
 
-    QMessageBox::StandardButton btn = QMessageBox::question(nullptr,
-            tr("Confirm Deletion"),
+    QMessageBox::StandardButton btn = askConfirmDeletion(menuParent(m_pSidebarWidget),
             tr("Do you really want to delete playlist <b>%1</b>?")
                     .arg(m_playlistDao.getPlaylistName(playlistId)),
             QMessageBox::Yes | QMessageBox::No,

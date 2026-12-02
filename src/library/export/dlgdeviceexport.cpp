@@ -91,6 +91,8 @@ DlgDeviceExport::DlgDeviceExport(
           m_pConfig{std::move(pConfig)},
           m_pTrackCollectionManager{pTrackCollectionManager},
           m_previousStickIndex(-1) {
+    // Mix Two: the skin's style sheet styles the dialog by this name.
+    setObjectName(QStringLiteral("DlgDeviceExport"));
     setWindowTitle(tr("Export to a USB stick"));
 
     // The stick

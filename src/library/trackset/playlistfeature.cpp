@@ -395,8 +395,7 @@ void PlaylistFeature::slotDeleteAllUnlockedPlaylists() {
         return;
     }
 
-    QMessageBox::StandardButton btn = QMessageBox::question(nullptr,
-            tr("Confirm Deletion"),
+    QMessageBox::StandardButton btn = askConfirmDeletion(menuParent(m_pSidebarWidget),
             tr("Do you really want to delete all unlocked playlists?"),
             QMessageBox::Yes | QMessageBox::No,
             QMessageBox::No);
@@ -404,8 +403,7 @@ void PlaylistFeature::slotDeleteAllUnlockedPlaylists() {
         return;
     }
 
-    btn = QMessageBox::question(nullptr,
-            tr("Confirm Deletion"),
+    btn = askConfirmDeletion(menuParent(m_pSidebarWidget),
             tr("Deleting %1 unlocked playlists.<br>"
                "This operation can not be undone!")
                     .arg(playlists.size()),
@@ -815,8 +813,7 @@ void PlaylistFeature::slotDeleteFolder() {
             : tr("Do you really want to delete the folder \"%1\" and the %2 "
                  "playlist(s) in it?<br>You cannot undo this action.")
                       .arg(name, QString::number(playlistIds.size()));
-    const QMessageBox::StandardButton btn = QMessageBox::question(nullptr,
-            tr("Confirm Deletion"),
+    const QMessageBox::StandardButton btn = askConfirmDeletion(menuParent(m_pSidebarWidget),
             question,
             QMessageBox::Yes | QMessageBox::No,
             QMessageBox::No);

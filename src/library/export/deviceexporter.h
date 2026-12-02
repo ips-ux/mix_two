@@ -121,7 +121,9 @@ class DeviceExporter : public QWidget {
 
     UserSettingsPointer m_pConfig;
     TrackCollectionManager* m_pTrackCollectionManager;
-    parented_ptr<DlgDeviceExport> m_pDialog;
+    // Mix Two: the parent is the library widget of the skin, if any, so the
+    // skin's style sheet applies. A new skin deletes it with that widget.
+    QPointer<DlgDeviceExport> m_pDialog;
     /// The running job, else null. The job has no parent: it deletes itself
     /// after its `finished` signal.
     QPointer<DeviceLibraryPlusExportJob> m_pJob;

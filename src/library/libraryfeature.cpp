@@ -19,6 +19,19 @@ const QString kIconPath = QStringLiteral(":/images/library/ic_library_%1.svg");
 
 } // anonymous namespace
 
+// AI-generated (Claude Code). Start of AI-generated text.
+QMessageBox::StandardButton LibraryFeature::askConfirmDeletion(QWidget* pParent,
+        const QString& text,
+        QMessageBox::StandardButtons buttons,
+        QMessageBox::StandardButton defaultButton,
+        QMessageBox::Icon icon) const {
+    QMessageBox box(icon, tr("Confirm Deletion"), text, buttons, pParent);
+    box.setObjectName(QStringLiteral("ConfirmDeletion"));
+    box.setDefaultButton(defaultButton);
+    return static_cast<QMessageBox::StandardButton>(box.exec());
+}
+// End of AI-generated text.
+
 LibraryFeature::LibraryFeature(
         Library* pLibrary,
         UserSettingsPointer pConfig,

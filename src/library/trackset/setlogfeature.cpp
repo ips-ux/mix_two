@@ -633,8 +633,7 @@ void SetlogFeature::slotDeleteAllUnlockedChildPlaylists() {
     }
     QString year = m_lastRightClickedIndex.data().toString();
 
-    QMessageBox::StandardButton btn = QMessageBox::question(nullptr,
-            tr("Confirm Deletion"),
+    QMessageBox::StandardButton btn = askConfirmDeletion(menuParent(m_pSidebarWidget),
             //: %1 is the year
             //: <b> + </b> are used to make the text in between bold in the popup
             //: <br> is a linebreak
@@ -657,8 +656,7 @@ void SetlogFeature::slotDeleteAllUnlockedChildPlaylists() {
         }
     }
     // Double-check, this is a weighty decision
-    btn = QMessageBox::warning(nullptr,
-            tr("Confirm Deletion"),
+    btn = askConfirmDeletion(menuParent(m_pSidebarWidget),
             //: %1 is the number of playlists to be deleted
             //: %2 is the year
             //: <b> + </b> are used to make the text in between bold in the popup
@@ -666,7 +664,8 @@ void SetlogFeature::slotDeleteAllUnlockedChildPlaylists() {
             tr("Deleting %1 playlists from <b>%2</b>.<br><br>")
                     .arg(QString::number(count), year),
             QMessageBox::Ok | QMessageBox::Cancel,
-            QMessageBox::Cancel);
+            QMessageBox::Cancel,
+            QMessageBox::Warning);
     if (btn != QMessageBox::Ok) {
         return;
     }

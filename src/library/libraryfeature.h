@@ -2,6 +2,7 @@
 
 #include <QFileDialog>
 #include <QIcon>
+#include <QMessageBox>
 #include <QList>
 #include <QObject>
 #include <QPointer>
@@ -145,6 +146,14 @@ class LibraryFeature : public QObject {
     QWidget* menuParent(QWidget* pTreeSidebar) const {
         return pTreeSidebar ? pTreeSidebar : m_pMenuParent.data();
     }
+    /// The "Confirm Deletion" question. Its parent is in the skin's widget
+    /// tree (give it menuParent()), and its object name is
+    /// "ConfirmDeletion", so the skin's style sheet applies to it.
+    QMessageBox::StandardButton askConfirmDeletion(QWidget* pParent,
+            const QString& text,
+            QMessageBox::StandardButtons buttons = QMessageBox::Yes | QMessageBox::No,
+            QMessageBox::StandardButton defaultButton = QMessageBox::No,
+            QMessageBox::Icon icon = QMessageBox::Question) const;
     // End of AI-generated text.
 
     QStringList getPlaylistFiles() const {

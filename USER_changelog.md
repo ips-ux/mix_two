@@ -22,10 +22,18 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### LateNight: dark library dialogs
+
+In LateNight, these dialogs have the dark colours of the skin: Update from
+stick, Confirm Deletion and Export to a USB stick.
+
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### No QuickEffect warnings on the second start
 
-On Windows, the first start of a new profile saved two effect presets with
-names that differ only in case (for example Echo and ECHO) into one file.
+On Windows, the first start of a new profile saved some effect presets
+into one file. Their names differ only in case, for example Echo and ECHO.
 The second start then did not find one of them and wrote a warning. Each
 preset now has its own file. A profile that has the fault already loses the
 lost presets from the QuickEffect list on its next start.

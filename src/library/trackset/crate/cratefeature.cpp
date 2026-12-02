@@ -488,8 +488,7 @@ void CrateFeature::slotDeleteCrate() {
             storePrevSiblingCrateId(crateId);
         }
 
-        QMessageBox::StandardButton btn = QMessageBox::question(nullptr,
-                tr("Confirm Deletion"),
+        QMessageBox::StandardButton btn = askConfirmDeletion(menuParent(m_pSidebarWidget),
                 tr("Do you really want to delete crate <b>%1</b>?")
                         .arg(crate.getName()),
                 QMessageBox::Yes | QMessageBox::No,

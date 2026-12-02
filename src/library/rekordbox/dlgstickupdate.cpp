@@ -35,6 +35,8 @@ DlgStickUpdate::DlgStickUpdate(QWidget* pParent,
         const QList<StickUpdateItem>& items)
         : QDialog(pParent),
           m_pTree(new QTreeWidget(this)) {
+    // Mix Two: the skin's style sheet styles the dialog by this name.
+    setObjectName(QStringLiteral("DlgStickUpdate"));
     setWindowTitle(tr("Update from stick"));
     auto* pLayout = new QVBoxLayout(this);
     auto* pIntro = new QLabel(stickUpdateSummaryText(stickLabel, diff, histories), this);

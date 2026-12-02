@@ -4404,3 +4404,90 @@ WPushButton#HudDeckBadgeOff:hover {
   qproperty-jumpPathColor: #808080;
 }
 /* End of AI-generated text. */
+
+/* AI-generated (Claude Code). Start of AI-generated text. */
+/* Mix Two: the dialogs of the library that have a parent in the skin:
+   Update from stick, Confirm Deletion, Export to a USB stick. */
+#DlgStickUpdate,
+#DlgDeviceExport,
+QMessageBox#ConfirmDeletion {
+  background-color: #151517;
+  color: #ddd;
+}
+#DlgStickUpdate QLabel,
+#DlgDeviceExport QLabel,
+#DlgDeviceExport QCheckBox,
+#DlgDeviceExport QRadioButton,
+QMessageBox#ConfirmDeletion QLabel {
+  background-color: transparent;
+  color: #ddd;
+}
+#DlgDeviceExport QCheckBox:disabled,
+#DlgDeviceExport QRadioButton:disabled,
+#DlgDeviceExport QLabel:disabled {
+  color: #666;
+}
+#DlgDeviceExport QGroupBox {
+  color: #ddd;
+  border: 1px solid #333;
+  margin-top: 8px;
+  padding-top: 6px;
+}
+#DlgDeviceExport QGroupBox::title {
+  subcontrol-origin: margin;
+  left: 6px;
+  padding: 0px 3px;
+}
+#DlgStickUpdate QTreeWidget,
+#DlgDeviceExport QListWidget,
+#DlgDeviceExport QComboBox,
+#DlgDeviceExport QComboBox QAbstractItemView {
+  background-color: #0f0f0f;
+  alternate-background-color: #0a0a0a;
+  color: #ddd;
+  border: 1px solid #333;
+  selection-color: #fff;
+  selection-background-color: #2c454f;
+}
+#DlgStickUpdate QTreeWidget::item:disabled,
+#DlgDeviceExport QListWidget::item:disabled {
+  color: #666;
+}
+#DlgStickUpdate QHeaderView::section {
+  background-color: #1e1e1e;
+  color: #ddd;
+  border: none;
+  padding: 2px 4px;
+}
+#DlgStickUpdate QPushButton,
+#DlgDeviceExport QPushButton,
+QMessageBox#ConfirmDeletion QPushButton {
+  background-color: #2a2a2a;
+  color: #ddd;
+  border: 1px solid #444;
+  border-radius: 2px;
+  padding: 3px 12px;
+  min-width: 60px;
+}
+#DlgStickUpdate QPushButton:hover,
+#DlgDeviceExport QPushButton:hover,
+QMessageBox#ConfirmDeletion QPushButton:hover {
+  border-color: #257b82;
+}
+#DlgStickUpdate QPushButton:pressed,
+#DlgDeviceExport QPushButton:pressed,
+QMessageBox#ConfirmDeletion QPushButton:pressed {
+  background-color: #2c454f;
+}
+#DlgStickUpdate QPushButton:default,
+#DlgDeviceExport QPushButton:default,
+QMessageBox#ConfirmDeletion QPushButton:default {
+  border-color: #257b82;
+}
+#DlgStickUpdate QPushButton:disabled,
+#DlgDeviceExport QPushButton:disabled,
+QMessageBox#ConfirmDeletion QPushButton:disabled {
+  color: #666;
+  border-color: #333;
+}
+/* End of AI-generated text. */

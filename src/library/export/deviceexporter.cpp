@@ -26,6 +26,7 @@
 #include "mixer/playerinfo.h"
 #include "moc_deviceexporter.cpp"
 #include "track/track.h"
+#include "widget/wlibrary.h"
 
 namespace mixxx {
 
@@ -96,8 +97,11 @@ void DeviceExporter::requestExportWithOptionalInitialSelection(
     }
 
     if (!m_pDialog) {
-        m_pDialog = make_parented<DlgDeviceExport>(
-                this, m_pConfig, m_pTrackCollectionManager);
+        // A parent in the skin's widget tree gives the dialog the skin's
+        // style sheet (#DlgDeviceExport).
+        QWidget* pParent = window() ? window()->findChild<WLibrary*>() : nullptr;
+        m_pDialog = new DlgDeviceExport(
+                pParent ? pParent : this, m_pConfig, m_pTrackCollectionManager);
         connect(m_pDialog.get(),
                 &DlgDeviceExport::startExport,
                 this,
