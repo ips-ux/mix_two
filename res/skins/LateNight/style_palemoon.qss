@@ -4490,4 +4490,20 @@ QMessageBox#ConfirmDeletion QPushButton:disabled {
   color: #666;
   border-color: #333;
 }
+/* The button "Export playlist to device" above the track list. */
+#ExportPlaylistToDevice {
+  background-color: #2a2a2a;
+  color: #ddd;
+  border: 1px solid #444;
+  border-radius: 2px;
+  padding: 2px 8px;
+}
+#ExportPlaylistToDevice:hover {
+  color: #fff;
+  border-color: #257b82;
+}
+#ExportPlaylistToDevice:pressed {
+  background-color: #2c454f;
+  color: #fff;
+}
 /* End of AI-generated text. */

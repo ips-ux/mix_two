@@ -22,10 +22,11 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
-### LateNight: dark library dialogs
+### LateNight: dark library dialogs, visible export button
 
 In LateNight, these dialogs have the dark colours of the skin: Update from
-stick, Confirm Deletion and Export to a USB stick.
+stick, Confirm Deletion and Export to a USB stick. The
+text of the button "Export playlist to device" is light, with a frame.
 
 <!-- End of AI-generated text. -->
 
