@@ -14,6 +14,7 @@
 #include <QFile>
 #include <QIcon>
 #include <QItemSelectionModel>
+#include <QLabel>
 #include <QListView>
 #include <QListWidget>
 #include <QMessageBox>
@@ -350,6 +351,45 @@ TEST_F(CategoriesWidgetTest, BackToTheCategoriesRootShowsTheEditor) {
     EXPECT_TRUE(labels().contains(QStringLiteral("Artist")));
     ASSERT_FALSE(views.isEmpty());
     EXPECT_EQ(CategoriesFeature::kEditorViewName, views.last().at(0).toString());
+}
+// End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// A breadcrumb wider than the sidebar goes on more lines; no step is cut.
+TEST_F(CategoriesWidgetTest, ALongBreadcrumbGoesOnMoreLinesAndCutsNoStep) {
+    showPage(QStringLiteral("Categories"));
+    clickRow(QStringLiteral("Artist"));
+    clickRow(QStringLiteral("Daft Punk"));
+    m_pSidebar->resize(110, 600);
+    settle();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    settle();
+
+    QList<QWidget*> steps;
+    for (QWidget* pWidget : m_pSidebar->findChildren<QWidget*>()) {
+        if ((pWidget->objectName() == QStringLiteral("SidebarBreadcrumbLink") ||
+                    pWidget->objectName() == QStringLiteral("SidebarBreadcrumbCurrent")) &&
+                pWidget->isVisible()) {
+            steps.append(pWidget);
+        }
+    }
+    ASSERT_EQ(3, steps.size());
+    QWidget* pBar = steps[0]->parentWidget();
+    int lines = 0;
+    int lastTop = -1;
+    for (QWidget* pStep : std::as_const(steps)) {
+        const auto* pButton = qobject_cast<QToolButton*>(pStep);
+        const auto* pLabel = qobject_cast<QLabel*>(pStep);
+        const std::string text = (pButton ? pButton->text() : pLabel->text()).toStdString();
+        EXPECT_GE(pStep->width(), pStep->sizeHint().width()) << text;
+        EXPECT_LE(pStep->geometry().right(), pBar->width() - 1) << text;
+        EXPECT_LE(pStep->geometry().bottom(), pBar->height() - 1) << text;
+        if (pStep->y() != lastTop) {
+            ++lines;
+            lastTop = pStep->y();
+        }
+    }
+    EXPECT_GT(lines, 1);
 }
 // End of AI-generated text.
 

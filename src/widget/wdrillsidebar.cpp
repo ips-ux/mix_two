@@ -81,6 +81,110 @@ void setStyleProperty(QWidget* pWidget, const char* pName, bool value) {
 
 } // namespace
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// The breadcrumb row: the steps go on as many lines as the width needs, so no
+// step is cut. A line breaks before a step, never before its ">".
+class BreadcrumbFlowLayout : public QLayout {
+  public:
+    explicit BreadcrumbFlowLayout(QWidget* pParent)
+            : QLayout(pParent) {
+    }
+    ~BreadcrumbFlowLayout() override {
+        while (QLayoutItem* pItem = takeAt(0)) {
+            delete pItem;
+        }
+    }
+
+    void addItem(QLayoutItem* pItem) override {
+        m_items.append(pItem);
+    }
+    int count() const override {
+        return static_cast<int>(m_items.size());
+    }
+    QLayoutItem* itemAt(int index) const override {
+        return m_items.value(index);
+    }
+    QLayoutItem* takeAt(int index) override {
+        return index >= 0 && index < m_items.size() ? m_items.takeAt(index) : nullptr;
+    }
+    Qt::Orientations expandingDirections() const override {
+        return {};
+    }
+    bool hasHeightForWidth() const override {
+        return true;
+    }
+    int heightForWidth(int width) const override {
+        return arrange(QRect(0, 0, width, 0), false);
+    }
+    void setGeometry(const QRect& rect) override {
+        QLayout::setGeometry(rect);
+        arrange(rect, true);
+    }
+    QSize sizeHint() const override {
+        // One line.
+        QSize size;
+        for (const QLayoutItem* pItem : m_items) {
+            if (!pItem->isEmpty()) {
+                const QSize hint = pItem->sizeHint();
+                size.setWidth(size.width() + hint.width() + spacing());
+                size.setHeight(std::max(size.height(), hint.height()));
+            }
+        }
+        return size;
+    }
+    QSize minimumSize() const override {
+        QSize size;
+        for (const QLayoutItem* pItem : m_items) {
+            if (!pItem->isEmpty()) {
+                size = size.expandedTo(pItem->minimumSize());
+            }
+        }
+        return size;
+    }
+
+  private:
+    static bool isSeparator(const QLayoutItem* pItem) {
+        return pItem && pItem->widget() &&
+                pItem->widget()->objectName() == QStringLiteral("SidebarBreadcrumbSeparator");
+    }
+
+    /// Places the items in `rect` (when `apply`) and returns the height.
+    int arrange(const QRect& rect, bool apply) const {
+        const int gap = std::max(0, spacing());
+        const int right = rect.x() + rect.width();
+        int x = rect.x();
+        int y = rect.y();
+        int lineHeight = 0;
+        for (int i = 0; i < m_items.size(); ++i) {
+            QLayoutItem* pItem = m_items[i];
+            if (pItem->isEmpty()) {
+                continue;
+            }
+            const QSize hint = pItem->sizeHint();
+            const int width = std::min(hint.width(), std::max(0, rect.width()));
+            // The step and the ">" after it stay on one line.
+            int needed = width;
+            if (i + 1 < m_items.size() && isSeparator(m_items[i + 1])) {
+                needed += gap + m_items[i + 1]->sizeHint().width();
+            }
+            if (x > rect.x() && !isSeparator(pItem) && x + needed > right) {
+                x = rect.x();
+                y += lineHeight + gap;
+                lineHeight = 0;
+            }
+            if (apply) {
+                pItem->setGeometry(QRect(QPoint(x, y), QSize(width, hint.height())));
+            }
+            x += width + gap;
+            lineHeight = std::max(lineHeight, hint.height());
+        }
+        return y + lineHeight - rect.y();
+    }
+
+    QList<QLayoutItem*> m_items;
+};
+// End of AI-generated text.
+
 class WDrillSidebarListView;
 
 // One section: the header line and the body (breadcrumb row and list).
@@ -92,7 +196,7 @@ class WSidebarSection {
     QToolButton* pHeader = nullptr;
     QWidget* pBody = nullptr;
     QWidget* pBar = nullptr;
-    QHBoxLayout* pBarLayout = nullptr;
+    QLayout* pBarLayout = nullptr;
     WDrillSidebarListView* pList = nullptr;
     SidebarLevelModel* pLevel = nullptr;
     QLabel* pReading = nullptr;
@@ -1233,8 +1337,11 @@ void WDrillSidebar::slotSectionsChanged() {
             pBodyLayout->setSpacing(0);
             pSection->pBar = new QWidget(pSection->pBody);
             pSection->pBar->setObjectName(QStringLiteral("SidebarBreadcrumb"));
-            pSection->pBar->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-            pSection->pBarLayout = new QHBoxLayout(pSection->pBar);
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // Preferred: the row grows to the lines that its width needs.
+            pSection->pBar->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+            // End of AI-generated text.
+            pSection->pBarLayout = new BreadcrumbFlowLayout(pSection->pBar);
             pSection->pBarLayout->setContentsMargins(0, 0, 0, 0);
             pSection->pBarLayout->setSpacing(2);
             pSection->pList = new WDrillSidebarListView(this, pSection, pSection->pBody);
@@ -1786,7 +1893,7 @@ void WDrillSidebar::updateReadingLine(WSidebarSection* pSection) {
 }
 
 void WDrillSidebar::rebuildBreadcrumbBar(WSidebarSection* pSection) {
-    QHBoxLayout* pLayout = pSection->pBarLayout;
+    QLayout* pLayout = pSection->pBarLayout;
     while (QLayoutItem* pItem = pLayout->takeAt(0)) {
         if (pItem->widget()) {
             pItem->widget()->deleteLater();
@@ -1834,7 +1941,6 @@ void WDrillSidebar::rebuildBreadcrumbBar(WSidebarSection* pSection) {
             pLayout->addWidget(pCurrent);
         }
     }
-    pLayout->addStretch(1);
 }
 
 bool WDrillSidebar::event(QEvent* pEvent) {
