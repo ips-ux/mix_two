@@ -39,6 +39,9 @@ missing icon file.
 The Yes and No buttons of Confirm Deletion are dark, as in the other
 dialogs of the library.
 
+In Export to a USB stick, the titles Stick, Tracks and Format show on the
+frame line. The line does not go through the text.
+
 ### Warning before an export: My Tag changes
 
 The warning before an export now also finds My Tag changes on the stick.
