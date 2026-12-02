@@ -54,6 +54,10 @@ class HotCueBankDao : public DAO {
     /// Removes a list with its banks; a folder with everything in it. The
     /// lists after it in the folder move up.
     bool deleteList(int id);
+    /// Moves a list or folder to the end of a folder (or of the top level).
+    /// The lists after it in the old folder move up. False when the target
+    /// is not a folder, is the item itself or is in it.
+    bool moveList(int id, int folderId);
     /// PNG bytes; empty bytes remove the artwork.
     bool setImage(int id, const QByteArray& png);
 

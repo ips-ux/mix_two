@@ -21,6 +21,7 @@ class AnalysisFeature;
 class AutoDJFeature;
 class BrowseFeature;
 class ControlObject;
+class ControlPushButton;
 class CrateFeature;
 class LibraryControl;
 class LibraryFeature;
@@ -118,6 +119,12 @@ class Library: public QObject {
     void showAutoDJ();
 
     static const QString kAutoDJViewName;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// Mix Two: the name of the Hot Cue Banks view in the library pane.
+    static const QString kHotCueBanksViewName;
+    /// Mix Two: shows the Hot Cue Banks view.
+    void showHotCueBanks();
+    // End of AI-generated text.
 
     // AI-generated (Claude Code). Start of AI-generated text.
     /// Mix Two: how long one step of an import may run. Between two steps the
@@ -265,4 +272,8 @@ class Library: public QObject {
     int m_iTrackTableRowHeight;
     bool m_editMetadataSelectedClick;
     std::unique_ptr<ControlObject> m_pKeyNotation;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// Mix Two: the Hot Cue Banks button at the bottom of the sidebar.
+    std::unique_ptr<ControlPushButton> m_pShowHotCueBanks;
+    // End of AI-generated text.
 };

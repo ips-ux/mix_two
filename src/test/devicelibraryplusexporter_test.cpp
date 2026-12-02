@@ -2706,6 +2706,65 @@ TEST_F(DeviceLibraryPlusExporterTest, HotCueBankListGetsItsArtwork) {
     ASSERT_TRUE(library.isValid()) << qPrintable(library.error());
     EXPECT_EQ(path, library.value(pathSql));
 }
+
+TEST_F(DeviceLibraryPlusExporterTest, HotCueBankListRemovesItsOldArtwork) {
+    TrackPointer pA = makeTrack(toComputer(QStringLiteral("artist.mp3"), "a"), 1);
+    bool first = true;
+    const auto exportOnce = [&](const QImage& image) {
+        auto pDb = first ? newDb() : openDb();
+        first = false;
+        ASSERT_TRUE(pDb);
+        DeviceLibraryPlusExporter exporter(pDb.get(), options());
+        QString error;
+        ASSERT_TRUE(exporter.prepare(&error)) << qPrintable(error);
+        ASSERT_TRUE(exporter.exportTrack(itemFor(pA)).contentId);
+        ASSERT_TRUE(exporter.exportPlaylists({}, {}, &error)) << qPrintable(error);
+        ASSERT_TRUE(exporter.exportHotCueBankLists(
+                {DlpExportHotCueBankList{QStringLiteral("Art Banks"),
+                        false,
+                        {DlpExportHotCueBank{0, pA->getId(), 0}},
+                        {},
+                        image}},
+                &error))
+                << qPrintable(error);
+        ASSERT_TRUE(exporter.finish(&error)) << qPrintable(error);
+    };
+    const auto artworkPath = [this]() {
+        StickLibrary library(stickRoot());
+        EXPECT_TRUE(library.isValid()) << qPrintable(library.error());
+        return library.value(QStringLiteral(
+                "SELECT i.path FROM hotCueBankList l JOIN image i ON i.image_id = l.image_id "
+                "WHERE l.name = 'Art Banks'"));
+    };
+    const auto mediumOf = [](QString path) {
+        return path.replace(QStringLiteral(".jpg"), QStringLiteral("_m.jpg"));
+    };
+
+    QImage red(64, 64, QImage::Format_RGB32);
+    red.fill(Qt::red);
+    exportOnce(red);
+    const QString oldPath = artworkPath();
+    ASSERT_FALSE(oldPath.isEmpty());
+    ASSERT_TRUE(QFileInfo(stickRoot() + oldPath).isFile());
+
+    // Other artwork: the next export removes the old files.
+    QImage blue(64, 64, QImage::Format_RGB32);
+    blue.fill(Qt::blue);
+    exportOnce(blue);
+    const QString newPath = artworkPath();
+    ASSERT_FALSE(newPath.isEmpty());
+    EXPECT_NE(oldPath, newPath);
+    EXPECT_TRUE(QFileInfo(stickRoot() + newPath).isFile());
+    EXPECT_TRUE(QFileInfo(stickRoot() + mediumOf(newPath)).isFile());
+    EXPECT_FALSE(QFileInfo::exists(stickRoot() + oldPath));
+    EXPECT_FALSE(QFileInfo::exists(stickRoot() + mediumOf(oldPath)));
+
+    // No artwork: the files of the list go too.
+    exportOnce(QImage());
+    EXPECT_TRUE(artworkPath().isEmpty());
+    EXPECT_FALSE(QFileInfo::exists(stickRoot() + newPath));
+    EXPECT_FALSE(QFileInfo::exists(stickRoot() + mediumOf(newPath)));
+}
 // End of AI-generated text.
 
 } // namespace rekordbox

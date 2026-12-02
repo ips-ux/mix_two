@@ -6,6 +6,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
+#include <QSet>
 #include <QSaveFile>
 #include <QtDebug>
 #include <algorithm>
@@ -653,6 +654,13 @@ bool DeviceLibraryPlusExporter::writeHotCueBankList(
     const std::optional<qint64> imageId = bankListImageOf(list.image, oldImageId);
     if (imageId != oldImageId) {
         m_pDb->setHotCueBankListImage(*listId, imageId);
+        // The old artwork files go after a good save when no row uses them.
+        if (oldImageId) {
+            const QString oldImage = m_imagePaths.value(*oldImageId);
+            if (isArtworkPath(oldImage)) {
+                m_replaced.imagePaths.append(oldImage);
+            }
+        }
     }
     if (!m_pDb->lastErrorMessage().isEmpty()) {
         return false;
@@ -783,6 +791,22 @@ bool DeviceLibraryPlusExporter::finish(
         qWarning() << "Device Library Plus export: cannot read the rows; no old file is removed";
         return true;
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // An image that an album, a playlist or a hot cue bank list uses stays.
+    const QSet<qint64> sharedImageIds = m_pDb->imageIdsOfAlbumsAndPlaylists();
+    if (!m_pDb->lastErrorMessage().isEmpty()) {
+        qWarning() << "Device Library Plus export: cannot read the shared images; no old file "
+                      "is removed";
+        return true;
+    }
+    QSet<QString> sharedImageKeys;
+    for (const qint64 imageId : sharedImageIds) {
+        sharedImageKeys.insert(dlpPathKey(m_imagePaths.value(imageId)));
+    }
+    m_replaced.imagePaths.removeIf([&sharedImageKeys](const QString& path) {
+        return sharedImageKeys.contains(dlpPathKey(path));
+    });
+    // End of AI-generated text.
     const int removed = dlpRemoveReplacedFiles(m_root, m_replaced, rows, m_imagePaths);
     qDebug() << "Device Library Plus export: removed" << removed << "replaced files";
     return true;

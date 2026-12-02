@@ -83,6 +83,24 @@
                         <Layout>vertical</Layout>
                         <Children>
                           <LibrarySidebar></LibrarySidebar>
+                          <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+                          <!-- Mix Two: the Hot Cue Banks button below the tree opens
+                               the hot cue bank lists in the library pane. -->
+                          <PushButton>
+                            <ObjectName>HotCueBanksButton</ObjectName>
+                            <Tooltip>Shows the hot cue bank lists.</Tooltip>
+                            <Size>me,24f</Size>
+                            <NumberStates>1</NumberStates>
+                            <State>
+                              <Number>0</Number>
+                              <Text>Hot Cue Banks</Text>
+                              <Alignment>center</Alignment>
+                            </State>
+                            <Connection>
+                              <ConfigKey>[Library],show_hot_cue_banks</ConfigKey>
+                            </Connection>
+                          </PushButton>
+                          <!-- End of AI-generated text. -->
                         </Children>
                       </WidgetGroup>
                       <!--Cover Art-->

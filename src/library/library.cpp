@@ -9,6 +9,7 @@
 #include <algorithm>
 
 #include "control/controlobject.h"
+#include "control/controlpushbutton.h"
 #include "controllers/keyboard/keyboardeventfilter.h"
 #include "library/analysis/analysisfeature.h"
 #include "library/autodj/autodjfeature.h"
@@ -44,6 +45,7 @@
 #include "util/assert.h"
 #include "util/logger.h"
 #include "util/sandbox.h"
+#include "widget/whotcuebanks.h"
 #include "widget/wlibrary.h"
 #include "widget/wlibrarysidebar.h"
 #include "widget/wsearchlineedit.h"
@@ -62,6 +64,9 @@ using namespace mixxx::library::prefs;
 const QString Library::m_sTrackViewName = QStringLiteral("WTrackTableView");
 
 const QString Library::kAutoDJViewName = QStringLiteral("Auto DJ");
+// AI-generated (Claude Code). Start of AI-generated text.
+const QString Library::kHotCueBanksViewName = QStringLiteral("Hot Cue Banks");
+// End of AI-generated text.
 
 // The default row height of the library.
 const int Library::kDefaultRowHeightPx = 20;
@@ -87,6 +92,20 @@ Library::Library(
     // AI-generated (Claude Code). Start of AI-generated text.
     // Library Protection is read before any track list or sidebar item exists.
     mixxx::library::loadLibraryProtection(m_pConfig);
+    // End of AI-generated text.
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The Hot Cue Banks button of the skin opens the Hot Cue Banks view.
+    m_pShowHotCueBanks = std::make_unique<ControlPushButton>(
+            ConfigKey(QStringLiteral("[Library]"), QStringLiteral("show_hot_cue_banks")));
+    connect(m_pShowHotCueBanks.get(),
+            &ControlPushButton::valueChanged,
+            this,
+            [this](double value) {
+                if (value > 0) {
+                    showHotCueBanks();
+                }
+            });
     // End of AI-generated text.
 
     DateFormatChangedBroadcaster::createInstance();
@@ -476,6 +495,11 @@ void Library::bindLibraryWidget(
             this,
             &Library::slotLoadTrackToPlayer);
     m_pLibraryWidget->registerView(m_sTrackViewName, pTrackTableView);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    WHotCueBanks* pHotCueBanks = new WHotCueBanks(m_pLibraryWidget, this);
+    pHotCueBanks->installEventFilter(pKeyboard);
+    m_pLibraryWidget->registerView(kHotCueBanksViewName, pHotCueBanks);
+    // End of AI-generated text.
 
     connect(m_pLibraryWidget,
             &WLibrary::setLibraryFocus,
@@ -906,6 +930,12 @@ void Library::searchTracksInCollection(const QString& query) {
     }
     m_pMixxxLibraryFeature->searchAndActivate(query);
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+void Library::showHotCueBanks() {
+    emit switchToView(kHotCueBanksViewName);
+}
+// End of AI-generated text.
 
 void Library::showAutoDJ() {
     m_pAutoDJFeature->activate();

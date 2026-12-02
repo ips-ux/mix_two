@@ -22,6 +22,7 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+<<<<<<< HEAD
 ### Deck Settings page
 
 Preferences has a new page, "Deck Settings". It sets the My Settings of the
@@ -34,6 +35,21 @@ Apply, Mix Two writes the settings to the connected sticks at once. Push
 When Mix Two finds a stick with no deck settings, a notice shows. Push
 "Assign Global Deck Settings" to give the stick the global settings. Push
 "Assign USB Specific Settings" to set the stick on the Deck Settings page.
+=======
+### Hot Cue Banks
+
+The library sidebar has a "Hot Cue Banks" button at the bottom. Push it to
+show the hot cue bank lists in the library pane, as rekordbox shows them. The
+left side shows the lists and folders. Right-click it to make a list or a
+folder, and to rename, delete or move one into a folder. Select "Set
+Artwork..." to give a list an image from a file. The right side shows the
+pads A to H of the selected list. Each pad shows the track title and the name
+and colour of the hot cue. An empty pad is grey. Drag a track from the track
+list onto a pad. The pad gets the first hot cue of the track. Right-click a
+pad to select another hot cue of the track, or select "Clear". A track that
+you delete from the library does not show on a pad. When you change the image
+of a list, the next export removes the old image from the stick.
+>>>>>>> 3b46388867 (Show hot cue bank lists with eight pads in the library)
 <!-- End of AI-generated text. -->
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->

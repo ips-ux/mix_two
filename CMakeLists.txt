@@ -1463,6 +1463,7 @@ add_library(
   src/library/dao/settingsdao.cpp
   src/library/dao/stickstatedao.cpp
   src/library/dao/hotcuebankdao.cpp
+  src/library/hotcuebanks/hotcuebankviewmodel.cpp
   src/library/dao/trackdao.cpp
   src/library/dao/trackschema.cpp
   src/library/tabledelegates/defaultdelegate.cpp
@@ -1887,6 +1888,7 @@ add_library(
   src/widget/weffectselector.cpp
   src/widget/wfindonwebmenu.cpp
   src/widget/whotcuebutton.cpp
+  src/widget/whotcuebanks.cpp
   src/widget/whotcuelist.cpp
   src/widget/wimagestore.cpp
   src/widget/wkey.cpp
@@ -3092,6 +3094,7 @@ if(BUILD_TESTING)
     src/test/stickplaylistdelete_test.cpp
     src/test/stickstate_test.cpp
     src/test/hotcuebankdao_test.cpp
+    src/test/hotcuebankviewmodel_test.cpp
     src/test/stickupdate_test.cpp
     src/test/stickwatcher_test.cpp
     src/test/removablevolume_test.cpp

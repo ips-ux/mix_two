@@ -187,6 +187,59 @@ bool HotCueBankDao::deleteList(int id) {
     return transaction.commit();
 }
 
+bool HotCueBankDao::moveList(int id, int folderId) {
+    const auto list = listRow(id);
+    if (!list) {
+        return false;
+    }
+    if (folderId == list->parentId) {
+        return true;
+    }
+    // The target must be a folder, and not the item or a folder in it.
+    for (int ancestor = folderId; ancestor != kTopLevel;) {
+        if (ancestor == id) {
+            return false;
+        }
+        const auto folder = listRow(ancestor);
+        if (!folder || !folder->isFolder) {
+            return false;
+        }
+        ancestor = folder->parentId;
+    }
+    ScopedTransaction transaction(m_database);
+    QSqlQuery query(m_database);
+    query.prepare(QStringLiteral(
+                          "UPDATE hot_cue_bank_lists SET position = position - 1 "
+                          "WHERE position > :position AND ") +
+            parentCondition(list->parentId));
+    query.bindValue(QStringLiteral(":position"), list->position);
+    if (list->parentId != kTopLevel) {
+        query.bindValue(QStringLiteral(":parent_id"), list->parentId);
+    }
+    if (!query.exec()) {
+        LOG_FAILED_QUERY(query);
+        transaction.rollback();
+        return false;
+    }
+    query.prepare(QStringLiteral(
+                          "UPDATE hot_cue_bank_lists SET parent_id = :parent, position = "
+                          "(SELECT coalesce(max(position) + 1, 0) FROM hot_cue_bank_lists "
+                          "WHERE id != :self AND ") +
+            parentCondition(folderId) + QStringLiteral(") WHERE id = :id"));
+    query.bindValue(QStringLiteral(":parent"), parentValue(folderId));
+    query.bindValue(QStringLiteral(":self"), id);
+    query.bindValue(QStringLiteral(":id"), id);
+    if (folderId != kTopLevel) {
+        query.bindValue(QStringLiteral(":parent_id"), folderId);
+    }
+    if (!query.exec()) {
+        LOG_FAILED_QUERY(query);
+        transaction.rollback();
+        return false;
+    }
+    return transaction.commit();
+}
+
 bool HotCueBankDao::setImage(int id, const QByteArray& png) {
     QSqlQuery query(m_database);
     query.prepare(QStringLiteral("UPDATE hot_cue_bank_lists SET image = :image WHERE id = :id"));

@@ -1138,3 +1138,20 @@ WLibrarySidebar {
   font-weight: bold;
 }
 /* AI-generated (Claude Code). End of AI-generated text. */
+
+/* AI-generated (Claude Code). Start of AI-generated text. */
+/* Mix Two: the Hot Cue Banks button at the bottom of the sidebar. */
+#HotCueBanksButton {
+  margin-top: 2px;
+  border: 1px solid #333;
+  border-radius: 2px;
+  background-color: #2a2a2a;
+  color: #ccc;
+}
+#HotCueBanksButton:hover {
+  border-color: #666;
+}
+#HotCueBanksButton[pressed="true"] {
+  background-color: #444;
+}
+/* End of AI-generated text. */
