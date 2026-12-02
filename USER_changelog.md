@@ -30,6 +30,9 @@ profile does not count the stick tracks as tracks of its library.
 
 When you go back from a stick to the section overview with the browse knob, the
 sidebar keeps the focus. The knob then moves the highlight in the overview.
+
+When the track list has the focus, a turn of the browse knob moves the selected
+row also with the drill-in sidebar.
 <!-- End of AI-generated text. -->
 
 <!-- AI-generated (Hermes implementer subagent). Start of AI-generated text. -->

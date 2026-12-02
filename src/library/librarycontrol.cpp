@@ -857,6 +857,27 @@ void LibraryControl::slotMoveVertical(double v) {
     if (v == 0) {
         return;
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The track list with the focus gets the turn directly: also when the
+    // window is not the active window, and when the active view is a
+    // container of the list.
+    if (m_focusedWidget == FocusWidget::TracksTable || m_focusedWidget == FocusWidget::None ||
+            m_focusedWidget == FocusWidget::Unknown) {
+        WTrackTableView* pTable = focusedTrackTableView();
+        if (pTable) {
+            QKeyEvent event{QEvent::KeyPress,
+                    v < 0 ? Qt::Key_Up : Qt::Key_Down,
+                    Qt::NoModifier,
+                    QString(),
+                    false,
+                    static_cast<unsigned short>(std::abs(v))};
+            for (auto i = 0; i < event.count(); ++i) {
+                QApplication::sendEvent(pTable, &event);
+            }
+            return;
+        }
+    }
+    // End of AI-generated text.
 
     switch (m_focusedWidget) {
     case FocusWidget::Sidebar: {
@@ -1001,6 +1022,20 @@ void LibraryControl::slotMoveTrack(double v) {
             QEvent::KeyPress, key, Qt::AltModifier, QString(), false, times};
     QApplication::sendEvent(pTrackTableview, &pEvent);
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+WTrackTableView* LibraryControl::focusedTrackTableView() const {
+    if (!m_pLibraryWidget) {
+        return nullptr;
+    }
+    WTrackTableView* pTable = m_pLibraryWidget->getCurrentTrackTableView();
+    if (!pTable || !pTable->isVisible()) {
+        return nullptr;
+    }
+    // The focus child of the window stays set when the window is not active.
+    return pTable->window()->focusWidget() == pTable ? pTable : nullptr;
+}
+// End of AI-generated text.
 
 void LibraryControl::emitKeyEvent(QKeyEvent&& event) {
     if (!QApplication::focusWindow()) {

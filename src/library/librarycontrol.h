@@ -21,6 +21,7 @@ class WLibrary;
 class WLibrarySidebar;
 class WDrillSidebar;
 class WSearchLineEdit;
+class WTrackTableView;
 class KeyboardEventFilter;
 
 class LoadToGroupController : public QObject {
@@ -155,6 +156,11 @@ class LibraryControl : public QObject {
 
     // Simulate pressing a key on the keyboard
     void emitKeyEvent(QKeyEvent&& event);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The track list of the active view when it is the focus child of its
+    // window, else null.
+    WTrackTableView* focusedTrackTableView() const;
+    // End of AI-generated text.
 
     // Controls to navigate vertically within currently focused widget (up/down buttons)
     std::unique_ptr<ControlPushButton> m_pMoveUp;
