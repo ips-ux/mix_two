@@ -10,7 +10,9 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QSaveFile>
+#include <QHash>
 #include <QStringList>
+#include <QtEndian>
 #include <optional>
 
 #include "library/rekordbox/devicelibrarypluskey.h"
@@ -59,12 +61,93 @@ bool isStickRootAvailable(const QString& stickRoot) {
 }
 
 /// True if a WAL file with data is next to the library file. It holds changes
-/// that are not in the library file yet. Only SQLite can apply them, and that
-/// needs a write to the stick.
+/// that are not in the library file yet. open() reads them (applyWal());
+/// create() and save() refuse, because their write would hide them.
 bool hasPendingWal(const QString& stickPath) {
     const QFileInfo walInfo(stickPath + QStringLiteral("-wal"));
     return walInfo.exists() && walInfo.size() > 0;
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+/// Puts the committed changes of a WAL file of SQLite into the bytes of the
+/// encrypted library file, as a checkpoint of SQLite does, but in memory: the
+/// stick is not written. SQLCipher writes each page to the WAL file encrypted
+/// as in the library file, so a frame replaces one encrypted page. Only the
+/// frames up to the last commit count, and only while each frame has the salt
+/// of the WAL header and a correct checksum (the "WAL file format" page of
+/// SQLite). Returns false if the data is not a WAL file of this page size.
+bool applyWal(const QByteArray& wal, QByteArray* pEncrypted) {
+    constexpr int kWalHeaderSize = 32;
+    constexpr int kFrameHeaderSize = 24;
+    constexpr qint64 kPageSize = sqlcipher::kPageSize;
+    if (wal.size() < kWalHeaderSize) {
+        return false;
+    }
+    const char* const pWal = wal.constData();
+    const auto bigEndianAt = [pWal](qint64 offset) {
+        return qFromBigEndian<quint32>(pWal + offset);
+    };
+    // The last bit of the magic number gives the byte order of the checksum.
+    const quint32 magic = bigEndianAt(0);
+    if (magic != 0x377f0682 && magic != 0x377f0683) {
+        return false;
+    }
+    const bool bigEndianChecksum = (magic & 1) != 0;
+    if (bigEndianAt(8) != kPageSize) {
+        return false;
+    }
+    quint32 s1 = 0;
+    quint32 s2 = 0;
+    const auto addToChecksum = [&](qint64 offset, qint64 size) {
+        for (qint64 i = offset; i + 8 <= offset + size; i += 8) {
+            const quint32 x0 = bigEndianChecksum ? qFromBigEndian<quint32>(pWal + i)
+                                                 : qFromLittleEndian<quint32>(pWal + i);
+            const quint32 x1 = bigEndianChecksum ? qFromBigEndian<quint32>(pWal + i + 4)
+                                                 : qFromLittleEndian<quint32>(pWal + i + 4);
+            s1 += x0 + s2;
+            s2 += x1 + s1;
+        }
+    };
+    addToChecksum(0, 24);
+    if (s1 != bigEndianAt(24) || s2 != bigEndianAt(28)) {
+        return false;
+    }
+    const quint32 salt1 = bigEndianAt(16);
+    const quint32 salt2 = bigEndianAt(20);
+
+    QByteArray library = *pEncrypted;
+    // Page number to the offset of its newest page in the WAL file, for the
+    // frames after the last commit.
+    QHash<quint32, qint64> uncommitted;
+    for (qint64 frame = kWalHeaderSize; frame + kFrameHeaderSize + kPageSize <= wal.size();
+            frame += kFrameHeaderSize + kPageSize) {
+        const quint32 pageNumber = bigEndianAt(frame);
+        const quint32 commitPageCount = bigEndianAt(frame + 4);
+        if (pageNumber == 0 || bigEndianAt(frame + 8) != salt1 ||
+                bigEndianAt(frame + 12) != salt2) {
+            break;
+        }
+        addToChecksum(frame, 8);
+        addToChecksum(frame + kFrameHeaderSize, kPageSize);
+        if (s1 != bigEndianAt(frame + 16) || s2 != bigEndianAt(frame + 20)) {
+            break;
+        }
+        uncommitted.insert(pageNumber, frame + kFrameHeaderSize);
+        if (commitPageCount == 0) {
+            continue;
+        }
+        library.resize(commitPageCount * kPageSize, '\0');
+        for (auto it = uncommitted.cbegin(); it != uncommitted.cend(); ++it) {
+            if (it.key() <= commitPageCount) {
+                library.replace((it.key() - 1) * kPageSize, kPageSize, pWal + it.value(), kPageSize);
+            }
+        }
+        uncommitted.clear();
+    }
+    *pEncrypted = library;
+    return true;
+}
+// End of AI-generated text.
 
 QByteArray sha256Of(const QByteArray& data) {
     return QCryptographicHash::hash(data, QCryptographicHash::Sha256);
@@ -109,6 +192,14 @@ QString stickRootError(const QString& stickRoot) {
             "The stick folder is not available: %1")
             .arg(stickRoot);
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+QString pendingWalError() {
+    return QCoreApplication::translate("DeviceLibraryPlusDb",
+            "The stick has changes that rekordbox did not finish writing. "
+            "Eject the stick in rekordbox first.");
+}
+// End of AI-generated text.
 
 QString changedError() {
     return QCoreApplication::translate("DeviceLibraryPlusDb",
@@ -428,10 +519,23 @@ std::unique_ptr<DeviceLibraryPlusDb> DeviceLibraryPlusDb::open(
         setError(pErrorMessage, noLibraryError());
         return nullptr;
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // rekordbox and the players leave changes in the WAL file. They are read
+    // from it, and the stick is not written.
+    std::optional<QByteArray> wal;
     if (hasPendingWal(stickPath)) {
-        setError(pErrorMessage, incompleteError());
-        return nullptr;
+        QFile walFile(stickPath + QStringLiteral("-wal"));
+        if (!walFile.open(QIODevice::ReadOnly)) {
+            setError(pErrorMessage, readError(walFile.errorString()));
+            return nullptr;
+        }
+        wal = walFile.readAll();
+        if (walFile.error() != QFileDevice::NoError) {
+            setError(pErrorMessage, readError(walFile.errorString()));
+            return nullptr;
+        }
     }
+    // End of AI-generated text.
 
     std::unique_ptr<DeviceLibraryPlusDb> pDb(new DeviceLibraryPlusDb(stickRoot));
     pDb->m_stickPath = stickPath;
@@ -451,8 +555,18 @@ std::unique_ptr<DeviceLibraryPlusDb> DeviceLibraryPlusDb::open(
     pDb->m_knownStickFile = StickFileState{
             encrypted.size(), QFileInfo(stickPath).lastModified(), sha256Of(encrypted)};
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    QByteArray library = encrypted;
+    if (wal) {
+        if (!applyWal(*wal, &library)) {
+            setError(pErrorMessage, incompleteError());
+            return nullptr;
+        }
+        pDb->m_openedWithPendingWal = true;
+    }
+    // End of AI-generated text.
     QString error;
-    const auto plain = sqlcipher::decrypt(encrypted, deviceLibraryPlusPassphrase(), &error);
+    const auto plain = sqlcipher::decrypt(library, deviceLibraryPlusPassphrase(), &error);
     if (!plain) {
         setError(pErrorMessage, error);
         return nullptr;
@@ -479,6 +593,13 @@ std::unique_ptr<DeviceLibraryPlusDb> DeviceLibraryPlusDb::open(
 }
 
 bool DeviceLibraryPlusDb::save(QString* pErrorMessage) {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The file that save() writes would hide the changes in the WAL file.
+    if (m_openedWithPendingWal) {
+        setError(pErrorMessage, pendingWalError());
+        return false;
+    }
+    // End of AI-generated text.
     // The changes of an open batch are not in the file yet.
     if (m_batchOpen) {
         setError(pErrorMessage, batchOpenError());

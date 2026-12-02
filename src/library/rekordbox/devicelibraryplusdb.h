@@ -154,9 +154,14 @@ class DeviceLibraryPlusDb {
     /// Opens the library of the stick. Never writes to the stick. stickRoot
     /// must be an absolute path to a folder that exists. Returns null and sets
     /// *pErrorMessage (if it is not null) if it is not, if the file cannot be
-    /// read or decrypted, if a WAL file with data is next to it (a player or
-    /// rekordbox did not finish with the stick), if dbVersion is not '1000',
-    /// or if the tables are not those of rekordbox (dlpschema::statements()).
+    /// read or decrypted, if dbVersion is not '1000', or if the tables are not
+    /// those of rekordbox (dlpschema::statements()).
+    /// AI-generated (Claude Code). Start of AI-generated text.
+    /// If a WAL file with data is next to the file (a player or rekordbox did
+    /// not finish with the stick), it reads the committed changes of the WAL
+    /// file into the copy, and save() refuses. It refuses a WAL file that is
+    /// not a WAL file of SQLite.
+    /// End of AI-generated text.
     /// It records the size, the time of the last change and the SHA-256 of the
     /// bytes that it read, for save().
     static std::unique_ptr<DeviceLibraryPlusDb> open(
@@ -179,6 +184,9 @@ class DeviceLibraryPlusDb {
     /// time of the last change and the SHA-256 that were recorded. It makes
     /// only the folders PIONEER/rekordbox, and only below the stick folder. It
     /// refuses while a batch is open (beginBatch()).
+    /// AI-generated (Claude Code). Start of AI-generated text.
+    /// It also refuses after open() read changes from a WAL file.
+    /// End of AI-generated text.
     /// After a successful save() it records the bytes that it wrote, so a
     /// second save() works. Returns false and sets *pErrorMessage (if it is not
     /// null) on an error; a failed save() does not set lastErrorMessage().
@@ -450,6 +458,10 @@ class DeviceLibraryPlusDb {
     std::optional<StickFileState> m_knownStickFile;
     /// True between beginBatch() and commitBatch() or rollbackBatch().
     bool m_batchOpen = false;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// open() read changes from a WAL file next to the library file.
+    bool m_openedWithPendingWal = false;
+    // End of AI-generated text.
     NameCache m_artistCache, m_genreCache, m_keyCache;
     /// The key is the name and the album artist; an album with no artist has
     /// the ID -1 as the artist. The IDs of the rows are not negative.

@@ -13,6 +13,7 @@
 #include <QList>
 #include <QStringList>
 #include <QTemporaryDir>
+#include <QtEndian>
 #include <functional>
 #include <initializer_list>
 #include <limits>
@@ -160,6 +161,78 @@ QString prepareSampleFolder(const QString& sampleDir) {
     }
     return QString();
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+/// One frame of a test WAL file: the page number, the page count of the
+/// library after a commit (0 if the frame does not end a commit), and the
+/// encrypted page. A frame with otherSalt is from before the last reset of
+/// the WAL file, so SQLite ignores it.
+struct WalFrame {
+    quint32 pageNumber;
+    quint32 commitPageCount;
+    QByteArray page;
+    bool otherSalt = false;
+};
+
+void appendBigEndian(QByteArray* pOut, quint32 value) {
+    char bytes[4];
+    qToBigEndian(value, bytes);
+    pOut->append(bytes, 4);
+}
+
+/// The WAL checksum of SQLite for the little-endian magic number 0x377f0682.
+void walChecksum(const QByteArray& data, quint32* pS1, quint32* pS2) {
+    for (int i = 0; i + 8 <= data.size(); i += 8) {
+        *pS1 += qFromLittleEndian<quint32>(data.constData() + i) + *pS2;
+        *pS2 += qFromLittleEndian<quint32>(data.constData() + i + 4) + *pS1;
+    }
+}
+
+/// A WAL file as SQLite writes it (see the "WAL file format" page of SQLite),
+/// with the frames in their order.
+QByteArray makeWal(const QList<WalFrame>& frames) {
+    const quint32 salt1 = 0x11223344;
+    const quint32 salt2 = 0x55667788;
+    QByteArray wal;
+    appendBigEndian(&wal, 0x377f0682);
+    appendBigEndian(&wal, 3007000);
+    appendBigEndian(&wal, sqlcipher::kPageSize);
+    appendBigEndian(&wal, 0);
+    appendBigEndian(&wal, salt1);
+    appendBigEndian(&wal, salt2);
+    quint32 s1 = 0;
+    quint32 s2 = 0;
+    walChecksum(wal, &s1, &s2);
+    appendBigEndian(&wal, s1);
+    appendBigEndian(&wal, s2);
+    for (const WalFrame& frame : frames) {
+        QByteArray header;
+        appendBigEndian(&header, frame.pageNumber);
+        appendBigEndian(&header, frame.commitPageCount);
+        walChecksum(header, &s1, &s2);
+        walChecksum(frame.page, &s1, &s2);
+        appendBigEndian(&header, frame.otherSalt ? salt1 + 1 : salt1);
+        appendBigEndian(&header, salt2);
+        appendBigEndian(&header, s1);
+        appendBigEndian(&header, s2);
+        wal.append(header);
+        wal.append(frame.page);
+    }
+    return wal;
+}
+
+/// The frames that give the library `after`, all in one commit.
+QList<WalFrame> framesOf(const QByteArray& after) {
+    QList<WalFrame> frames;
+    const int pageCount = static_cast<int>(after.size() / sqlcipher::kPageSize);
+    for (int i = 0; i < pageCount; ++i) {
+        frames.append(WalFrame{static_cast<quint32>(i + 1),
+                i + 1 == pageCount ? static_cast<quint32>(pageCount) : 0,
+                after.mid(i * sqlcipher::kPageSize, sqlcipher::kPageSize)});
+    }
+    return frames;
+}
+// End of AI-generated text.
 
 } // namespace
 
@@ -504,6 +577,9 @@ TEST_F(DeviceLibraryPlusDbTest, OpenRefusesChangedByte) {
 TEST_F(DeviceLibraryPlusDbTest, OpenRefusesPendingWal) {
     ASSERT_FALSE(createAndSave().isEmpty());
     const QString walPath = stickFile() + QStringLiteral("-wal");
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Not a WAL file that SQLite wrote: its changes cannot be read.
+    // End of AI-generated text.
     ASSERT_TRUE(writeFile(walPath, QByteArray("x")));
 
     QString error;
@@ -516,6 +592,97 @@ TEST_F(DeviceLibraryPlusDbTest, OpenRefusesPendingWal) {
     error.clear();
     EXPECT_TRUE(DeviceLibraryPlusDb::open(root(), &error)) << qPrintable(error);
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+TEST_F(DeviceLibraryPlusDbTest, OpenReadsChangesInPendingWal) {
+    const QByteArray before = createAndSave();
+    ASSERT_FALSE(before.isEmpty());
+    // The changes that rekordbox wrote only to the WAL file: the same library
+    // with one more artist.
+    QByteArray after;
+    {
+        QString error;
+        auto pDb = DeviceLibraryPlusDb::open(root(), &error);
+        ASSERT_TRUE(pDb) << qPrintable(error);
+        ASSERT_GT(pDb->addArtist(QStringLiteral("WAL Artist")), 0);
+        ASSERT_TRUE(pDb->save(&error)) << qPrintable(error);
+        after = readFile(stickFile());
+    }
+    ASSERT_EQ(0, after.size() % sqlcipher::kPageSize);
+    QList<WalFrame> frames = framesOf(after);
+    // A frame after the last commit is not committed: SQLite ignores it. Its
+    // page is not a page of the library, so it cannot be read.
+    frames.append(WalFrame{2, 0, QByteArray(sqlcipher::kPageSize, 'x')});
+
+    const QString walPath = stickFile() + QStringLiteral("-wal");
+    const QString shmPath = stickFile() + QStringLiteral("-shm");
+    ASSERT_TRUE(writeFile(stickFile(), before));
+    ASSERT_TRUE(writeFile(walPath, makeWal(frames)));
+    ASSERT_TRUE(writeFile(shmPath, QByteArray(32768, 'Z')));
+    const QStringList files = {stickFile(), walPath, shmPath};
+    QList<QByteArray> bytesBefore;
+    QList<QDateTime> timesBefore;
+    for (const QString& path : files) {
+        bytesBefore.append(readFile(path));
+        timesBefore.append(QFileInfo(path).lastModified());
+    }
+    const QStringList treeBefore = treeOf(root());
+
+    {
+        QString error;
+        auto pDb = DeviceLibraryPlusDb::open(root(), &error);
+        ASSERT_TRUE(pDb) << qPrintable(error);
+        EXPECT_EQ(kDeviceName, pDb->deviceName());
+        EXPECT_EQ(QStringLiteral("1"),
+                scalar(handleOf(*pDb),
+                        "SELECT count(*) FROM artist WHERE name = 'WAL Artist'"));
+
+        // A save would hide the changes in the WAL file.
+        EXPECT_FALSE(pDb->save(&error));
+        EXPECT_EQ(QStringLiteral("The stick has changes that rekordbox did not finish "
+                                 "writing. Eject the stick in rekordbox first."),
+                error);
+    }
+
+    // Nothing on the stick changed.
+    for (int i = 0; i < files.size(); ++i) {
+        EXPECT_EQ(sha256(bytesBefore.at(i)), sha256(readFile(files.at(i))))
+                << qPrintable(files.at(i));
+        EXPECT_EQ(timesBefore.at(i), QFileInfo(files.at(i)).lastModified())
+                << qPrintable(files.at(i));
+    }
+    EXPECT_EQ(treeBefore, treeOf(root()));
+}
+
+TEST_F(DeviceLibraryPlusDbTest, OpenIgnoresWalFramesOfAnEarlierReset) {
+    const QByteArray before = createAndSave();
+    ASSERT_FALSE(before.isEmpty());
+    QByteArray after;
+    {
+        QString error;
+        auto pDb = DeviceLibraryPlusDb::open(root(), &error);
+        ASSERT_TRUE(pDb) << qPrintable(error);
+        ASSERT_GT(pDb->addArtist(QStringLiteral("Old Artist")), 0);
+        ASSERT_TRUE(pDb->save(&error)) << qPrintable(error);
+        after = readFile(stickFile());
+    }
+    // SQLite copied frames like these into the library before it reset the
+    // WAL file. Here they hold a change that the library does not have, to
+    // show that they are not used.
+    QList<WalFrame> frames = framesOf(after);
+    for (WalFrame& frame : frames) {
+        frame.otherSalt = true;
+    }
+    ASSERT_TRUE(writeFile(stickFile(), before));
+    ASSERT_TRUE(writeFile(stickFile() + QStringLiteral("-wal"), makeWal(frames)));
+
+    QString error;
+    auto pDb = DeviceLibraryPlusDb::open(root(), &error);
+    ASSERT_TRUE(pDb) << qPrintable(error);
+    EXPECT_EQ(QStringLiteral("0"),
+            scalar(handleOf(*pDb), "SELECT count(*) FROM artist WHERE name = 'Old Artist'"));
+}
+// End of AI-generated text.
 
 TEST_F(DeviceLibraryPlusDbTest, OpenDoesNotWriteToStick) {
     ASSERT_FALSE(createAndSave().isEmpty());
