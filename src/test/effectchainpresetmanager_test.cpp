@@ -6,6 +6,8 @@
 #include <QDir>
 #include <QDomDocument>
 #include <QFile>
+#include <QFileInfo>
+#include <QSet>
 #include <QStringList>
 #include <QTemporaryDir>
 
@@ -133,6 +135,73 @@ TEST_F(EffectChainPresetManagerTest, SecondStartFindsEachQuickEffectPresetOfTheF
         EXPECT_EQ(name, pPreset->name());
     }
     EXPECT_EQ(firstQuickNames, namesOf(pSecond->getQuickEffectPresetsSorted()));
+}
+
+/// A shipped preset and an effect can have the same name ("DUB ECHO"). The
+/// QuickEffect list shows the name once, with the shipped preset.
+TEST_F(EffectChainPresetManagerTest, QuickEffectListShowsEachNameOnce) {
+    const auto pFirst = start(QDomDocument());
+    const QStringList quickNames = namesOf(pFirst->getQuickEffectPresetsSorted());
+    EXPECT_EQ(quickNames.size(), QSet<QString>(quickNames.cbegin(), quickNames.cend()).size())
+            << quickNames.join(QStringLiteral(", ")).toStdString();
+    const QString dubEcho = QStringLiteral("DUB ECHO");
+    EffectChainPresetPointer pShipped;
+    for (const auto& pPreset : pFirst->getPresetsSorted()) {
+        if (pPreset->name() == dubEcho) {
+            pShipped = pPreset;
+        }
+    }
+    if (!pShipped) {
+        GTEST_SKIP() << "No shipped preset DUB ECHO";
+    }
+    EXPECT_EQ(1, quickNames.count(dubEcho));
+    EXPECT_EQ(pShipped, pFirst->getPreset(dubEcho));
+    EXPECT_TRUE(pFirst->getQuickEffectPresetsSorted().contains(pShipped));
+}
+
+/// A profile of an earlier version has a second file with the name of a
+/// shipped preset, and its effects.xml lists the name twice. The next start
+/// shows the name once, with the shipped preset.
+TEST_F(EffectChainPresetManagerTest, AnEarlierDuplicateOfAShippedPresetIsDropped) {
+    const QString dubEcho = QStringLiteral("DUB ECHO");
+    const QString shippedPath = config()->getResourcePath() +
+            QStringLiteral("/effects/chains/CFX DUB ECHO.xml");
+    if (!QFileInfo::exists(shippedPath)) {
+        GTEST_SKIP() << "No shipped preset DUB ECHO";
+    }
+    const auto pFirst = start(QDomDocument());
+    const QStringList firstQuickNames = namesOf(pFirst->getQuickEffectPresetsSorted());
+
+    // The file that an earlier version made for the effect, with another
+    // super knob value so that the test can tell the two apart.
+    QFile shipped(shippedPath);
+    ASSERT_TRUE(shipped.open(QIODevice::ReadOnly));
+    QByteArray bytes = shipped.readAll();
+    ASSERT_TRUE(bytes.contains("<SuperParameterValue>0.5</SuperParameterValue>"));
+    bytes.replace("<SuperParameterValue>0.5</SuperParameterValue>",
+            "<SuperParameterValue>0.25</SuperParameterValue>");
+    QFile generated(m_profile.filePath(QStringLiteral("effects/chains/DUB ECHO.xml")));
+    ASSERT_TRUE(generated.open(QIODevice::WriteOnly));
+    ASSERT_EQ(bytes.size(), generated.write(bytes));
+    generated.close();
+
+    QDomDocument doc;
+    QDomElement root = doc.createElement(EffectXml::kRoot);
+    doc.appendChild(root);
+    QDomElement quickList = doc.createElement(EffectXml::kQuickEffectList);
+    root.appendChild(quickList);
+    for (const QString& name : firstQuickNames.mid(1) + QStringList{dubEcho}) {
+        QDomElement nameElement = doc.createElement(EffectXml::kChainPresetName);
+        nameElement.appendChild(doc.createTextNode(name));
+        quickList.appendChild(nameElement);
+    }
+
+    const auto pSecond = start(doc);
+    const QStringList quickNames = namesOf(pSecond->getQuickEffectPresetsSorted());
+    EXPECT_EQ(1, quickNames.count(dubEcho)) << quickNames.join(QStringLiteral(", ")).toStdString();
+    const auto pPreset = pSecond->getPreset(dubEcho);
+    ASSERT_TRUE(pPreset);
+    EXPECT_DOUBLE_EQ(0.5, pPreset->superKnob());
 }
 
 /// Rename and delete find the file of a preset with presetFilePath().

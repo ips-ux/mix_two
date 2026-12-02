@@ -5,6 +5,7 @@
 #include <QFileInfo>
 #include <QInputDialog>
 #include <QMessageBox>
+#include <QSet>
 
 #include "effects/backends/builtin/biquadfullkilleqeffect.h"
 #include "effects/backends/builtin/filtereffect.h"
@@ -534,6 +535,12 @@ void EffectChainPresetManager::importUserPresets() {
     }
     savedPresetsDir.setFilter(QDir::Files | QDir::Readable);
     const QStringList fileList = savedPresetsDir.entryList();
+    // AI-generated (Claude Code). Start of AI-generated text.
+    const QString defaultPresetsPath =
+            m_pConfig->getResourcePath() + kEffectChainPresetDirectory + kFolderDelimiter;
+    // The names that come from the copy of a shipped preset.
+    QSet<QString> shippedNames;
+    // End of AI-generated text.
     for (const auto& filePath : fileList) {
         EffectChainPresetPointer pEffectChainPreset = loadPresetFromFile(
                 savedPresetsPath + kFolderDelimiter + filePath);
@@ -543,6 +550,24 @@ void EffectChainPresetManager::importUserPresets() {
                 pEffectChainPreset->setName(pEffectChainPreset->name() +
                         QLatin1String(" (") + tr("imported") + QLatin1String(")"));
             }
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // Two files can hold presets of one name: an earlier version
+            // made a QuickEffect preset for an effect with the name of a
+            // shipped preset ("DUB ECHO"). The copy of the shipped preset
+            // wins, else the first file.
+            const QString name = pEffectChainPreset->name();
+            const bool shipped = QFileInfo::exists(defaultPresetsPath + filePath);
+            if (m_effectChainPresets.contains(name)) {
+                if (!shipped || shippedNames.contains(name)) {
+                    qInfo() << "Effect chain preset" << filePath
+                            << "has the name of another preset. It is not loaded.";
+                    continue;
+                }
+            }
+            if (shipped) {
+                shippedNames.insert(name);
+            }
+            // End of AI-generated text.
             m_effectChainPresets.insert(
                     pEffectChainPreset->name(), pEffectChainPreset);
         }
@@ -617,6 +642,14 @@ void EffectChainPresetManager::generateDefaultQuickEffectPresets() {
     }
     std::sort(manifestList.begin(), manifestList.end(), EffectManifest::sortLexigraphically);
     for (const auto& pManifest : manifestList) {
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // A shipped preset with the name of the effect ("DUB ECHO") is
+        // already in the list: a second preset of this name would show twice.
+        const auto pListed = m_effectChainPresets.value(pManifest->displayName());
+        if (pListed && m_quickEffectChainPresetsSorted.contains(pListed)) {
+            continue;
+        }
+        // End of AI-generated text.
         auto pChainPreset = EffectChainPresetPointer::create(pManifest);
         pChainPreset->setName(pManifest->displayName());
         m_effectChainPresets.insert(pChainPreset->name(), pChainPreset);
@@ -852,6 +885,12 @@ EffectsXmlData EffectChainPresetManager::readEffectsXml(
                               "in effects.xml but no such preset was found.";
                 continue;
             }
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // The list of an earlier version can give a name twice.
+            if (m_quickEffectChainPresetsSorted.contains(pPreset)) {
+                continue;
+            }
+            // End of AI-generated text.
             m_quickEffectChainPresetsSorted.append(pPreset);
         }
     }
