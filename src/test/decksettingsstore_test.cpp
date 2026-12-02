@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 
 #include <QDir>
+#include <QFile>
 #include <QTemporaryDir>
 
 using namespace mixxx::rekordbox;
@@ -142,6 +143,103 @@ TEST(DeckSettingsStoreTest, StickGroupSurvivesTheSettingsFile) {
     DeckSettingsStore store(pReloaded);
     EXPECT_FALSE(store.adoptsGlobal(oddKey));
     EXPECT_EQ(changedSet(), store.effectiveSettingsFor(oddKey));
+}
+
+TEST(DeckSettingsStoreTest, ApplyingTheGlobalSetSetsTheAppliedFlag) {
+    auto pConfig = emptyConfig();
+    DeckSettingsStore store(pConfig);
+    EXPECT_FALSE(store.globalApplied());
+    store.setGlobalSettings(changedSet());
+    EXPECT_FALSE(store.globalApplied());
+    store.applyGlobalSettings(changedSet());
+    EXPECT_TRUE(store.globalApplied());
+    EXPECT_EQ(changedSet(), store.globalSettings());
+    EXPECT_TRUE(pConfig->getValue<bool>(
+            ConfigKey(QStringLiteral("[DeckSettings]"), QStringLiteral("applied")), false));
+    EXPECT_TRUE(DeckSettingsStore(pConfig).globalApplied());
+}
+
+TEST(DeckSettingsStoreTest, NoSetForAStickWithoutFilesBeforeTheGlobalSetIsApplied) {
+    QTemporaryDir stick;
+    ASSERT_TRUE(stick.isValid());
+    DeckSettingsStore store(emptyConfig());
+    EXPECT_FALSE(store.settingsForExport(kStick, stick.path()).has_value());
+    // The stick adopts the global set, and nothing is stored for it.
+    EXPECT_TRUE(store.adoptsGlobal(kStick));
+    EXPECT_FALSE(store.hasStickSettings(kStick));
+
+    store.applyGlobalSettings(changedSet());
+    const auto settings = store.settingsForExport(kStick, stick.path());
+    ASSERT_TRUE(settings.has_value());
+    EXPECT_EQ(changedSet(), *settings);
+}
+
+TEST(DeckSettingsStoreTest, TheFilesOfANewStickBecomeItsOwnSet) {
+    QTemporaryDir stick;
+    ASSERT_TRUE(stick.isValid());
+    // The folder letter case of a stick can differ.
+    const QString pioneer = QDir(stick.path()).filePath(QStringLiteral("Pioneer"));
+    ASSERT_TRUE(writeDeckSettingsFiles(pioneer, changedSet()));
+    auto pConfig = emptyConfig();
+    DeckSettingsStore store(pConfig);
+    DeckSettings global;
+    global.mySetting.language = MySettingLanguage::German;
+    store.applyGlobalSettings(global);
+
+    EXPECT_TRUE(store.meetStick(kStick, stick.path()));
+    EXPECT_TRUE(store.hasStickSettings(kStick));
+    EXPECT_FALSE(store.adoptsGlobal(kStick));
+    EXPECT_EQ(changedSet(), store.stickSettings(kStick));
+    const auto settings = store.settingsForExport(kStick, stick.path());
+    ASSERT_TRUE(settings.has_value());
+    EXPECT_EQ(changedSet(), *settings);
+
+    // Only the first contact reads the files.
+    ASSERT_TRUE(writeDeckSettingsFiles(pioneer, DeckSettings{}));
+    EXPECT_FALSE(store.meetStick(kStick, stick.path()));
+    EXPECT_EQ(changedSet(), DeckSettingsStore(pConfig).stickSettings(kStick));
+}
+
+TEST(DeckSettingsStoreTest, TheExportReadsTheFilesOfANewStick) {
+    QTemporaryDir stick;
+    ASSERT_TRUE(stick.isValid());
+    ASSERT_TRUE(writeDeckSettingsFiles(
+            QDir(stick.path()).filePath(QStringLiteral("PIONEER")), changedSet()));
+    DeckSettingsStore store(emptyConfig());
+    const auto settings = store.settingsForExport(kStick, stick.path());
+    ASSERT_TRUE(settings.has_value());
+    EXPECT_EQ(changedSet(), *settings);
+    EXPECT_FALSE(store.adoptsGlobal(kStick));
+}
+
+TEST(DeckSettingsStoreTest, UnreadableFilesAreLeftAlone) {
+    QTemporaryDir stick;
+    ASSERT_TRUE(stick.isValid());
+    const QDir pioneer(QDir(stick.path()).filePath(QStringLiteral("PIONEER")));
+    ASSERT_TRUE(writeDeckSettingsFiles(pioneer.path(), changedSet()));
+    QFile file(pioneer.filePath(QString::fromLatin1(kMySettingFileName)));
+    ASSERT_TRUE(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    file.write("not a settings file");
+    file.close();
+    DeckSettingsStore store(emptyConfig());
+    EXPECT_FALSE(store.meetStick(kStick, stick.path()));
+    EXPECT_FALSE(store.hasStickSettings(kStick));
+    EXPECT_FALSE(store.settingsForExport(kStick, stick.path()).has_value());
+}
+
+TEST(DeckSettingsStoreTest, AStickWithoutVolumeIdentityStoresNothing) {
+    QTemporaryDir stick;
+    ASSERT_TRUE(stick.isValid());
+    ASSERT_TRUE(writeDeckSettingsFiles(
+            QDir(stick.path()).filePath(QStringLiteral("PIONEER")), changedSet()));
+    const DeckSettingsStickKey noIdentity{QString(), QStringLiteral("MYSTICK")};
+    DeckSettingsStore store(emptyConfig());
+    EXPECT_FALSE(store.meetStick(noIdentity, stick.path()));
+    EXPECT_FALSE(store.settingsForExport(noIdentity, stick.path()).has_value());
+    store.applyGlobalSettings(DeckSettings{});
+    const auto settings = store.settingsForExport(noIdentity, stick.path());
+    ASSERT_TRUE(settings.has_value());
+    EXPECT_EQ(DeckSettings{}, *settings);
 }
 
 // End of AI-generated text.

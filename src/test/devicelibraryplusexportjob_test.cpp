@@ -402,6 +402,58 @@ TEST_F(DeviceLibraryPlusExportJobTest, WritesNoDeckSettingsWithoutASet) {
     const QDir pioneer(QDir(m_stick.path()).filePath(QStringLiteral("PIONEER")));
     EXPECT_FALSE(QFileInfo::exists(pioneer.filePath(rekordbox::kMySettingFileName)));
 }
+
+TEST_F(DeviceLibraryPlusExportJobTest, KeepsTheDeckSettingsOfANewStick) {
+    // A player or rekordbox saved My Settings on the stick. Mix Two has no
+    // set for the stick and the global set was never applied: the stick
+    // keeps its settings, and they become its own set.
+    TrackPointer pTrack = addTrack(QStringLiteral("artist.mp3"), QStringLiteral("a"));
+    ASSERT_TRUE(pTrack);
+    storeWaveform(pTrack);
+    const QString pioneer = QDir(m_stick.path()).filePath(QStringLiteral("PIONEER"));
+    rekordbox::DeckSettings onStick;
+    onStick.mySetting.language = rekordbox::MySettingLanguage::Japanese;
+    onStick.djmMySetting.midiChannel = 9;
+    ASSERT_TRUE(rekordbox::writeDeckSettingsFiles(pioneer, onStick));
+    const QMap<QString, QByteArray> before = deckSettingsBytes(onStick);
+    rekordbox::DeckSettingsStore store(UserSettingsPointer(new UserSettings(QString())));
+    const rekordbox::DeckSettingsStickKey key{QStringLiteral("1234-ABCD"), kDeviceName};
+
+    DeviceLibraryPlusExportRequest jobRequest = request();
+    jobRequest.deckSettings = store.settingsForExport(key, m_stick.path());
+    const Outcome outcome = runJob(jobRequest);
+    ASSERT_EQ(1, outcome.completedCount) << qPrintable(outcome.failure);
+    for (auto it = before.cbegin(); it != before.cend(); ++it) {
+        EXPECT_EQ(it.value().toHex(), fileBytes(QDir(pioneer).filePath(it.key())).toHex())
+                << qPrintable(it.key());
+    }
+    EXPECT_FALSE(store.adoptsGlobal(key));
+    EXPECT_EQ(onStick, store.stickSettings(key));
+}
+
+TEST_F(DeviceLibraryPlusExportJobTest, LeavesUnreadableDeckSettingsAlone) {
+    TrackPointer pTrack = addTrack(QStringLiteral("artist.mp3"), QStringLiteral("a"));
+    ASSERT_TRUE(pTrack);
+    storeWaveform(pTrack);
+    const QDir pioneer(QDir(m_stick.path()).filePath(QStringLiteral("PIONEER")));
+    ASSERT_TRUE(pioneer.mkpath(QStringLiteral(".")));
+    const QString path = pioneer.filePath(rekordbox::kMySettingFileName);
+    {
+        QFile file(path);
+        ASSERT_TRUE(file.open(QIODevice::WriteOnly));
+        file.write("written by a newer player");
+    }
+    rekordbox::DeckSettingsStore store(UserSettingsPointer(new UserSettings(QString())));
+    const rekordbox::DeckSettingsStickKey key{QStringLiteral("1234-ABCD"), kDeviceName};
+
+    DeviceLibraryPlusExportRequest jobRequest = request();
+    jobRequest.deckSettings = store.settingsForExport(key, m_stick.path());
+    EXPECT_FALSE(jobRequest.deckSettings.has_value());
+    const Outcome outcome = runJob(jobRequest);
+    ASSERT_EQ(1, outcome.completedCount) << qPrintable(outcome.failure);
+    EXPECT_EQ(QByteArray("written by a newer player"), fileBytes(path));
+    EXPECT_FALSE(QFileInfo::exists(pioneer.filePath(rekordbox::kDevSettingFileName)));
+}
 // End of AI-generated text.
 
 TEST_F(DeviceLibraryPlusExportJobTest, NoTrackExportedFails) {

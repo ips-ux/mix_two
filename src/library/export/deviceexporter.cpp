@@ -247,10 +247,13 @@ void DeviceExporter::beginExport(QSharedPointer<DeviceLibraryPlusExportRequest> 
     pRequest->masterDbId = masterDbId();
     // AI-generated (Claude Code). Start of AI-generated text.
     // Each export writes the deck settings that the stick has now: its own
-    // set, or the global set when it adopts it.
-    pRequest->deckSettings = rekordbox::DeckSettingsStore(m_pConfig).effectiveSettingsFor(
+    // set, or the global set when it adopts it. On the first contact, the
+    // My Settings files on the stick become its own set. Without a stored
+    // set and before the global set is applied, the files stay as they are.
+    pRequest->deckSettings = rekordbox::DeckSettingsStore(m_pConfig).settingsForExport(
             {makeSystemStickEjector()->volumeIdentity(volumeRootOf(pRequest->stickRoot)),
-                    pRequest->deviceName});
+                    pRequest->deviceName},
+            pRequest->stickRoot);
     // End of AI-generated text.
 
     // AI-generated (Claude Code). Start of AI-generated text.

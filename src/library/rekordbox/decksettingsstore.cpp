@@ -3,6 +3,9 @@
 
 #include <QUrl>
 #include <QtDebug>
+#include <utility>
+
+#include "library/rekordbox/devicelibraryplusstick.h"
 
 namespace mixxx {
 namespace rekordbox {
@@ -11,6 +14,7 @@ namespace {
 
 const QString kGlobalGroup = QStringLiteral("[DeckSettings]");
 const QString kAdoptsGlobalItem = QStringLiteral("adoptsGlobal");
+const QString kAppliedItem = QStringLiteral("applied");
 
 /// Only letters, digits and "-._~" stay, so the group is one word of the
 /// settings file and ':' separates the parts.
@@ -98,6 +102,64 @@ DeckSettings DeckSettingsStore::effectiveSettingsFor(const DeckSettingsStickKey&
         return globalSettings();
     }
     return stickSettings(key);
+}
+
+void DeckSettingsStore::applyGlobalSettings(const DeckSettings& settings) {
+    write(kGlobalGroup, settings);
+    m_pConfig->setValue(ConfigKey(kGlobalGroup, kAppliedItem), true);
+}
+
+bool DeckSettingsStore::globalApplied() const {
+    return m_pConfig->getValue<bool>(ConfigKey(kGlobalGroup, kAppliedItem), false);
+}
+
+bool DeckSettingsStore::hasStickSettings(const DeckSettingsStickKey& key) const {
+    const QString group = stickGroup(key);
+    if (m_pConfig->exists(ConfigKey(group, kAdoptsGlobalItem))) {
+        return true;
+    }
+    for (const DeckSettingsOption& option : deckSettingsOptions()) {
+        if (m_pConfig->exists(ConfigKey(group, QLatin1String(option.key)))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool DeckSettingsStore::meetStick(const DeckSettingsStickKey& key, const QString& stickRoot) {
+    // A stick without a volume identity cannot be told from another stick.
+    if (key.volume.isEmpty() || hasStickSettings(key)) {
+        return false;
+    }
+    const QString pioneerDir = dlpFindPathNoCase(stickRoot, QStringLiteral("PIONEER"));
+    if (pioneerDir.isEmpty()) {
+        return false;
+    }
+    QString error;
+    QStringList warnings;
+    const std::optional<DeckSettings> onStick =
+            readDeckSettingsFiles(pioneerDir, &error, &warnings);
+    if (!onStick) {
+        // No files, or files that Mix Two cannot read: the stick adopts
+        // the global set, and nothing is stored.
+        return false;
+    }
+    for (const QString& warning : std::as_const(warnings)) {
+        qWarning() << "Deck settings of the stick" << key.deviceName << ":" << warning;
+    }
+    setStickSettings(key, *onStick);
+    setAdoptsGlobal(key, false);
+    return true;
+}
+
+std::optional<DeckSettings> DeckSettingsStore::settingsForExport(
+        const DeckSettingsStickKey& key, const QString& stickRoot) {
+    meetStick(key, stickRoot);
+    const bool storedSet = !key.volume.isEmpty() && hasStickSettings(key);
+    if (!storedSet && !globalApplied()) {
+        return std::nullopt;
+    }
+    return effectiveSettingsFor(key);
 }
 
 } // namespace rekordbox

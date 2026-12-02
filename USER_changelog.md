@@ -39,8 +39,12 @@ rekordbox does. These are the files MYSETTING.DAT, MYSETTING2.DAT,
 DEVSETTING.DAT and DJMMYSETTING.DAT in the PIONEER folder. A player reads
 them when you insert the stick. Each export writes the settings that apply
 to the stick: its own settings, or the global settings when it adopts them.
-At this time, all sticks get the rekordbox default settings. A page in
-Preferences to change them comes in a later version.
+Mix Two can see a stick for the first time, and the stick can have these
+files. Then Mix Two keeps them as the own settings of that stick. Mix Two does not write
+the files to a stick that has no own settings until you apply the global
+settings. Thus the export never replaces the settings of a player with the
+default settings. A page in Preferences to change them comes in a later
+version.
 <!-- End of AI-generated text. -->
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
