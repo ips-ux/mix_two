@@ -324,4 +324,22 @@ TEST_F(CategoriesWidgetTest, TheCategoriesIconIsInTheResources) {
     EXPECT_TRUE(QFile::exists(path));
 }
 
+TEST_F(CategoriesWidgetTest, TheConfirmDeletionButtonsTakeTheSkinRule) {
+    QWidget parent;
+    parent.setStyleSheet(QStringLiteral(
+            "QMessageBox#ConfirmDeletion QPushButton { background-color: #2a2a2a; "
+            "color: #dddd00; border: 1px solid #444; }"));
+    const auto pBox = LibraryFeature::makeConfirmDeletionBox(&parent,
+            QStringLiteral("Confirm Deletion"),
+            QStringLiteral("Delete?"),
+            QMessageBox::Yes | QMessageBox::No,
+            QMessageBox::No,
+            QMessageBox::Question);
+    pBox->ensurePolished();
+    QAbstractButton* pYes = pBox->button(QMessageBox::Yes);
+    ASSERT_NE(nullptr, pYes);
+    pYes->ensurePolished();
+    EXPECT_EQ(QColor(0xdd, 0xdd, 0x00), pYes->palette().color(QPalette::ButtonText));
+}
+
 // End of AI-generated text.

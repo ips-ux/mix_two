@@ -10,6 +10,7 @@
 #include <QUrl>
 #include <QVariant>
 #include <QWidget>
+#include <memory>
 
 #include "library/coverartcache.h"
 #include "library/dao/trackdao.h"
@@ -29,6 +30,16 @@ class QAbstractItemModel;
 class LibraryFeature : public QObject {
   Q_OBJECT
   public:
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// The box that askConfirmDeletion() shows. The object name is set before
+    /// the buttons are made, so that the skin's button rule applies to them.
+    static std::unique_ptr<QMessageBox> makeConfirmDeletionBox(QWidget* pParent,
+            const QString& title,
+            const QString& text,
+            QMessageBox::StandardButtons buttons,
+            QMessageBox::StandardButton defaultButton,
+            QMessageBox::Icon icon);
+    // End of AI-generated text.
     LibraryFeature(
             Library* pLibrary,
             UserSettingsPointer pConfig,

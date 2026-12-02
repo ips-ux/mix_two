@@ -36,6 +36,9 @@ shows again with its tracks. If there is no such list, Tracks shows.
 The Categories page has its icon. The log does not show a message about a
 missing icon file.
 
+The Yes and No buttons of Confirm Deletion are dark, as in the other
+dialogs of the library.
+
 ### Warning before an export: My Tag changes
 
 The warning before an export now also finds My Tag changes on the stick.

@@ -25,10 +25,26 @@ QMessageBox::StandardButton LibraryFeature::askConfirmDeletion(QWidget* pParent,
         QMessageBox::StandardButtons buttons,
         QMessageBox::StandardButton defaultButton,
         QMessageBox::Icon icon) const {
-    QMessageBox box(icon, tr("Confirm Deletion"), text, buttons, pParent);
-    box.setObjectName(QStringLiteral("ConfirmDeletion"));
-    box.setDefaultButton(defaultButton);
-    return static_cast<QMessageBox::StandardButton>(box.exec());
+    const auto pBox = makeConfirmDeletionBox(
+            pParent, tr("Confirm Deletion"), text, buttons, defaultButton, icon);
+    return static_cast<QMessageBox::StandardButton>(pBox->exec());
+}
+
+std::unique_ptr<QMessageBox> LibraryFeature::makeConfirmDeletionBox(QWidget* pParent,
+        const QString& title,
+        const QString& text,
+        QMessageBox::StandardButtons buttons,
+        QMessageBox::StandardButton defaultButton,
+        QMessageBox::Icon icon) {
+    // The name first: the buttons get their style when they are made.
+    auto pBox = std::make_unique<QMessageBox>(pParent);
+    pBox->setObjectName(QStringLiteral("ConfirmDeletion"));
+    pBox->setIcon(icon);
+    pBox->setWindowTitle(title);
+    pBox->setText(text);
+    pBox->setStandardButtons(buttons);
+    pBox->setDefaultButton(defaultButton);
+    return pBox;
 }
 // End of AI-generated text.
 
