@@ -18,6 +18,7 @@
 #include "library/dao/stickstatedao.h"
 #include "library/export/stickcheckjob.h"
 #include "library/export/stickeject.h"
+#include "library/rekordbox/decksettingsstore.h"
 #include "library/rekordbox/devicelibraryplusstick.h"
 #include "library/rekordbox/stickupdate.h"
 #include "library/trackcollection.h"
@@ -244,6 +245,13 @@ void DeviceExporter::beginExport(QSharedPointer<DeviceLibraryPlusExportRequest> 
     pRequest->deviceName = volumeLabel.isEmpty() ? kDefaultDeviceName : volumeLabel;
     pRequest->backupBaseDir = m_pConfig->getSettingsPath() + kBackupFolderName;
     pRequest->masterDbId = masterDbId();
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Each export writes the deck settings that the stick has now: its own
+    // set, or the global set when it adopts it.
+    pRequest->deckSettings = rekordbox::DeckSettingsStore(m_pConfig).effectiveSettingsFor(
+            {makeSystemStickEjector()->volumeIdentity(volumeRootOf(pRequest->stickRoot)),
+                    pRequest->deviceName});
+    // End of AI-generated text.
 
     // AI-generated (Claude Code). Start of AI-generated text.
     // A player can have changed cues on the stick, or written histories,

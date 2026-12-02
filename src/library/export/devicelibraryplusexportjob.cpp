@@ -25,6 +25,7 @@
 #include "library/rekordbox/devicelibraryplusstick.h"
 #include "library/rekordbox/legacyfromdlp.h"
 #include "library/rekordbox/stickupdate.h"
+#include "library/rekordbox/mysettings.h"
 #include "library/trackcollection.h"
 #include "library/trackcollectionmanager.h"
 #include "library/trackset/crate/crate.h"
@@ -776,6 +777,22 @@ void DeviceLibraryPlusExportJob::run() {
         return;
     }
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The deck settings go to the stick after the library. A failure does
+    // not undo the library; the result tells the DJ.
+    if (m_request.deckSettings) {
+        const QString pioneerDir =
+                existingPathOrDefault(m_request.stickRoot, QStringLiteral("PIONEER"));
+        QString settingsError;
+        if (!rekordbox::writeDeckSettingsFiles(
+                    pioneerDir, *m_request.deckSettings, &settingsError)) {
+            qWarning() << "Device Library Plus export: cannot write the deck settings:"
+                       << settingsError;
+            summary.deckSettingsError = settingsError;
+        }
+    }
+    // End of AI-generated text.
+
     summary.playlistsExported = exporter.playlistCount();
     // AI-generated (Claude Code). Start of AI-generated text.
     summary.bytesCopied = exporter.bytesCopied();
@@ -812,6 +829,12 @@ QString deviceLibraryPlusCompletionText(const DeviceLibraryPlusExportSummary& su
                 QCoreApplication::translate("DeviceExporter",
                         "Mix Two did not write the Device Library. Reason: %1")
                         .arg(summary.legacyLibraryError);
+    }
+    if (!summary.deckSettingsError.isEmpty()) {
+        text += QStringLiteral("\n\n") +
+                QCoreApplication::translate("DeviceExporter",
+                        "Mix Two did not write the deck settings. Reason: %1")
+                        .arg(summary.deckSettingsError);
     }
     if (summary.keptReplacedFiles) {
         text += QStringLiteral("\n\n") +

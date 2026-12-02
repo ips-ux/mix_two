@@ -5,8 +5,10 @@
 #include <QString>
 #include <QStringList>
 #include <QtGlobal>
+#include <optional>
 
 #include "library/dao/stickstatedao.h"
+#include "library/rekordbox/mysettings.h"
 #include "library/trackset/crate/crateid.h"
 
 namespace mixxx {
@@ -50,6 +52,11 @@ struct DeviceLibraryPlusExportRequest {
 
     /// Also write the Device Library from the updated Device Library Plus.
     bool writeLegacyLibrary = false;
+
+    /// The deck settings for the stick (the four My Settings files in
+    /// /PIONEER/). The job writes them after the library. Nothing is written
+    /// when this is empty.
+    std::optional<rekordbox::DeckSettings> deckSettings;
     // End of AI-generated text.
 };
 
@@ -70,6 +77,9 @@ struct DeviceLibraryPlusExportSummary {
     QString legacyLibraryError;
     int legacyClampedTracks = 0;
     bool keptReplacedFiles = false;
+
+    /// Empty unless the deck settings could not be written.
+    QString deckSettingsError;
 
     /// The bytes of the audio files that the export copied to the stick.
     qint64 bytesCopied = 0;

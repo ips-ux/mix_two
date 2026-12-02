@@ -1541,6 +1541,8 @@ add_library(
   src/library/rekordbox/anlzwaveform.cpp
   src/library/rekordbox/anlzwriter.cpp
   src/library/rekordbox/anlztrackdata.cpp
+  src/library/rekordbox/mysettings.cpp
+  src/library/rekordbox/decksettingsstore.cpp
   src/library/rhythmbox/rhythmboxfeature.cpp
   src/library/scanner/importfilestask.cpp
   src/library/scanner/libraryscanner.cpp
@@ -3102,6 +3104,8 @@ if(BUILD_TESTING)
     src/test/anlzwaveform_test.cpp
     src/test/anlzwriter_test.cpp
     src/test/anlztrackdata_test.cpp
+    src/test/mysettings_test.cpp
+    src/test/decksettingsstore_test.cpp
     src/test/keyutilstest.cpp
     src/test/lcstest.cpp
     src/test/learningutilstest.cpp

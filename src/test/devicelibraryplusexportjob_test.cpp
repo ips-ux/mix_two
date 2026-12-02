@@ -25,7 +25,9 @@
 #include "library/dao/playlistdao.h"
 #include "library/export/dlgdeviceexport.h"
 #include "library/rekordbox/devicelibraryplusdb.h"
+#include "library/rekordbox/decksettingsstore.h"
 #include "library/rekordbox/devicelibraryplusexporter.h"
+#include "library/rekordbox/mysettings.h"
 #include "library/rekordbox/legacyfromdlp.h"
 #include "library/rekordbox/stickupdate.h"
 #include "library/trackset/crate/crate.h"
@@ -301,6 +303,104 @@ TEST_F(DeviceLibraryPlusExportJobTest, GivesTheHashesOfEachExportedTrack) {
     ASSERT_EQ(1, second.summary.stickTracks.size());
     EXPECT_EQ(state.anlzHash, second.summary.stickTracks.first().anlzHash);
     EXPECT_EQ(state.cueHash, second.summary.stickTracks.first().cueHash);
+}
+
+namespace {
+
+/// The four files of `settings` as the writer makes them, by file name.
+QMap<QString, QByteArray> deckSettingsBytes(const rekordbox::DeckSettings& settings) {
+    return {
+            {QString::fromLatin1(rekordbox::kMySettingFileName),
+                    rekordbox::writeMySettingFile(settings.mySetting)},
+            {QString::fromLatin1(rekordbox::kMySetting2FileName),
+                    rekordbox::writeMySetting2File(settings.mySetting2)},
+            {QString::fromLatin1(rekordbox::kDevSettingFileName),
+                    rekordbox::writeDevSettingFile(settings.devSetting)},
+            {QString::fromLatin1(rekordbox::kDjmMySettingFileName),
+                    rekordbox::writeDjmMySettingFile(settings.djmMySetting)},
+    };
+}
+
+QByteArray fileBytes(const QString& path) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return {};
+    }
+    return file.readAll();
+}
+
+} // namespace
+
+TEST_F(DeviceLibraryPlusExportJobTest, WritesTheDeckSettingsAfterTheLibrary) {
+    TrackPointer pTrack = addTrack(QStringLiteral("artist.mp3"), QStringLiteral("a"));
+    ASSERT_TRUE(pTrack);
+    storeWaveform(pTrack);
+    rekordbox::DeckSettings settings;
+    settings.mySetting.tempoRange = rekordbox::MySettingTempoRange::Wide;
+    settings.devSetting.waveformColor = rekordbox::DevSettingWaveformColor::ThreeBand;
+    settings.djmMySetting.midiChannel = 7;
+    DeviceLibraryPlusExportRequest jobRequest = request();
+    jobRequest.deckSettings = settings;
+
+    const Outcome outcome = runJob(jobRequest);
+    ASSERT_EQ(1, outcome.completedCount) << qPrintable(outcome.failure);
+    EXPECT_TRUE(outcome.summary.deckSettingsError.isEmpty());
+    const QDir pioneer(QDir(m_stick.path()).filePath(QStringLiteral("PIONEER")));
+    const QMap<QString, QByteArray> expected = deckSettingsBytes(settings);
+    for (auto it = expected.cbegin(); it != expected.cend(); ++it) {
+        EXPECT_EQ(it.value().toHex(), fileBytes(pioneer.filePath(it.key())).toHex())
+                << qPrintable(it.key());
+    }
+    // The library is there too, and the files read back as the set.
+    EXPECT_TRUE(QFileInfo::exists(libraryFile()));
+    const auto back = rekordbox::readDeckSettingsFiles(pioneer.path());
+    ASSERT_TRUE(back.has_value());
+    EXPECT_EQ(settings, *back);
+}
+
+TEST_F(DeviceLibraryPlusExportJobTest, AStickWithItsOwnSetGetsItsSet) {
+    TrackPointer pTrack = addTrack(QStringLiteral("artist.mp3"), QStringLiteral("a"));
+    ASSERT_TRUE(pTrack);
+    storeWaveform(pTrack);
+    auto pConfig = UserSettingsPointer(new UserSettings(QString()));
+    rekordbox::DeckSettingsStore store(pConfig);
+    rekordbox::DeckSettings global;
+    global.mySetting.language = rekordbox::MySettingLanguage::German;
+    store.setGlobalSettings(global);
+    const rekordbox::DeckSettingsStickKey key{QStringLiteral("1234-ABCD"), kDeviceName};
+    rekordbox::DeckSettings own;
+    own.mySetting.language = rekordbox::MySettingLanguage::Japanese;
+    own.mySetting2.beatJumpBeatValue = rekordbox::MySettingBeatJumpBeatValue::FourBeats;
+    store.setStickSettings(key, own);
+    store.setAdoptsGlobal(key, false);
+
+    DeviceLibraryPlusExportRequest jobRequest = request();
+    jobRequest.deckSettings = store.effectiveSettingsFor(key);
+    const Outcome outcome = runJob(jobRequest);
+    ASSERT_EQ(1, outcome.completedCount) << qPrintable(outcome.failure);
+    const QString pioneer = QDir(m_stick.path()).filePath(QStringLiteral("PIONEER"));
+    auto back = rekordbox::readDeckSettingsFiles(pioneer);
+    ASSERT_TRUE(back.has_value());
+    EXPECT_EQ(own, *back);
+
+    // The stick adopts the global set again: the next export writes it.
+    store.setAdoptsGlobal(key, true);
+    jobRequest.deckSettings = store.effectiveSettingsFor(key);
+    const Outcome again = runJob(jobRequest);
+    ASSERT_EQ(1, again.completedCount) << qPrintable(again.failure);
+    back = rekordbox::readDeckSettingsFiles(pioneer);
+    ASSERT_TRUE(back.has_value());
+    EXPECT_EQ(global, *back);
+}
+
+TEST_F(DeviceLibraryPlusExportJobTest, WritesNoDeckSettingsWithoutASet) {
+    TrackPointer pTrack = addTrack(QStringLiteral("artist.mp3"), QStringLiteral("a"));
+    ASSERT_TRUE(pTrack);
+    storeWaveform(pTrack);
+    const Outcome outcome = runJob(request());
+    ASSERT_EQ(1, outcome.completedCount) << qPrintable(outcome.failure);
+    const QDir pioneer(QDir(m_stick.path()).filePath(QStringLiteral("PIONEER")));
+    EXPECT_FALSE(QFileInfo::exists(pioneer.filePath(rekordbox::kMySettingFileName)));
 }
 // End of AI-generated text.
 
