@@ -3579,6 +3579,10 @@ bool WTrackMenu::featureIsEnabled(Feature flag) const {
                 (dynamic_cast<const BaseExternalTrackModel*>(m_pTrackModel) != nullptr ||
                         dynamic_cast<const BaseExternalPlaylistModel*>(m_pTrackModel) != nullptr ||
                         dynamic_cast<const BrowseTableModel*>(m_pTrackModel) != nullptr);
+    // Mix Two: only the track menu of a deck (no track model) has a loop
+    // to export.
+    case Feature::ExportLoop:
+        return false;
     // End of AI-generated text.
     case Feature::Properties:
         return m_pTrackModel->hasCapabilities(TrackModel::Capability::Properties);
