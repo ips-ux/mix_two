@@ -19,6 +19,7 @@
 #include <QMimeData>
 #include <QPainter>
 #include <QParallelAnimationGroup>
+#include <QPushButton>
 #include <QPropertyAnimation>
 #include <QStackedWidget>
 #include <QStyle>
@@ -28,6 +29,7 @@
 #include <QVBoxLayout>
 #include <algorithm>
 
+#include "control/controlproxy.h"
 #include "library/sidebar/pinnedplaylistmodel.h"
 #include "library/sidebar/pinnedplaylists.h"
 #include "library/sidebar/sidebarbreadcrumb.h"
@@ -671,6 +673,22 @@ void WDrillSidebar::buildTop() {
     m_pPageStack->setObjectName(QStringLiteral("SidebarPageStack"));
     pOuter->addWidget(m_pPageStack, 1);
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The Hot Cue Banks button: below the page stack, so it shows on both
+    // pages. It is the last item of the knob order.
+    m_pHotCueBanksButton = new QPushButton(tr("Hot Cue Banks"), this);
+    m_pHotCueBanksButton->setObjectName(QStringLiteral("SidebarHotCueBanksButton"));
+    m_pHotCueBanksButton->setFocusPolicy(Qt::NoFocus);
+    m_pHotCueBanksButton->setCursor(Qt::PointingHandCursor);
+    connect(m_pHotCueBanksButton, &QPushButton::clicked, this, [this]() {
+        if (m_pKnob) {
+            m_pKnob->syncToMouse(QModelIndex());
+        }
+        triggerHotCueBanks();
+    });
+    pOuter->addWidget(m_pHotCueBanksButton);
+    // End of AI-generated text.
+
     // The Library page.
     auto* pLibraryPage = new QWidget(m_pPageStack);
     pLibraryPage->setObjectName(QStringLiteral("SidebarLibraryPage"));
@@ -1143,6 +1161,8 @@ void WDrillSidebar::connectSections(SidebarSections* pSections) {
 
 SidebarKnob* WDrillSidebar::makeKnob(SidebarSections* pSections) {
     auto* pKnob = new SidebarKnob(pSections, SidebarKnob::Clock(), this);
+    // AI-generated (Claude Code): the Hot Cue Banks button ends the order.
+    pKnob->setBottomButton(tr("Hot Cue Banks"));
     pKnob->setActivateHook([this](const QModelIndex& index) {
         activateSource(index);
     });
@@ -1739,6 +1759,12 @@ void WDrillSidebar::activateCursor() {
         return;
     }
     const SidebarKnobItem pressed = m_pKnob->press();
+    // AI-generated (Claude Code): the Hot Cue Banks button. The focus stays
+    // in the sidebar; Library shows the Hot Cue Banks view.
+    if (pressed.kind == SidebarKnobItem::Kind::BottomButton) {
+        triggerHotCueBanks();
+        return;
+    }
     if (pressed.kind == SidebarKnobItem::Kind::TopSelection) {
         if (m_pPages) {
             m_pPages->activate(pressed.row);
@@ -1899,6 +1925,12 @@ void WDrillSidebar::updateKnobHighlight() {
                 item.kind == SidebarKnobItem::Kind::TopSelection &&
                         item.row == m_pPageButtons->id(pButton));
     }
+    // AI-generated (Claude Code): the Hot Cue Banks button.
+    if (m_pHotCueBanksButton) {
+        setStyleProperty(m_pHotCueBanksButton,
+                "knob",
+                item.kind == SidebarKnobItem::Kind::BottomButton);
+    }
     m_pPinList->viewport()->update();
     m_pKnobTimer->stop();
     const int msUntilHide = m_pKnob->msUntilHide();
@@ -1906,6 +1938,27 @@ void WDrillSidebar::updateKnobHighlight() {
         m_pKnobTimer->start(msUntilHide);
     }
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+void WDrillSidebar::triggerHotCueBanks() {
+    // The control of the skin button; Library::showHotCueBanks reacts on a
+    // value above 0. A push: 1, then 0.
+    if (!m_pShowHotCueBanks) {
+        m_pShowHotCueBanks = new ControlProxy(QStringLiteral("[Library]"),
+                QStringLiteral("show_hot_cue_banks"),
+                this,
+                ControlFlag::AllowMissingOrInvalid);
+    }
+    if (!m_pShowHotCueBanks->valid()) {
+        // Not made yet: try again at the next press.
+        delete m_pShowHotCueBanks;
+        m_pShowHotCueBanks = nullptr;
+        return;
+    }
+    m_pShowHotCueBanks->set(1.0);
+    m_pShowHotCueBanks->set(0.0);
+}
+// End of AI-generated text.
 
 void WDrillSidebar::renameCursorItem() {
     const QModelIndex source = cursorSourceIndex(activeSection());

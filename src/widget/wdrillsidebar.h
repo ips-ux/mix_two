@@ -30,6 +30,7 @@
 #include "preferences/usersettings.h"
 #include "widget/wbasewidget.h"
 
+class ControlProxy;
 class PinnedPlaylistModel;
 class PinnedPlaylists;
 class QButtonGroup;
@@ -40,6 +41,7 @@ class QStackedWidget;
 class SidebarJumpModel;
 class SidebarPages;
 class QParallelAnimationGroup;
+class QPushButton;
 class QVBoxLayout;
 class QTimer;
 class SidebarBreadcrumb;
@@ -157,6 +159,9 @@ class WDrillSidebar : public QWidget, public WBaseWidget {
 
     // The top part: the page row, the jump box, the results, the pins.
     void buildTop();
+    // AI-generated (Claude Code): sets [Library],show_hot_cue_banks (a
+    // push), as the skin's Hot Cue Banks button does.
+    void triggerHotCueBanks();
     // Opens a jump box result or a pin: the feature shows the item, its
     // section and level open, and it is selected.
     void openSourceItem(const QModelIndex& source);
@@ -248,6 +253,11 @@ class WDrillSidebar : public QWidget, public WBaseWidget {
     QList<QPointer<QObject>> m_listEventFilters;
     SidebarKnob* m_pKnob = nullptr;
     QTimer* m_pKnobTimer = nullptr;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    QPushButton* m_pHotCueBanksButton = nullptr;
+    // Made at the first press: the control can be made after the widget.
+    ControlProxy* m_pShowHotCueBanks = nullptr;
+    // End of AI-generated text.
     QColor m_knobColor = QColor(0x4f, 0xc3, 0xf7);
     // AI-generated (Claude Code). Start of AI-generated text.
     SidebarDragState* m_pDragState = nullptr;

@@ -105,6 +105,14 @@
                             <Connection>
                               <ConfigKey>[Library],show_hot_cue_banks</ConfigKey>
                             </Connection>
+                            <!-- AI-generated (Claude Code): the drill-in sidebar has its
+                                 own Hot Cue Banks button, so this one shows only with
+                                 the tree. End of AI-generated text. -->
+                            <Connection>
+                              <ConfigKey>[Library],sidebar_drillin</ConfigKey>
+                              <BindProperty>visible</BindProperty>
+                              <Transform><Not/></Transform>
+                            </Connection>
                           </PushButton>
                           <!-- End of AI-generated text. -->
                         </Children>

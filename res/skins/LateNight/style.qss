@@ -1232,6 +1232,23 @@ WLibrarySidebar {
 #HotCueBanksButton[pressed="true"] {
   background-color: #444;
 }
+/* The same button inside the drill-in sidebar (below both pages). The
+   theme files add the knob outline. */
+#SidebarHotCueBanksButton {
+  min-height: 22px;
+  max-height: 22px;
+  margin-top: 2px;
+  border: 1px solid #333;
+  border-radius: 2px;
+  background-color: #2a2a2a;
+  color: #ccc;
+}
+#SidebarHotCueBanksButton:hover {
+  border-color: #666;
+}
+#SidebarHotCueBanksButton:pressed {
+  background-color: #444;
+}
 /* The Hot Cue Banks view: the list area is dark as the other library lists,
    the texts are light. */
 #HotCueBankLists {

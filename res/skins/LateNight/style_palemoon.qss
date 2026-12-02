@@ -4380,6 +4380,11 @@ WPushButton#HudDeckBadgeOff:hover {
 #SidebarPageButton[knob="true"] {
   border: 2px solid #ff9a1f;
 }
+/* AI-generated (Claude Code): the Hot Cue Banks button at the bottom of the
+   drill-in sidebar, with the knob on it. End of AI-generated text. */
+#SidebarHotCueBanksButton[knob="true"] {
+  border: 2px solid #ff9a1f;
+}
 #SidebarJumpBox {
   color: #d2d2d2;
   background-color: #0f0f0f;

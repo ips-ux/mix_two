@@ -405,6 +405,13 @@ pad to select another hot cue of the track, or select "Clear". A track that
 you delete from the library does not show on a pad. When you change the image
 of a list, the next export removes the old image from the stick.
 
+The drill-in sidebar has its own "Hot Cue Banks" button at the bottom. It
+shows on the Library page and on the Categories page. The BROWSE knob of the
+controller goes to it after the last item of the sidebar. Push the knob to
+open the hot cue bank lists. When the drill-in sidebar is on, LateNight does
+not show its own button below the sidebar. With the tree sidebar, that button
+shows as before.
+
 ### Deck Settings page
 
 Preferences has a new page, "Deck Settings". It sets the My Settings of the

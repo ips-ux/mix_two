@@ -35,6 +35,9 @@ struct SidebarKnobItem {
         SectionHeader,
         Row,
         MoreRow,
+        // AI-generated (Claude Code): the button at the bottom of the
+        // sidebar (Hot Cue Banks), last in the order on both pages.
+        BottomButton,
     };
     Kind kind = Kind::None;
     // Section index for SectionHeader, Row and MoreRow; -1 otherwise.
@@ -74,6 +77,12 @@ class SidebarKnob : public QObject {
     // The top selections and pinned playlists (empty until those exist).
     void setTopSelections(const QStringList& labels);
     void setPins(const QStringList& labels);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The label of the button at the bottom of the sidebar; empty = none.
+    // It is the last item of the order. A press returns it; the caller
+    // clicks the button.
+    void setBottomButton(const QString& label);
+    // End of AI-generated text.
     void setActivateHook(ActivateHook hook);
 
     // The knob order of the current sidebar state.
@@ -131,6 +140,9 @@ class SidebarKnob : public QObject {
     // The identity of an item: kind, section and the key chain of its model
     // item, so the cursor finds its item again after a model reset.
     QString identityOf(const SidebarKnobItem& item) const;
+    // AI-generated (Claude Code): adds the section headers, rows and "More"
+    // lines of order() to `pItems`.
+    void appendSectionItems(QList<SidebarKnobItem>* pItems) const;
     int positionIn(const QList<SidebarKnobItem>& order) const;
     int headerPosition(const QList<SidebarKnobItem>& order, int section) const;
     void setCursor(const SidebarKnobItem& item);
@@ -145,6 +157,8 @@ class SidebarKnob : public QObject {
     ActivateHook m_activateHook;
     QStringList m_topSelections;
     QStringList m_pins;
+    // AI-generated (Claude Code): the bottom button label; empty = none.
+    QString m_bottomButton;
     // The cursor; empty = not set yet (the selected item or the Library
     // header).
     QString m_cursorId;

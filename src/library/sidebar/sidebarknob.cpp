@@ -44,6 +44,12 @@ void SidebarKnob::setPins(const QStringList& labels) {
     m_pins = labels;
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+void SidebarKnob::setBottomButton(const QString& label) {
+    m_bottomButton = label;
+}
+// End of AI-generated text.
+
 void SidebarKnob::setActivateHook(ActivateHook hook) {
     m_activateHook = std::move(hook);
 }
@@ -64,8 +70,23 @@ QList<SidebarKnobItem> SidebarKnob::order() const {
         item.label = m_pins[i];
         items.append(item);
     }
+    // AI-generated (Claude Code): the sections, then the bottom button as
+    // the last item on both pages.
+    appendSectionItems(&items);
+    if (!m_bottomButton.isEmpty()) {
+        SidebarKnobItem button;
+        button.kind = SidebarKnobItem::Kind::BottomButton;
+        button.label = m_bottomButton;
+        items.append(button);
+    }
+    return items;
+}
+
+// AI-generated (Claude Code). Start of AI-generated text.
+void SidebarKnob::appendSectionItems(QList<SidebarKnobItem>* pItems) const {
+    QList<SidebarKnobItem>& items = *pItems;
     if (!m_pSections) {
-        return items;
+        return;
     }
     const int open = m_pSections->openSection();
     for (int section = 0; section < m_pSections->count(); ++section) {
@@ -109,8 +130,8 @@ QList<SidebarKnobItem> SidebarKnob::order() const {
             items.append(more);
         }
     }
-    return items;
 }
+// End of AI-generated text.
 
 QString SidebarKnob::sectionId(int section) const {
     if (!m_pSections || section < 0 || section >= m_pSections->count()) {
@@ -132,6 +153,8 @@ QString SidebarKnob::identityOf(const SidebarKnobItem& item) const {
         return QStringLiteral("H:") + sectionId(item.section);
     case SidebarKnobItem::Kind::MoreRow:
         return QStringLiteral("M:") + sectionId(item.section);
+    case SidebarKnobItem::Kind::BottomButton:
+        return QStringLiteral("B:");
     case SidebarKnobItem::Kind::Row: {
         // The keys from the top of the model, not the rows: a feature that
         // rebuilds its tree can change the rows.
@@ -301,6 +324,7 @@ SidebarKnobItem SidebarKnob::press() {
     }
     case SidebarKnobItem::Kind::TopSelection:
     case SidebarKnobItem::Kind::Pin:
+    case SidebarKnobItem::Kind::BottomButton:
     case SidebarKnobItem::Kind::None:
         // The caller handles them.
         break;

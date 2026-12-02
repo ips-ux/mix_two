@@ -3184,6 +3184,7 @@ if(BUILD_TESTING)
     src/test/previewstart_test.cpp
     src/test/drillinsidebar_test.cpp
     src/test/drillinsidebarrestore_test.cpp
+    src/test/drillinsidebarhotcuebanks_test.cpp
     src/test/categories_test.cpp
     src/test/categorieswidget_test.cpp
     src/test/deviceexportsidebar_test.cpp
