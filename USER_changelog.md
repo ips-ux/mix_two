@@ -22,6 +22,14 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
+### Overview: a higher phrase band
+
+The phrase band at the bottom of the overview is one eighth of the overview
+height, and 6 px or more. The band shows the names of the phrases when it is
+10 px high or more. A small overview, as in LateNight, shows no names.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
 ### Preferences: the Interface page is back
 
 Preferences > Keyboard has its own icon now. Thus the Interface page shows

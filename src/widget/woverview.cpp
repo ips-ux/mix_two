@@ -786,7 +786,7 @@ void WOverview::drawPhraseBands(QPainter* pPainter) {
     if (m_phraseBands.isEmpty()) {
         return;
     }
-    const int bandHeight = std::max(4, height() / 8);
+    const int bandHeight = mixxx::overviewPhraseBandHeight(height());
     // The same x scale as the marks: 1 px border on each side.
     const QRect bandRect(1, height() - bandHeight, std::max(0, width() - 2), bandHeight);
     mixxx::paintOverviewPhraseBands(pPainter, bandRect, m_phraseBands);

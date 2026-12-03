@@ -43,6 +43,13 @@ QColor overviewPhraseColor(int mood, const rekordbox::AnlzPhrase& phrase);
 QList<OverviewPhraseBand> overviewPhraseBands(
         const rekordbox::AnlzStickPhrases& phrases, double durationMs);
 
+/// The height of the band in an overview `overviewHeight` px high: one
+/// eighth, at least 6 px.
+int overviewPhraseBandHeight(int overviewHeight);
+
+/// True when a band this high shows the names of its blocks (10 px or more).
+bool overviewPhraseBandShowsLabels(int bandHeight);
+
 /// Paints the blocks into `bandRect` (one block for each band, its colour,
 /// the label when the block is wide enough for it).
 void paintOverviewPhraseBands(QPainter* pPainter,

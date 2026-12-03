@@ -14,7 +14,9 @@ using rekordbox::AnlzPhrase;
 
 // A label needs a block this wide and a band this high (in px).
 constexpr int kMinLabelWidth = 40;
-constexpr int kMinLabelHeight = 12;
+constexpr int kMinLabelHeight = 10;
+// The band is never lower than this (in px).
+constexpr int kMinBandHeight = 6;
 
 constexpr int kMoodHigh = 1;
 constexpr int kMoodMid = 2;
@@ -211,6 +213,14 @@ QList<OverviewPhraseBand> overviewPhraseBands(
     return result;
 }
 
+int overviewPhraseBandHeight(int overviewHeight) {
+    return std::max(kMinBandHeight, overviewHeight / 8);
+}
+
+bool overviewPhraseBandShowsLabels(int bandHeight) {
+    return bandHeight >= kMinLabelHeight;
+}
+
 void paintOverviewPhraseBands(QPainter* pPainter,
         const QRect& bandRect,
         const QList<OverviewPhraseBand>& bands) {
@@ -226,7 +236,7 @@ void paintOverviewPhraseBands(QPainter* pPainter,
         const QRectF block(x0, bandRect.top(), x1 - x0, bandRect.height());
         pPainter->fillRect(block, band.color);
         if (band.label.isEmpty() || block.width() < kMinLabelWidth ||
-                bandRect.height() < kMinLabelHeight) {
+                !overviewPhraseBandShowsLabels(bandRect.height())) {
             continue;
         }
         // Dark text on a light block, light text on a dark block.

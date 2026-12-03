@@ -141,6 +141,39 @@ TEST(OverviewPhrasesTest, PaintFillsTheBandWithTheColoursOfThePhrases) {
     }
 }
 
+TEST(OverviewPhrasesTest, BandIsAnEighthOfTheOverviewAndAtLeast6Px) {
+    // LateNight's deck overview is about 34 px high.
+    EXPECT_EQ(6, mixxx::overviewPhraseBandHeight(34));
+    EXPECT_EQ(6, mixxx::overviewPhraseBandHeight(20));
+    EXPECT_EQ(6, mixxx::overviewPhraseBandHeight(48));
+    EXPECT_EQ(10, mixxx::overviewPhraseBandHeight(80));
+    EXPECT_EQ(20, mixxx::overviewPhraseBandHeight(160));
+    EXPECT_FALSE(mixxx::overviewPhraseBandShowsLabels(9));
+    EXPECT_TRUE(mixxx::overviewPhraseBandShowsLabels(10));
+}
+
+TEST(OverviewPhrasesTest, BandOf10PxShowsTheNames) {
+    // The first block ("Intro 1", 160 px wide) gets its name: some pixels
+    // of the block have the colour of the text, not of the block.
+    QImage image(1000, 10, QImage::Format_ARGB32);
+    image.fill(Qt::black);
+    {
+        QPainter painter(&image);
+        mixxx::paintOverviewPhraseBands(&painter,
+                image.rect(),
+                mixxx::overviewPhraseBands(highSample(), 100000.0));
+    }
+    int textPixels = 0;
+    for (int y = 0; y < image.height(); ++y) {
+        for (int x = 0; x < 150; ++x) {
+            if (image.pixelColor(x, y) != QColor(200, 0, 0)) {
+                ++textPixels;
+            }
+        }
+    }
+    EXPECT_GT(textPixels, 0);
+}
+
 } // namespace
 
 // End of AI-generated text.
