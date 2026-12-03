@@ -22,6 +22,16 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
+### Stick view: a Phrases column
+
+The track table of a stick has a "Phrases" column, as the library has. It
+shows the mood and the number of phrases that rekordbox analysed, for
+example "High (11)". The column is hidden at first. To show it, right-click
+the column header and select "Phrases". A sort by this column does not
+change the order.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
 ### Overview: a higher phrase band
 
 The phrase band at the bottom of the overview is one eighth of the overview

@@ -6,6 +6,7 @@
 #include <cmath>
 #include <memory>
 
+#include "library/dao/phrasedao.h"
 #include "library/rekordbox/anlzphrase.h"
 #include "library/rekordbox/anlzphrasekaitai.h"
 #include "library/rekordbox/rekordboxanlz.h"
@@ -222,6 +223,25 @@ TEST_F(RekordboxAnlzTest, UnmaskedPhrasesOfTheComputerLibraryAreReadToo) {
     // The grid without the timing offset, as the track gets it.
     EXPECT_EQ(sampleGridMs(128.0, 50, 400, 26), pPhrases->gridMs);
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+TEST_F(RekordboxAnlzTest, PhrasesColumnOfTheStickViewHasTheLibraryText) {
+    AnlzWriter dat;
+    dat.beatGrid(128.0, 50, 400);
+    ASSERT_TRUE(dat.save(datPath()));
+    // Only the .DAT: no phrases, no text.
+    EXPECT_TRUE(mixxx::rekordbox::stickPhraseColumnText(datPath()).isEmpty());
+    AnlzWriter ext;
+    ext.raw(mixxx::rekordbox::anlz::phraseSection(samplePhrases(), true));
+    ASSERT_TRUE(ext.save(extPath()));
+
+    const mixxx::rekordbox::AnlzPhrases phrases = samplePhrases();
+    const QString expected = mixxx::phraseColumnText(&phrases);
+    ASSERT_FALSE(expected.isEmpty());
+    EXPECT_EQ(expected.toStdString(),
+            mixxx::rekordbox::stickPhraseColumnText(datPath()).toStdString());
+}
+// End of AI-generated text.
 
 TEST_F(RekordboxAnlzTest, LegacyFileAloneGivesNoPhrases) {
     // A stick of the older format may have only the .DAT file. The PSSI

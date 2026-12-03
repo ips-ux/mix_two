@@ -72,6 +72,15 @@ class RekordboxPlaylistModel : public BaseExternalPlaylistModel {
 
   protected:
     void initSortColumnMapping() override;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// The Phrases column comes from the .EXT file of the track.
+    QVariant rawValue(const QModelIndex& index) const override;
+
+  private:
+    /// The Phrases texts by ANLZ path, read once per file. Cleared when the
+    /// model reads the table again (a new list, a new stick read).
+    mutable QHash<QString, QString> m_phraseTexts;
+    // End of AI-generated text.
 };
 
 class RekordboxFeature : public BaseExternalLibraryFeature {

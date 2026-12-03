@@ -33,6 +33,7 @@
 #include "library/dao/trackschema.h"
 #include "library/library.h"
 #include "library/queryutil.h"
+#include "library/dao/phrasedao.h"
 #include "library/dao/stickstatedao.h"
 #include "library/export/legacystickdialogs.h"
 #include "library/export/stickeject.h"
@@ -171,7 +172,12 @@ bool createLibraryTable(QSqlDatabase& database, const QString& tableName) {
             "    tag1 TEXT,"
             "    tag2 TEXT,"
             "    tag3 TEXT,"
-            "    tag4 TEXT"
+            "    tag4 TEXT,"
+            // End of AI-generated text.
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // Mix Two: the Phrases column. The model reads the text from
+            // the .EXT file when the column shows (it is hidden by default).
+            "    phrases TEXT"
             // End of AI-generated text.
             ");");
 
@@ -1437,6 +1443,14 @@ void mixxx::rekordbox::readAnalysisFiles(TrackPointer track,
     // End of AI-generated text.
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+QString mixxx::rekordbox::stickPhraseColumnText(const QString& anlzPath) {
+    // The mood and the count do not depend on the timing offset.
+    const std::optional<AnlzStickPhrases> phrases = readAnlzStickPhrases(anlzPath, 0);
+    return phrases ? phraseColumnText(&phrases->phrases) : QString();
+}
+// End of AI-generated text.
+
 RekordboxPlaylistModel::RekordboxPlaylistModel(QObject* parent,
         TrackCollectionManager* trackCollectionManager,
         QSharedPointer<BaseTrackCache> trackSource)
@@ -1446,6 +1460,10 @@ RekordboxPlaylistModel::RekordboxPlaylistModel(QObject* parent,
                   kRekordboxPlaylistsTable,
                   kRekordboxPlaylistTracksTable,
                   trackSource) {
+    // AI-generated (Claude Code): an export may write the .EXT files again.
+    connect(this, &QAbstractItemModel::modelReset, this, [this]() {
+        m_phraseTexts.clear();
+    });
 }
 
 void RekordboxPlaylistModel::initSortColumnMapping() {
@@ -1629,6 +1647,26 @@ void RekordboxPlaylistModel::setTagLevelNames(const QStringList& names) {
 }
 // End of AI-generated text.
 
+// AI-generated (Claude Code). Start of AI-generated text.
+QVariant RekordboxPlaylistModel::rawValue(const QModelIndex& index) const {
+    if (index.column() != fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_PHRASES)) {
+        return BaseExternalPlaylistModel::rawValue(index);
+    }
+    // The table has no phrases: they are in the .EXT file of the track. A
+    // file is read once, when its row shows with the column.
+    const QString anlzPath =
+            getFieldVariant(index, ColumnCache::COLUMN_REKORDBOX_ANALYZE_PATH).toString();
+    if (anlzPath.isEmpty()) {
+        return QVariant();
+    }
+    auto it = m_phraseTexts.constFind(anlzPath);
+    if (it == m_phraseTexts.constEnd()) {
+        it = m_phraseTexts.insert(anlzPath, mixxx::rekordbox::stickPhraseColumnText(anlzPath));
+    }
+    return it->isEmpty() ? QVariant() : QVariant(*it);
+}
+// End of AI-generated text.
+
 bool RekordboxPlaylistModel::isColumnInternal(int column) {
     return column == fieldIndex(ColumnCache::COLUMN_REKORDBOX_ANALYZE_PATH) ||
             BaseExternalPlaylistModel::isColumnInternal(column);
@@ -1664,6 +1702,8 @@ RekordboxFeature::RekordboxFeature(
             LIBRARYTABLE_TAG3,
             LIBRARYTABLE_TAG4,
             // End of AI-generated text.
+            // AI-generated (Claude Code): Mix Two: the phrases ("High (11)").
+            LIBRARYTABLE_PHRASES,
             REKORDBOX_ANALYZE_PATH};
 
     const QStringList searchColumns = {
@@ -1819,18 +1859,20 @@ TreeItemModel* RekordboxFeature::sidebarModel() const {
 
 QString RekordboxFeature::formatRootViewHtml() const {
     QString title = tr("Rekordbox");
+    // AI-generated (Claude Code): the text in Simplified Technical English
+    // (sentences of 25 words or fewer).
     QString summary = tr(
-            "Reads databases exported for Pioneer CDJ / XDJ players using "
-            "the Rekordbox Export mode.<br/>"
-            "Rekordbox can only export to USB or SD devices with a FAT or "
-            "HFS file system.<br/>"
-            "Mixxx can read a database from any device that contains the "
-            "database folders (<tt>PIONEER</tt> and <tt>Contents</tt>).<br/>"
-            "Not supported are Rekordbox databases that have been moved to "
-            "an external device via<br/>"
-            "<i>Preferences > Advanced > Database management</i>.<br/>"
+            "Mix Two reads the databases that the rekordbox Export mode "
+            "writes for Pioneer CDJ / XDJ players. <br/>"
+            "rekordbox can export only to USB or SD devices with a FAT or "
+            "HFS file system. <br/>"
+            "Mix Two can read a database from each device that has the "
+            "database folders (<tt>PIONEER</tt> and <tt>Contents</tt>). <br/>"
+            "Mix Two cannot read a rekordbox database that you moved to an "
+            "external device with "
+            "<i>Preferences > Advanced > Database management</i>. <br/>"
             "<br/>"
-            "The following data is read:");
+            "Mix Two reads this data:");
 
     QStringList items;
 
