@@ -185,6 +185,11 @@ class WDrillSidebar : public QWidget, public WBaseWidget {
     QModelIndex sourceIndexAtRow(const WSidebarSection* pSection, int row) const;
     QModelIndex cursorSourceIndex(const WSidebarSection* pSection) const;
     void activateRow(WSidebarSection* pSection, int row);
+    // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+    // A right-click on a list: it becomes the selected item (no click; a
+    // folder does not open).
+    void selectForMenu(const QModelIndex& source);
+    // End of AI-generated text.
     // Enter / Right on the list: activates the row of the list cursor.
     void activateListRow(WSidebarSection* pSection);
     // The knob's activate hook: the feature shows the item (and loads lazy

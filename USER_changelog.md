@@ -22,6 +22,14 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
+### Sidebar: a right-click keeps the list for the next start
+
+When you right-click a list in the sidebar, it is the selected list. Mix
+Two now opens this list at the next start, as after a left click. A
+right-click on a folder does not open the folder.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
 ### Sidebar: a deleted list shows its folder at start
 
 Mix Two opens the sidebar where you left it. When you deleted that list,

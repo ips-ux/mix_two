@@ -5,6 +5,7 @@
 
 #include <gtest/gtest.h>
 
+#include <QContextMenuEvent>
 #include <QCoreApplication>
 #include <QListView>
 #include <QSignalSpy>
@@ -355,6 +356,82 @@ TEST_F(DrillInSidebarRestoreTest, ADeletedFolderOpensAndShowsPlaylists) {
     EXPECT_EQ(QStringList({"Library", "Playlists"}), second.sections().breadcrumb(0)->labels());
 }
 
+// A list picked by a right-click (for its menu) is the saved place, as a
+// list picked by a left click.
+TEST_F(DrillInSidebarRestoreTest, ARightClickedListIsSaved) {
+    Start start(m_pStateConfig, Layout{});
+    start.selectStartView();
+    start.sidebar().selectIndex(start.find({"Playlists", "Folder A", "List 1"}));
+    Start::waitForSave();
+    ASSERT_EQ(QStringList({"playlist", "node:A", "node:1"}), keysOf(savedState().path));
+
+    // The list of the open level and its row "List 2".
+    QListView* pList = nullptr;
+    QModelIndex row;
+    for (QListView* pView : start.sidebar().findChildren<QListView*>()) {
+        if (!pView->isVisible() || !pView->model()) {
+            continue;
+        }
+        for (int i = 0; i < pView->model()->rowCount(); ++i) {
+            const QModelIndex index = pView->model()->index(i, 0);
+            if (index.data(Qt::DisplayRole).toString() == QStringLiteral("List 2")) {
+                pList = pView;
+                row = index;
+            }
+        }
+    }
+    ASSERT_NE(nullptr, pList);
+    QSignalSpy clicked(&start.sidebar(), &WDrillSidebar::clicked);
+    QSignalSpy rightClicked(&start.sidebar(), &WDrillSidebar::rightClicked);
+    const QPoint pos = pList->visualRect(row).center();
+    QTest::mousePress(pList->viewport(), Qt::RightButton, {}, pos);
+    QTest::mouseRelease(pList->viewport(), Qt::RightButton, {}, pos);
+    QContextMenuEvent menuEvent(
+            QContextMenuEvent::Mouse, pos, pList->viewport()->mapToGlobal(pos));
+    QCoreApplication::sendEvent(pList->viewport(), &menuEvent);
+    Start::settle();
+    ASSERT_EQ(1, rightClicked.count());
+    // The menu does not change the track list.
+    EXPECT_EQ(0, clicked.count());
+    EXPECT_EQ(QStringLiteral("List 2"),
+            start.sections().selectedIndex().data(Qt::DisplayRole).toString());
+
+    Start::waitForSave();
+    EXPECT_EQ(QStringList({"playlist", "node:A", "node:2"}), keysOf(savedState().path));
+}
+
+// A right-click on a folder does not open it and does not change the saved
+// place.
+TEST_F(DrillInSidebarRestoreTest, ARightClickedFolderIsNotSaved) {
+    Start start(m_pStateConfig, Layout{});
+    start.selectStartView();
+    start.sidebar().selectIndex(start.find({"Playlists", "Warmup"}));
+    Start::waitForSave();
+    ASSERT_EQ(QStringList({"playlist", "node:W"}), keysOf(savedState().path));
+
+    QListView* pList = nullptr;
+    QModelIndex row;
+    for (QListView* pView : start.sidebar().findChildren<QListView*>()) {
+        if (!pView->isVisible() || !pView->model()) {
+            continue;
+        }
+        for (int i = 0; i < pView->model()->rowCount(); ++i) {
+            const QModelIndex index = pView->model()->index(i, 0);
+            if (index.data(Qt::DisplayRole).toString() == QStringLiteral("Folder A")) {
+                pList = pView;
+                row = index;
+            }
+        }
+    }
+    ASSERT_NE(nullptr, pList);
+    const QPoint pos = pList->visualRect(row).center();
+    QContextMenuEvent menuEvent(
+            QContextMenuEvent::Mouse, pos, pList->viewport()->mapToGlobal(pos));
+    QCoreApplication::sendEvent(pList->viewport(), &menuEvent);
+    Start::waitForSave();
+    EXPECT_EQ(QStringList({"Library", "Playlists"}), start.sections().breadcrumb(0)->labels());
+    EXPECT_EQ(QStringList({"playlist", "node:W"}), keysOf(savedState().path));
+}
 // End of AI-generated text.
 
 TEST_F(DrillInSidebarRestoreTest, AStickPathGivesTheOverviewAndReadsNoStick) {

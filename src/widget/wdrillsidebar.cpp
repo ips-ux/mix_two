@@ -402,6 +402,11 @@ class WDrillSidebarListView : public QListView {
             return;
         }
         selectionModel()->setCurrentIndex(indexAt(pEvent->pos()), QItemSelectionModel::NoUpdate);
+        // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+        // A list picked for its menu is the selected item, as after a left
+        // click: the saved place follows it. A folder does not open.
+        m_pSidebar->selectForMenu(source);
+        // End of AI-generated text.
         pEvent->accept();
         emit m_pSidebar->rightClicked(pEvent->globalPos(), source);
     }
@@ -1734,6 +1739,15 @@ void WDrillSidebar::activateHeader(WSidebarSection* pSection) {
     m_pSections->activateHeader(section);
     pSection->pList->setFocus(Qt::MouseFocusReason);
 }
+
+// AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+void WDrillSidebar::selectForMenu(const QModelIndex& source) {
+    if (!m_pModel || !m_pSections || !source.isValid() || m_pModel->hasChildren(source)) {
+        return;
+    }
+    m_pSections->selectIndex(source);
+}
+// End of AI-generated text.
 
 void WDrillSidebar::activateRow(WSidebarSection* pSection, int row) {
     if (!m_pModel || !pSection || row < 0 || row >= pSection->pLevel->rowCount()) {
