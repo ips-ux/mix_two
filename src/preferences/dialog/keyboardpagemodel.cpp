@@ -210,6 +210,12 @@ QVariant KeyboardPageModel::data(const QModelIndex& index, int role) const {
             return font;
         }
         return QVariant();
+    case Qt::BackgroundRole:
+        if (r.clash) {
+            // Every cell of a row of a clash, so the two rows are easy to see.
+            return QBrush(clashColor());
+        }
+        return QVariant();
     case Qt::ForegroundRole:
         if (r.fixed) {
             // A fixed row cannot change: grey text.
@@ -227,6 +233,37 @@ QVariant KeyboardPageModel::data(const QModelIndex& index, int role) const {
     default:
         return QVariant();
     }
+}
+
+bool KeyboardPageModel::matchesFilter(int row, const QString& text) const {
+    if (row < 0 || row >= m_rows.size()) {
+        return false;
+    }
+    const QString needle = text.trimmed();
+    if (needle.isEmpty()) {
+        return true;
+    }
+    const Row& r = m_rows.at(row);
+    const QString texts[] = {
+            r.groupName,
+            r.actionName,
+            r.key.group,
+            r.key.item,
+            r.keys.toString(QKeySequence::NativeText),
+            r.keys.toString(QKeySequence::PortableText),
+    };
+    for (const QString& haystack : texts) {
+        if (haystack.contains(needle, Qt::CaseInsensitive)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+QColor KeyboardPageModel::clashColor() {
+    // Amber at a low alpha: the row shows as a warning on a dark and on a
+    // light style, and the text keeps the colour of the style.
+    return QColor(255, 170, 0, 80);
 }
 
 QVariant KeyboardPageModel::headerData(int section,

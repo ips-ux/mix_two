@@ -3,6 +3,7 @@
 // AI-generated (Claude Code). Start of AI-generated text.
 
 #include <QAbstractTableModel>
+#include <QColor>
 #include <QKeySequence>
 #include <QList>
 #include <QString>
@@ -91,6 +92,15 @@ class KeyboardPageModel : public QAbstractTableModel {
     int clashCount() const;
     // The other rows that use the key of `row` ("Deck 1 > Play"), for the tooltip.
     QStringList clashPartners(int row) const;
+
+    // True when the row has the text in its shown group or action name, its
+    // raw group or item name, or its key (not case-sensitive). An empty text
+    // (or only spaces) matches every row; a bad row matches nothing.
+    bool matchesFilter(int row, const QString& text) const;
+
+    // The background of the rows of a clash: a light warning tint that lets
+    // the text colour of the style show through.
+    static QColor clashColor();
 
     // True when the mapping differs from the mapping given to load().
     bool isChanged() const;

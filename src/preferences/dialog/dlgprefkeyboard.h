@@ -2,7 +2,9 @@
 
 // AI-generated (Claude Code). Start of AI-generated text.
 
+#include <QByteArray>
 #include <QPointer>
+#include <QString>
 #include <memory>
 
 #include "controllers/keyboard/keyboardmappingfile.h"
@@ -13,6 +15,7 @@ class KeyboardEventFilter;
 class KeyboardPageModel;
 class KeyCaptureEdit;
 class ControlPickerMenu;
+class QFileSystemWatcher;
 namespace Ui {
 class DlgPrefKeyboardDlg;
 } // namespace Ui
@@ -25,6 +28,10 @@ class DlgPrefKeyboardDlg;
 // Fixed keys of the app are shown read-only. Apply writes the full mapping to
 // Custom.kbd.cfg (or removes it when every row has its shipped value) and
 // makes the keyboard event filter read the mapping again.
+//
+// A search box hides the rows that do not have its text. When the mapping file
+// changes on disk while the page is open, the page reads it again; when the DJ
+// has changes that are not applied, the page keeps them and says so.
 //
 // The widgets of the .ui file are kept out of this header (the test target
 // cannot include the generated ui header); tests find them by object name.
@@ -63,6 +70,10 @@ class DlgPrefKeyboard : public DlgPreferencePage {
     // Set, Clear and Reset only for a row that can change.
     void updateButtons();
     void updateClashLabel();
+    // Hides the rows that do not have the text of the search box.
+    void applyFilter();
+    // The settings folder or Custom.kbd.cfg changed on disk.
+    void slotMappingFileChanged();
 
   private:
     int selectedRow() const;
@@ -70,6 +81,13 @@ class DlgPrefKeyboard : public DlgPreferencePage {
     // The shown name of an action: the control picker's title, else a name
     // of the library actions or of the menu item; else empty.
     QString nameFor(const ConfigKey& key) const;
+    // The mapping file the page shows now, by the app's rule.
+    QString activeMappingPath() const;
+    // The text of a file, or an empty array when there is no file.
+    static QByteArray readFileData(const QString& path);
+    // Watches the settings folder and Custom.kbd.cfg (an editor can replace
+    // the file, which removes the watch).
+    void watchMappingFiles();
 
     std::unique_ptr<Ui::DlgPrefKeyboardDlg> m_pUi;
     UserSettingsPointer m_pConfig;
@@ -77,6 +95,10 @@ class DlgPrefKeyboard : public DlgPreferencePage {
     KeyboardPageModel* m_pModel;
     KeyCaptureEdit* m_pKeyCapture;
     ControlPickerMenu* m_pControlPicker;
+    QFileSystemWatcher* m_pWatcher;
+    // The file and the text that the last slotUpdate() read.
+    QString m_loadedPath;
+    QByteArray m_loadedData;
 };
 
 // End of AI-generated text.

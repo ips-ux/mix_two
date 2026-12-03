@@ -119,7 +119,8 @@ the arrow keys, Esc, Tab) show in grey text and you cannot change them.
 Push Apply to save the shortcuts in Custom.kbd.cfg. The shortcuts change
 immediately. When all keys are the default keys, Apply removes
 Custom.kbd.cfg. The "Use keyboard shortcuts" box turns the shortcuts on or
-off.
+off. A search box above the table shows only the rows with your text in the
+action, the group or the key.
 <!-- End of AI-generated text. -->
 
 <!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->

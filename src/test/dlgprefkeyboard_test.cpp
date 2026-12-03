@@ -9,15 +9,18 @@
 #include <gtest/gtest.h>
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QCheckBox>
 #include <QFile>
 #include <QLabel>
+#include <QLineEdit>
 #include <QPushButton>
 #include <QTableView>
 #include <QLocale>
 #include <QSignalSpy>
 #include <QTest>
 #include <QWidget>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -115,6 +118,22 @@ class DlgPrefKeyboardTest : public MixxxTest {
         selectRow(row);
         QTest::mouseClick(button("pushButtonSetKey"), Qt::LeftButton);
         QTest::keyClick(m_pPage->keyCapture(), key, modifiers);
+    }
+    // Runs the event loop until `done` gives true or the time is up. (The
+    // QTRY_ macros of QtTest do not fail a gtest test.)
+    static bool waitUntil(const std::function<bool()>& done, int timeoutMs = 5000) {
+        QElapsedTimer timer;
+        timer.start();
+        while (!done()) {
+            if (timer.elapsed() > timeoutMs) {
+                return false;
+            }
+            QTest::qWait(20);
+        }
+        return true;
+    }
+    QKeySequence playKeys() const {
+        return model()->row(rowOf(kPlay1)).keys;
     }
     QString keyText(int row) const {
         return model()
@@ -288,6 +307,102 @@ TEST_F(DlgPrefKeyboardTest, CancelDropsTheChanges) {
     EXPECT_FALSE(m_pPage->hasUnappliedChanges());
     EXPECT_EQ(QKeySequence(QStringLiteral("d")), model()->row(rowOf(kPlay1)).keys);
     EXPECT_FALSE(QFile::exists(customPath()));
+}
+
+TEST_F(DlgPrefKeyboardTest, HelpAndControllerNoteAreShown) {
+    QLabel* pHelp = child<QLabel>("labelHelp");
+    ASSERT_NE(nullptr, pHelp);
+    EXPECT_TRUE(pHelp->text().contains(QStringLiteral("Set key")));
+    EXPECT_TRUE(pHelp->text().contains(QStringLiteral("Esc")));
+    EXPECT_TRUE(pHelp->text().contains(QStringLiteral("Clear")));
+    EXPECT_TRUE(pHelp->text().contains(QStringLiteral("Reset to default")));
+    QLabel* pControllers = child<QLabel>("labelControllers");
+    ASSERT_NE(nullptr, pControllers);
+    EXPECT_TRUE(pControllers->text().contains(QStringLiteral("Preferences > Controllers")));
+    QLineEdit* pFilter = child<QLineEdit>("lineEditFilter");
+    ASSERT_NE(nullptr, pFilter);
+    EXPECT_FALSE(pFilter->placeholderText().isEmpty());
+}
+
+TEST_F(DlgPrefKeyboardTest, ClashShowsTheHintUnderTheTable) {
+    EXPECT_TRUE(labelClashes()->text().isEmpty());
+    // Play of deck 1 gets "f", the key of cue.
+    setKeyByKeyPress(rowOf(kPlay1), Qt::Key_F, Qt::NoModifier);
+    const QString hint = labelClashes()->text();
+    EXPECT_TRUE(hint.contains(QStringLiteral("1 key"))) << hint.toStdString();
+    EXPECT_TRUE(hint.contains(QStringLiteral("all its actions"))) << hint.toStdString();
+    EXPECT_TRUE(hint.contains(QStringLiteral("menu"))) << hint.toStdString();
+    // Both rows are tinted in the table.
+    for (const ConfigKey& key : {kPlay1, kCue1}) {
+        EXPECT_TRUE(model()->data(model()->index(rowOf(key), KeyboardPageModel::kKeyColumn),
+                                   Qt::BackgroundRole)
+                            .isValid());
+    }
+}
+
+TEST_F(DlgPrefKeyboardTest, SearchBoxHidesTheRowsThatDoNotMatch) {
+    QLineEdit* pFilter = child<QLineEdit>("lineEditFilter");
+    ASSERT_NE(nullptr, pFilter);
+    const int queued = rowOf(kAddToQueued);
+    const int play = rowOf(kPlay1);
+    const QString queuedName = model()->row(queued).actionName;
+    QTest::keyClicks(pFilter, queuedName);
+    EXPECT_FALSE(tableKeys()->isRowHidden(queued));
+    EXPECT_TRUE(tableKeys()->isRowHidden(play));
+    // The filter stays when the page reads the mapping again.
+    m_pPage->slotUpdate();
+    EXPECT_QSTRING_EQ(queuedName, pFilter->text());
+    EXPECT_FALSE(tableKeys()->isRowHidden(queued));
+    EXPECT_TRUE(tableKeys()->isRowHidden(play));
+    // A key text finds the row with that key.
+    pFilter->setText(QStringLiteral("D"));
+    EXPECT_FALSE(tableKeys()->isRowHidden(play));
+    // An empty box shows every row.
+    pFilter->clear();
+    for (int row = 0; row < model()->rowCount(); ++row) {
+        EXPECT_FALSE(tableKeys()->isRowHidden(row)) << row;
+    }
+}
+
+TEST_F(DlgPrefKeyboardTest, ReadsTheMappingFileAgainWhenItChangesOnDisk) {
+    const int play = rowOf(kPlay1);
+    ASSERT_EQ(QKeySequence(QStringLiteral("d")), model()->row(play).keys);
+    // An editor writes Custom.kbd.cfg while the page is open.
+    KeyboardMappingFile custom = shippedEnUs();
+    custom.setKey(kPlay1, QKeySequence(QStringLiteral("p")));
+    ASSERT_TRUE(custom.write(customPath()));
+    EXPECT_TRUE(waitUntil([this]() {
+        return playKeys() == QKeySequence(QStringLiteral("p"));
+    }));
+    EXPECT_TRUE(labelMappingFile()->text().contains(QStringLiteral("Custom.kbd.cfg")));
+    EXPECT_FALSE(m_pPage->hasUnappliedChanges());
+
+    // The file changes again: the page follows the new text too.
+    custom.setKey(kPlay1, QKeySequence(QStringLiteral("o")));
+    ASSERT_TRUE(custom.write(customPath()));
+    EXPECT_TRUE(waitUntil([this]() {
+        return playKeys() == QKeySequence(QStringLiteral("o"));
+    }));
+
+    // The file is removed: the page shows the shipped mapping.
+    ASSERT_TRUE(QFile::remove(customPath()));
+    EXPECT_TRUE(waitUntil([this]() {
+        return playKeys() == QKeySequence(QStringLiteral("d"));
+    }));
+}
+
+TEST_F(DlgPrefKeyboardTest, ChangeOnDiskKeepsTheUnappliedEdits) {
+    setKeyByKeyPress(rowOf(kCue1), Qt::Key_C, Qt::ControlModifier);
+    ASSERT_TRUE(m_pPage->hasUnappliedChanges());
+    KeyboardMappingFile custom = shippedEnUs();
+    custom.setKey(kPlay1, QKeySequence(QStringLiteral("p")));
+    ASSERT_TRUE(custom.write(customPath()));
+    // The page tells the DJ and keeps the edit.
+    EXPECT_TRUE(waitUntil([this]() {
+        return labelMappingFile()->text().contains(QStringLiteral("changed"));
+    }));
+    EXPECT_EQ(QKeySequence(QStringLiteral("Ctrl+C")), model()->row(rowOf(kCue1)).keys);
+    EXPECT_TRUE(m_pPage->hasUnappliedChanges());
 }
 
 } // namespace

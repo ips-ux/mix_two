@@ -3,8 +3,10 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFileSystemWatcher>
 #include <QHeaderView>
 #include <QItemSelectionModel>
+#include <QLineEdit>
 
 #include "controllers/controlpickermenu.h"
 #include "controllers/keyboard/keyboardeventfilter.h"
@@ -32,7 +34,8 @@ DlgPrefKeyboard::DlgPrefKeyboard(QWidget* pParent,
           m_pKeyboardEventFilter(pKeyboardEventFilter),
           m_pModel(new KeyboardPageModel(this)),
           m_pKeyCapture(new KeyCaptureEdit(this)),
-          m_pControlPicker(nullptr) {
+          m_pControlPicker(nullptr),
+          m_pWatcher(new QFileSystemWatcher(this)) {
     m_pUi->setupUi(this);
     m_pKeyCapture->setObjectName(QStringLiteral("keyCapture"));
     m_pUi->layoutCapture->addWidget(m_pKeyCapture);
@@ -44,6 +47,25 @@ DlgPrefKeyboard::DlgPrefKeyboard(QWidget* pParent,
     // The page says itself whether the table and the capture box changed.
     m_pUi->tableKeys->setProperty(mixxx::preferences::kPrefSnapshotSkipProperty, true);
     m_pKeyCapture->setProperty(mixxx::preferences::kPrefSnapshotSkipProperty, true);
+    // The search box is no setting.
+    m_pUi->lineEditFilter->setProperty(mixxx::preferences::kPrefSnapshotSkipProperty, true);
+
+    connect(m_pUi->lineEditFilter,
+            &QLineEdit::textChanged,
+            this,
+            &DlgPrefKeyboard::applyFilter);
+    connect(m_pModel,
+            &QAbstractItemModel::modelReset,
+            this,
+            &DlgPrefKeyboard::applyFilter);
+    connect(m_pWatcher,
+            &QFileSystemWatcher::fileChanged,
+            this,
+            &DlgPrefKeyboard::slotMappingFileChanged);
+    connect(m_pWatcher,
+            &QFileSystemWatcher::directoryChanged,
+            this,
+            &DlgPrefKeyboard::slotMappingFileChanged);
 
     connect(m_pUi->tableKeys->selectionModel(),
             &QItemSelectionModel::selectionChanged,
@@ -105,13 +127,15 @@ void DlgPrefKeyboard::slotUpdate() {
         // Never shown; it names the controls.
         m_pControlPicker = new ControlPickerMenu(this);
     }
-    const QString settingsPath = m_pConfig->getSettingsPath();
     const QString resourcePath = m_pConfig->getResourcePath();
     const QLocale locale = m_pKeyboardEventFilter ? m_pKeyboardEventFilter->locale()
                                                   : QLocale();
-    const QString activePath = KeyboardMappingFile::activeMappingPath(
-            settingsPath, resourcePath, locale);
+    const QString activePath = activeMappingPath();
     const QString shippedPath = KeyboardMappingFile::shippedMappingPath(resourcePath, locale);
+
+    m_loadedPath = activePath;
+    m_loadedData = readFileData(activePath);
+    watchMappingFiles();
 
     KeyboardMappingFile active;
     if (!activePath.isEmpty()) {
@@ -211,8 +235,68 @@ void DlgPrefKeyboard::updateClashLabel() {
     if (clashes == 0) {
         m_pUi->labelClashes->clear();
     } else {
+        // The keyboard event filter starts every control of a key. A menu
+        // shortcut takes the key before the filter sees it.
         m_pUi->labelClashes->setText(
-                tr("%n key(s) are used by more than one action", "", clashes));
+                tr("%n key(s) are used by more than one action. "
+                   "A shared key starts all its actions, "
+                   "but a menu key starts only the menu item.",
+                        "",
+                        clashes));
+    }
+}
+
+void DlgPrefKeyboard::applyFilter() {
+    const QString text = m_pUi->lineEditFilter->text();
+    for (int row = 0; row < m_pModel->rowCount(); ++row) {
+        m_pUi->tableKeys->setRowHidden(row, !m_pModel->matchesFilter(row, text));
+    }
+}
+
+void DlgPrefKeyboard::slotMappingFileChanged() {
+    // An editor that replaces the file removes the watch: watch again.
+    watchMappingFiles();
+    const QString activePath = activeMappingPath();
+    if (activePath == m_loadedPath && readFileData(activePath) == m_loadedData) {
+        // Another file of the settings folder, or our own Apply.
+        return;
+    }
+    if (hasUnappliedChanges()) {
+        // Keep the DJ's changes; Apply writes them over the file.
+        m_pUi->labelMappingFile->setText(
+                tr("Mapping file: %1 (changed on disk; Apply writes the keys of this page)")
+                        .arg(QDir::toNativeSeparators(activePath)));
+        return;
+    }
+    slotUpdate();
+}
+
+QString DlgPrefKeyboard::activeMappingPath() const {
+    const QLocale locale = m_pKeyboardEventFilter ? m_pKeyboardEventFilter->locale()
+                                                  : QLocale();
+    return KeyboardMappingFile::activeMappingPath(
+            m_pConfig->getSettingsPath(), m_pConfig->getResourcePath(), locale);
+}
+
+QByteArray DlgPrefKeyboard::readFileData(const QString& path) {
+    if (path.isEmpty()) {
+        return QByteArray();
+    }
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return QByteArray();
+    }
+    return file.readAll();
+}
+
+void DlgPrefKeyboard::watchMappingFiles() {
+    const QString settingsPath = m_pConfig->getSettingsPath();
+    const QString userPath = KeyboardMappingFile::userMappingPath(settingsPath);
+    if (!m_pWatcher->directories().contains(settingsPath) && QDir(settingsPath).exists()) {
+        m_pWatcher->addPath(settingsPath);
+    }
+    if (!m_pWatcher->files().contains(userPath) && QFile::exists(userPath)) {
+        m_pWatcher->addPath(userPath);
     }
 }
 

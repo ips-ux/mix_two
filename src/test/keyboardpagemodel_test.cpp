@@ -6,6 +6,7 @@
 
 #include <gtest/gtest.h>
 
+#include <QBrush>
 #include <QDir>
 #include <QFile>
 #include <QKeyEvent>
@@ -357,6 +358,70 @@ TEST_F(KeyboardPageModelTest, EmptyKeysNeverClash) {
     EXPECT_FALSE(m_model.row(rowOf(kAddToQueued)).clash);
     EXPECT_FALSE(m_model.row(rowOf(kGoBack)).clash);
     EXPECT_EQ(0, m_model.clashCount());
+}
+
+TEST_F(KeyboardPageModelTest, FilterMatchesNameGroupOrKeyText) {
+    loadTestMappings();
+    const int play = rowOf(kPlay1);
+    const int keylock = rowOf(kKeylock1);
+    const int load = rowOf(kLoad1);
+    const int queued = rowOf(kAddToQueued);
+    // An empty filter (or only spaces) shows every row.
+    for (int row = 0; row < m_model.rowCount(); ++row) {
+        EXPECT_TRUE(m_model.matchesFilter(row, QString())) << row;
+        EXPECT_TRUE(m_model.matchesFilter(row, QStringLiteral("  "))) << row;
+    }
+    // The action name, in any case.
+    EXPECT_TRUE(m_model.matchesFilter(play, QStringLiteral("pLAy")));
+    EXPECT_FALSE(m_model.matchesFilter(load, QStringLiteral("play")));
+    // The item name of a row with no shown name, and the raw group text.
+    EXPECT_TRUE(m_model.matchesFilter(keylock, QStringLiteral("keylock")));
+    EXPECT_TRUE(m_model.matchesFilter(keylock, QStringLiteral("Channel1")));
+    // The shown group name.
+    EXPECT_TRUE(m_model.matchesFilter(play, QStringLiteral("deck 1")));
+    EXPECT_TRUE(m_model.matchesFilter(load, QStringLiteral("Menu")));
+    EXPECT_FALSE(m_model.matchesFilter(queued, QStringLiteral("deck 1")));
+    // The key text.
+    EXPECT_TRUE(m_model.matchesFilter(load, QStringLiteral("ctrl+o")));
+    EXPECT_FALSE(m_model.matchesFilter(play, QStringLiteral("ctrl+o")));
+    // No row has this text.
+    for (int row = 0; row < m_model.rowCount(); ++row) {
+        EXPECT_FALSE(m_model.matchesFilter(row, QStringLiteral("xyzzy"))) << row;
+    }
+    // A bad row never matches.
+    EXPECT_FALSE(m_model.matchesFilter(-1, QString()));
+    EXPECT_FALSE(m_model.matchesFilter(m_model.rowCount(), QString()));
+}
+
+TEST_F(KeyboardPageModelTest, ClashRowsHaveAWarningTint) {
+    loadTestMappings();
+    const int play = rowOf(kPlay1);
+    const int cue = rowOf(kCue1);
+    const int keylock = rowOf(kKeylock1);
+    auto background = [this](int row, int column) {
+        return m_model.data(m_model.index(row, column), Qt::BackgroundRole);
+    };
+    for (int column = 0; column < KeyboardPageModel::kColumnCount; ++column) {
+        EXPECT_FALSE(background(play, column).isValid()) << column;
+    }
+    ASSERT_TRUE(m_model.setKey(play, QKeySequence(QStringLiteral("f"))));
+    // Both rows of the clash, every column, the same tint.
+    for (int column = 0; column < KeyboardPageModel::kColumnCount; ++column) {
+        const QVariant playTint = background(play, column);
+        const QVariant cueTint = background(cue, column);
+        ASSERT_TRUE(playTint.canConvert<QBrush>()) << column;
+        ASSERT_TRUE(cueTint.canConvert<QBrush>()) << column;
+        EXPECT_NE(Qt::NoBrush, playTint.value<QBrush>().style()) << column;
+        EXPECT_EQ(KeyboardPageModel::clashColor(), playTint.value<QBrush>().color());
+        EXPECT_EQ(KeyboardPageModel::clashColor(), cueTint.value<QBrush>().color());
+        EXPECT_FALSE(background(keylock, column).isValid()) << column;
+    }
+    // Readable: a light tint that lets the text colour show.
+    EXPECT_LT(KeyboardPageModel::clashColor().alpha(), 128);
+    // The clash goes away: the tint goes too.
+    ASSERT_TRUE(m_model.resetKey(play));
+    EXPECT_FALSE(background(play, KeyboardPageModel::kKeyColumn).isValid());
+    EXPECT_FALSE(background(cue, KeyboardPageModel::kKeyColumn).isValid());
 }
 
 TEST_F(KeyboardPageModelTest, ShippedEnUsGivesARowPerEntryAndNoClash) {
