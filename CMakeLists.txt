@@ -1690,6 +1690,7 @@ add_library(
   src/preferences/dialog/keyboardpagemodel.cpp
   src/preferences/dialog/keycaptureedit.cpp
   src/preferences/dialog/prefraildelegate.cpp
+  src/preferences/dialog/prefrailgroups.cpp
   src/preferences/dialog/prefsearch.cpp
   src/preferences/dialog/prefsnapshot.cpp
   src/preferences/dialog/dlgprefrecord.cpp
@@ -3188,6 +3189,7 @@ if(BUILD_TESTING)
     src/test/playcountertest.cpp
     src/test/playermanagertest.cpp
     src/test/playlistfolders_test.cpp
+    src/test/prefrailgroups_test.cpp
     src/test/prefsearch_test.cpp
     src/test/prefsnapshot_test.cpp
     src/test/libraryprotection_test.cpp

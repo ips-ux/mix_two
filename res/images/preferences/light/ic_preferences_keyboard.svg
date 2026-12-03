@@ -1,0 +1,7 @@
+<svg width="32" height="32" version="1.1" xmlns="http://www.w3.org/2000/svg">
+  <title>Mix Two keyboard icon, in the style of the Mixxx 1.12+ iconset</title>
+  <g fill="#fff">
+    <path d="m3 7c-1.6447 0-3 1.3553-3 3v14c0 1.6447 1.3553 3 3 3h26c1.6447 0 3-1.3553 3-3v-14c0-1.6447-1.3553-3-3-3h-26zm0 2h26c0.5713 0 1 0.4287 1 1v14c0 0.5713-0.4287 1-1 1h-26c-0.5713 0-1-0.4287-1-1v-14c0-0.5713 0.4287-1 1-1z"/>
+    <path d="m5 11h3v3h-3zm5 0h3v3h-3zm5 0h3v3h-3zm5 0h3v3h-3zm5 0h2v3h-2zm-20 5h3v3h-3zm5 0h3v3h-3zm5 0h3v3h-3zm5 0h3v3h-3zm5 0h2v3h-2zm-17 5h14v2h-14z"/>
+  </g>
+</svg>

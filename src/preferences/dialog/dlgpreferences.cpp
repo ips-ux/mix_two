@@ -35,6 +35,7 @@
 #include "preferences/dialog/dlgpreflibrary.h"
 #include "preferences/dialog/dlgprefsound.h"
 #include "preferences/dialog/prefraildelegate.h"
+#include "preferences/dialog/prefrailgroups.h"
 #include "util/desktophelper.h"
 #include "util/widgethelper.h"
 
@@ -87,11 +88,7 @@ constexpr int kLayoutMargin = 14;
 // The width of the band along the window edge that resizes the window.
 constexpr int kResizeGrip = 8;
 const ConfigKey kRailCollapsedCfgKey("[Preferences]", "rail_collapsed");
-const QString kControllersIcon = QStringLiteral("ic_preferences_controllers.svg");
-const QString kContributionsIcon = QStringLiteral("ic_preferences_contributions.svg");
-// AI-generated (Claude Code). Start of AI-generated text.
-const QString kDeckSettingsIcon = QStringLiteral("ic_preferences_equalizers.svg");
-// End of AI-generated text.
+// The icon files (kControllersIcon, ...) are in prefrailgroups.h.
 
 /// The window is always dark. Pages paint some items from the palette, so the
 /// palette must agree with the style sheet.
@@ -286,7 +283,7 @@ DlgPreferences::DlgPreferences(
                               new DlgPrefKeyboard(this, m_pConfig, pKeyboardEventFilter),
                               new QTreeWidgetItem(contentsTreeWidget, QTreeWidgetItem::Type)),
                 tr("Keyboard"),
-                "ic_preferences_interface.svg");
+                kKeyboardIcon);
     }
     // End of AI-generated text.
 
@@ -418,9 +415,10 @@ DlgPreferences::DlgPreferences(
 
     labelWarning->hide();
     labelWarningIcon->hide();
+    // AI-generated (Claude Code): the text in Simplified Technical English.
     labelWarning->setText(tr(
             "<font color='#ff8a80'><b>Some preferences pages have errors. "
-            "To apply the changes please first fix the issues.</b></font>"));
+            "To apply the changes, correct the errors first.</b></font>"));
     QIcon icon = style()->standardIcon(QStyle::SP_MessageBoxWarning);
     labelWarningIcon->setPixmap(icon.pixmap(16));
 
@@ -883,107 +881,38 @@ void DlgPreferences::setupRail() {
 }
 
 QString DlgPreferences::descriptionForIcon(const QString& iconFile) const {
-    const QHash<QString, QString> descriptions = {
-            {QStringLiteral("ic_preferences_soundhardware.svg"),
-                    tr("Set the audio device, sample rate and outputs.")},
-            {QStringLiteral("ic_preferences_crossfader.svg"),
-                    tr("Set the crossfader and EQ behavior.")},
-            {QStringLiteral("ic_preferences_effects.svg"),
-                    tr("Set the effect units and the effects that show.")},
-            {QStringLiteral("ic_preferences_replaygain.svg"),
-                    tr("Set the track volume normalization.")},
-            {QStringLiteral("ic_preferences_decks.svg"),
-                    tr("Set the deck display and playback.")},
-            // AI-generated (Claude Code). Start of AI-generated text.
-            {kDeckSettingsIcon, tr("Set the player and mixer settings that go to your sticks.")},
-            // End of AI-generated text.
-            {kControllersIcon, tr("Connect and set your controllers.")},
-            {QStringLiteral("ic_preferences_vinyl.svg"), tr("Set the timecode vinyl inputs.")},
-            {QStringLiteral("ic_preferences_autodj.svg"),
-                    tr("Set the automatic track changes.")},
-            {QStringLiteral("ic_preferences_library.svg"),
-                    tr("Set the music folders and the track table.")},
-            {QStringLiteral("ic_preferences_bpmdetect.svg"),
-                    tr("Set how the app finds the beats.")},
-            {QStringLiteral("ic_preferences_keydetect.svg"),
-                    tr("Set how the app finds the key.")},
-            {QStringLiteral("ic_preferences_modplug.svg"),
-                    tr("Set the decoder for tracker files.")},
-            {QStringLiteral("ic_preferences_interface.svg"),
-                    tr("Set the skin, the scale and the screen behavior.")},
-            {QStringLiteral("ic_preferences_waveforms.svg"),
-                    tr("Set the waveform type and colors.")},
-            {QStringLiteral("ic_preferences_colors.svg"),
-                    tr("Set the hot cue and track colors.")},
-            {QStringLiteral("ic_preferences_recording.svg"),
-                    tr("Set the file format and the folder.")},
-            {QStringLiteral("ic_preferences_broadcast.svg"), tr("Set the stream servers.")},
-            {kContributionsIcon, tr("The Mixxx team made the base of Mix Two. Support their work.")},
-    };
-    // The pages of the single controllers have their own icons.
-    return descriptions.value(iconFile, tr("Set the mapping for this controller."));
+    return railPageDescription(iconFile);
 }
 
 void DlgPreferences::buildRailGroups() {
     // The page creation order stays as it is, because it sets the apply order.
-    // Only the order of the rows changes here.
-    QHash<QString, QTreeWidgetItem*> itemsByIcon;
+    // Only the order of the rows changes here. The rows are keyed by page,
+    // not by icon, so two pages with the same icon both stay in the rail.
+    QList<QTreeWidgetItem*> items;
+    QStringList icons;
     for (const PreferencesPage& page : std::as_const(m_allPages)) {
         if (!page.pTreeItem->parent()) {
-            itemsByIcon.insert(page.iconFile, page.pTreeItem);
+            items.append(page.pTreeItem);
+            icons.append(page.iconFile);
         }
     }
     while (contentsTreeWidget->topLevelItemCount() > 0) {
         contentsTreeWidget->takeTopLevelItem(0);
     }
 
-    const QList<QPair<QString, QStringList>> groups = {
-            {tr("Audio"),
-                    {QStringLiteral("ic_preferences_soundhardware.svg"),
-                            QStringLiteral("ic_preferences_crossfader.svg"),
-                            QStringLiteral("ic_preferences_effects.svg"),
-                            QStringLiteral("ic_preferences_replaygain.svg")}},
-            {tr("Decks and hardware"),
-                    {QStringLiteral("ic_preferences_decks.svg"),
-                            kDeckSettingsIcon,
-                            kControllersIcon,
-                            QStringLiteral("ic_preferences_vinyl.svg"),
-                            QStringLiteral("ic_preferences_autodj.svg")}},
-            {tr("Library and analysis"),
-                    {QStringLiteral("ic_preferences_library.svg"),
-                            QStringLiteral("ic_preferences_bpmdetect.svg"),
-                            QStringLiteral("ic_preferences_keydetect.svg"),
-                            QStringLiteral("ic_preferences_modplug.svg")}},
-            {tr("Display"),
-                    {QStringLiteral("ic_preferences_interface.svg"),
-                            QStringLiteral("ic_preferences_waveforms.svg"),
-                            QStringLiteral("ic_preferences_colors.svg")}},
-            {tr("Record and stream"),
-                    {QStringLiteral("ic_preferences_recording.svg"),
-                            QStringLiteral("ic_preferences_broadcast.svg")}},
-            {tr("About"), {kContributionsIcon}},
-    };
-    for (const auto& group : groups) {
-        QTreeWidgetItem* pHeading = nullptr;
-        for (const QString& iconFile : group.second) {
-            QTreeWidgetItem* pItem = itemsByIcon.take(iconFile);
-            if (!pItem) {
-                // This page is not in this build.
-                continue;
-            }
-            if (!pHeading) {
-                pHeading = new QTreeWidgetItem(contentsTreeWidget, QTreeWidgetItem::Type);
-                pHeading->setText(0, group.first);
-                pHeading->setData(0, kRailHeadingRole, true);
-                pHeading->setFlags(Qt::NoItemFlags);
-            }
-            contentsTreeWidget->addTopLevelItem(pItem);
+    const QList<RailGroup> groups = groupRailPages(icons, railGroupSpecs());
+    for (const RailGroup& group : groups) {
+        // A page without a group must stay reachable: it has no heading.
+        DEBUG_ASSERT(!group.heading.isEmpty());
+        if (!group.heading.isEmpty()) {
+            auto* pHeading = new QTreeWidgetItem(contentsTreeWidget, QTreeWidgetItem::Type);
+            pHeading->setText(0, group.heading);
+            pHeading->setData(0, kRailHeadingRole, true);
+            pHeading->setFlags(Qt::NoItemFlags);
         }
-    }
-    // A page without a group must stay reachable.
-    DEBUG_ASSERT(itemsByIcon.isEmpty());
-    for (QTreeWidgetItem* pItem : std::as_const(itemsByIcon)) {
-        contentsTreeWidget->addTopLevelItem(pItem);
+        for (int page : group.pages) {
+            contentsTreeWidget->addTopLevelItem(items.at(page));
+        }
     }
 }
 

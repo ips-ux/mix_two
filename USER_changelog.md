@@ -22,6 +22,14 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
+### Preferences: the Interface page is back
+
+Preferences > Keyboard has its own icon now. Thus the Interface page shows
+again in the Display group, above Keyboard. The Keyboard page has its own
+text under the title: "Set, clear or reset the keyboard shortcuts."
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
 ### Sidebar: a right-click shows the tracks of the list
 
 When you right-click a list in the drill-in sidebar, the library shows the
