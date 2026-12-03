@@ -483,6 +483,59 @@ TEST_F(DeviceLibraryPlusExportJobTest, NoTrackExportedFails) {
     EXPECT_FALSE(QFileInfo::exists(libraryFile()));
 }
 
+// AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+// The audio copy fails: the export fails and leaves no folder that it made,
+// so that "the stick did not change" is true.
+TEST_F(DeviceLibraryPlusExportJobTest, AFailedCopyLeavesNoFolderOnTheStick) {
+    TrackPointer pTrack = addTrack(QStringLiteral("artist.mp3"), QStringLiteral("a"));
+    ASSERT_TRUE(pTrack);
+    storeWaveform(pTrack);
+    const QString location = pTrack->getLocation();
+    DeviceLibraryPlusExportJob job(nullptr, trackCollectionManager(), request());
+    // The source file goes just before its copy: the copy fails after the
+    // export made the folders of the target.
+    QStringList observed;
+    job.setDiskPathObserver([&observed, location](const QString& path) {
+        observed.append(path);
+        if (path.endsWith(QStringLiteral(".mp3"))) {
+            QFile::remove(location);
+        }
+    });
+    const Outcome outcome = runJob(job);
+    ASSERT_TRUE(outcome.finished);
+    EXPECT_EQ(0, outcome.completedCount);
+    ASSERT_EQ(1, outcome.failedCount);
+    EXPECT_EQ(QStringLiteral("No track was exported. The stick did not change."), outcome.failure);
+    ASSERT_FALSE(observed.isEmpty()) << "the copy was not reached";
+    EXPECT_FALSE(QFileInfo::exists(libraryFile()));
+    EXPECT_FALSE(QFileInfo::exists(QDir(m_stick.path()).filePath(QStringLiteral("Contents"))));
+    const QDir::Filters all = QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden;
+    EXPECT_TRUE(QDir(m_stick.path()).isEmpty(all))
+            << qPrintable(QDir(m_stick.path()).entryList(all).join(','));
+}
+
+// A folder that was on the stick before stays, also when it is empty.
+TEST_F(DeviceLibraryPlusExportJobTest, AFailedCopyKeepsTheFoldersThatWereThere) {
+    TrackPointer pTrack = addTrack(QStringLiteral("artist.mp3"), QStringLiteral("a"));
+    ASSERT_TRUE(pTrack);
+    storeWaveform(pTrack);
+    const QString location = pTrack->getLocation();
+    const QString contents = QDir(m_stick.path()).filePath(QStringLiteral("Contents"));
+    ASSERT_TRUE(QDir().mkpath(contents));
+    DeviceLibraryPlusExportJob job(nullptr, trackCollectionManager(), request());
+    job.setDiskPathObserver([location](const QString& path) {
+        if (path.endsWith(QStringLiteral(".mp3"))) {
+            QFile::remove(location);
+        }
+    });
+    const Outcome outcome = runJob(job);
+    ASSERT_TRUE(outcome.finished);
+    ASSERT_EQ(1, outcome.failedCount);
+    EXPECT_TRUE(QFileInfo(contents).isDir());
+    EXPECT_TRUE(QDir(contents).isEmpty(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden));
+}
+// End of AI-generated text.
+
 TEST_F(DeviceLibraryPlusExportJobTest, CancelBeforeStartWritesNothing) {
     TrackPointer pTrack = addTrack(QStringLiteral("artist.mp3"), QStringLiteral("a"));
     ASSERT_TRUE(pTrack);

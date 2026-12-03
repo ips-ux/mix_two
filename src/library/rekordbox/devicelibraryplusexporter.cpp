@@ -215,10 +215,8 @@ bool writeBytes(const QByteArray& bytes, const QString& path) {
 
 /// Writes the two files of a new image. `smallPath` is the absolute path of
 /// bN.jpg; neither file exists. On a failure no file of the image stays.
+/// The folder of the files must be there (makeFolder()).
 bool writeArtwork(const ArtworkBytes& bytes, const QString& smallPath) {
-    if (!QDir().mkpath(QFileInfo(smallPath).path())) {
-        return false;
-    }
     if (!writeBytes(bytes.smallJpeg, smallPath)) {
         return false;
     }
@@ -232,11 +230,9 @@ bool writeArtwork(const ArtworkBytes& bytes, const QString& smallPath) {
 
 /// Copies the file to `target` through `<target>.mixtwo-part` and a rename,
 /// so that a copy that does not finish never has the name of the target.
-/// Returns an empty string, or the reason of the failure.
+/// Returns an empty string, or the reason of the failure. The folder of the
+/// target must be there (makeFolder()).
 QString copyAudio(const QString& source, const QString& target) {
-    if (!QDir().mkpath(QFileInfo(target).path())) {
-        return QCoreApplication::translate("DeviceLibraryPlus", "Mix Two cannot make the folder.");
-    }
     const QString part = target + kPartSuffix;
     if (QFileInfo::exists(part)) {
         QFile leftover(part);
@@ -497,6 +493,10 @@ DlpTrackResult DeviceLibraryPlusExporter::commitTrack(
     const QString audioFile = absolutePath(target.stickPath);
     if (target.needsCopy) {
         observe(audioFile);
+        if (!makeFolder(QFileInfo(audioFile).path())) {
+            return skip(copyFailedMessage(QCoreApplication::translate(
+                    "DeviceLibraryPlus", "Mix Two cannot make the folder.")));
+        }
         const QString reason = copyAudio(location, audioFile);
         if (!reason.isEmpty()) {
             return skip(copyFailedMessage(reason));
@@ -530,6 +530,9 @@ DlpTrackResult DeviceLibraryPlusExporter::commitTrack(
         anlzFolder = diskStickPath(dlpAnlzFolder(target.stickPath, m_usedAnlzFolderKeys, m_root));
         // End of AI-generated text.
         observe(absolutePath(anlzFolder));
+        // writeAnlzFileSet() makes the folder too; here the export records
+        // the folders that it makes.
+        makeFolder(absolutePath(anlzFolder));
         if (!writeAnlzFileSet(anlzFiles, absolutePath(anlzFolder), &error)) {
             return skip(error);
         }
@@ -922,7 +925,8 @@ std::optional<qint64> DeviceLibraryPlusExporter::bankListImageOf(
     // examined).
     const QString stickPath = freeArtworkPath();
     observe(absolutePath(stickPath));
-    if (!writeArtwork(bytes, absolutePath(stickPath))) {
+    if (!makeFolder(QFileInfo(absolutePath(stickPath)).path()) ||
+            !writeArtwork(bytes, absolutePath(stickPath))) {
         qWarning() << "Device Library Plus export: cannot write the artwork of a hot cue bank list";
         return oldImageId;
     }
@@ -1150,6 +1154,42 @@ void DeviceLibraryPlusExporter::observe(const QString& diskPath) const {
         m_options.diskPathObserver(diskPath);
     }
 }
+
+// AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+bool DeviceLibraryPlusExporter::makeFolder(const QString& folder) {
+    // The folders of the path that are not there, from the top down.
+    QStringList missing;
+    QString path = QDir::cleanPath(folder);
+    while (!path.isEmpty() && !QFileInfo(path).exists()) {
+        missing.prepend(path);
+        const QString parent = QFileInfo(path).path();
+        if (parent == path) {
+            break;
+        }
+        path = parent;
+    }
+    const bool made = QDir().mkpath(folder);
+    for (const QString& missingFolder : std::as_const(missing)) {
+        if (QFileInfo(missingFolder).isDir()) {
+            m_madeFolders.append(missingFolder);
+        }
+    }
+    return made;
+}
+
+int DeviceLibraryPlusExporter::removeEmptyMadeFolders() {
+    int removed = 0;
+    // The deepest folders first: a folder is empty after its sub-folders go.
+    for (auto it = m_madeFolders.crbegin(); it != m_madeFolders.crend(); ++it) {
+        // rmdir() removes a folder only when it is empty.
+        if (QDir().rmdir(*it)) {
+            ++removed;
+        }
+    }
+    m_madeFolders.clear();
+    return removed;
+}
+// End of AI-generated text.
 // End of AI-generated text.
 
 QString DeviceLibraryPlusExporter::absolutePath(const QString& stickPath) const {
@@ -1268,7 +1308,8 @@ std::optional<qint64> DeviceLibraryPlusExporter::imageOf(const DlpExportTrack& i
     // Other bytes: a new image, with a number that no row and no file has.
     const QString stickPath = freeArtworkPath();
     observe(absolutePath(stickPath));
-    if (!writeArtwork(bytes, absolutePath(stickPath))) {
+    if (!makeFolder(QFileInfo(absolutePath(stickPath)).path()) ||
+            !writeArtwork(bytes, absolutePath(stickPath))) {
         pWarnings->append(artworkFailedMessage());
         // The row keeps its image; its files did not change.
         return rowImageId;

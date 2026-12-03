@@ -407,6 +407,13 @@ class DeviceLibraryPlusExporter {
         return static_cast<int>(m_exportedContentIds.size());
     }
 
+    // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+    /// Removes the folders that this export made on the stick and that are
+    /// empty (a copy that failed leaves them). Folders that were there
+    /// before and folders with files stay. Returns the number removed.
+    int removeEmptyMadeFolders();
+    // End of AI-generated text.
+
   private:
     /// The stick path of a track and whether the export copies the file there.
     struct Target {
@@ -459,6 +466,10 @@ class DeviceLibraryPlusExporter {
     // AI-generated (Hermes implementer subagent). Start of AI-generated text.
     /// Calls the diskPathObserver of the options, if it is set.
     void observe(const QString& diskPath) const;
+    // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+    /// QDir::mkpath() that records each folder it makes (removeEmptyMadeFolders()).
+    bool makeFolder(const QString& folder);
+    // End of AI-generated text.
     /// The stick path with the letter case of each folder and file that is on
     /// the stick (a stick can have `/contents` and `/pioneer/usbanlz`). Names
     /// that are not on the stick keep their case. The folders that it found
@@ -559,6 +570,10 @@ class DeviceLibraryPlusExporter {
     int m_audioFilesCopied = 0;
     int m_anlzWritten = 0;
     int m_anlzKept = 0;
+    // End of AI-generated text.
+    // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+    /// The folders that makeFolder() made, from the top down.
+    QStringList m_madeFolders;
     // End of AI-generated text.
 };
 

@@ -540,6 +540,20 @@ void DeviceLibraryPlusExportJob::run() {
     options.diskPathObserver = m_diskPathObserver;
     // End of AI-generated text.
     DeviceLibraryPlusExporter exporter(pDb.get(), options);
+    // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+    // On each return: the folders that the export made and left empty go
+    // (a failed copy leaves them; a failed export says that the stick did
+    // not change).
+    struct RemoveEmptyMadeFolders {
+        DeviceLibraryPlusExporter* pExporter;
+        ~RemoveEmptyMadeFolders() {
+            const int removed = pExporter->removeEmptyMadeFolders();
+            if (removed > 0) {
+                qInfo() << "Device Library Plus export: removed" << removed << "empty folders";
+            }
+        }
+    } removeEmptyMadeFolders{&exporter};
+    // End of AI-generated text.
     if (!exporter.prepare(&error)) {
         emit failed(messageOrDefault(error));
         return;

@@ -21,6 +21,15 @@ Writing rules for this file (ASD-STE100):
 
 ## Unreleased (2026-10-27)
 
+<!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
+### Export to a stick: a failed export leaves no empty folders
+
+When an export failed, the stick could keep empty folders, for example
+"Contents\UnknownArtist\UnknownAlbum". The box said that the stick did not
+change. Now the export removes the empty folders that it made. Folders that
+were on the stick before stay.
+<!-- End of AI-generated text. -->
+
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Stick export: the phrases of rekordbox stay on the stick
 
