@@ -889,7 +889,8 @@ TEST_F(AnlzWriterTest, ReferenceStickSectionsParse) {
 
             // rekordbox writes a PQT2 section after the second PCO2 of the
             // .EXT file, and may write a PSSI section at its end. Mix Two
-            // writes neither.
+            // writes no PQT2, and a PSSI section only for a track with
+            // phrases: the expected list is the one of a track without.
             if (it.key() == QLatin1String("EXT")) {
                 actual.removeAll(QStringLiteral("PQT2"));
                 if (!actual.isEmpty() && actual.last() == QLatin1String("PSSI")) {

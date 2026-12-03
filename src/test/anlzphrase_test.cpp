@@ -10,6 +10,7 @@
 #include <QString>
 #include <QStringList>
 #include <array>
+#include <cmath>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -417,6 +418,77 @@ TEST(AnlzPhraseTest, ExtWithoutPhrasesHasNoPhraseSection) {
     const QStringList sections = fourccsOf(anlz::extBytes(data));
     EXPECT_FALSE(sections.contains(QStringLiteral("PSSI")));
     EXPECT_EQ(8, sections.size());
+}
+
+// The S2 tests: the phrases follow the beat grid that the export writes.
+
+/// A grid of `count` beats at `bpm`, the first beat at `firstMs`, in whole
+/// ms (as in a PQTZ section).
+QVector<quint32> gridMs(double bpm, double firstMs, int count) {
+    QVector<quint32> grid;
+    for (int i = 0; i < count; ++i) {
+        grid.append(static_cast<quint32>(std::lround(firstMs + i * 60000.0 / bpm)));
+    }
+    return grid;
+}
+
+mixxx::rekordbox::AnlzStickPhrases stickSample() {
+    mixxx::rekordbox::AnlzStickPhrases stick;
+    stick.phrases = highMoodSample();
+    stick.gridMs = gridMs(128.0, 50.0, 240);
+    return stick;
+}
+
+TEST(AnlzPhraseTest, PhrasesForTheSameGridAreUnchanged) {
+    const auto stick = stickSample();
+    const auto result = anlz::phrasesForGrid(stick, stick.gridMs);
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(stick.phrases, *result);
+    // The export grid may round each beat 1 ms the other way.
+    QVector<quint32> rounded = stick.gridMs;
+    for (int i = 1; i < rounded.size(); i += 2) {
+        rounded[i] += 1;
+    }
+    const auto roundedResult = anlz::phrasesForGrid(stick, rounded);
+    ASSERT_TRUE(roundedResult.has_value());
+    EXPECT_EQ(stick.phrases, *roundedResult);
+}
+
+TEST(AnlzPhraseTest, PhrasesFollowAGridThatStartsTwoBeatsEarlier) {
+    // The stick grid starts at 1000 ms; the export grid has two more beats
+    // before it (for example a grid that starts at the first beat of the
+    // track): every beat number moves by 2.
+    mixxx::rekordbox::AnlzStickPhrases stick = stickSample();
+    stick.gridMs = gridMs(128.0, 1000.0, 240);
+    const QVector<quint32> exportGrid = gridMs(128.0, 1000.0 - 2 * 60000.0 / 128.0, 300);
+    ASSERT_EQ(stick.gridMs.first(), exportGrid.at(2));
+    const auto result = anlz::phrasesForGrid(stick, exportGrid);
+    ASSERT_TRUE(result.has_value());
+    ASSERT_EQ(stick.phrases.phrases.size(), result->phrases.size());
+    EXPECT_EQ(stick.phrases.endBeat + 2, result->endBeat);
+    for (int i = 0; i < result->phrases.size(); ++i) {
+        const AnlzPhrase& before = stick.phrases.phrases.at(i);
+        const AnlzPhrase& after = result->phrases.at(i);
+        EXPECT_EQ(before.beat + 2, after.beat) << i;
+        EXPECT_EQ(before.fillBeat == 0 ? 0 : before.fillBeat + 2, after.fillBeat) << i;
+        EXPECT_EQ(before.beat2 == 0 ? 0 : before.beat2 + 2, after.beat2) << i;
+        EXPECT_EQ(before.beat3 == 0 ? 0 : before.beat3 + 2, after.beat3) << i;
+        EXPECT_EQ(before.beat4 == 0 ? 0 : before.beat4 + 2, after.beat4) << i;
+        EXPECT_EQ(before.kind, after.kind) << i;
+    }
+    EXPECT_EQ(stick.phrases.headerBytes, result->headerBytes);
+}
+
+TEST(AnlzPhraseTest, PhrasesDoNotFitAnotherGrid) {
+    const auto stick = stickSample();
+    // Another tempo.
+    EXPECT_FALSE(anlz::phrasesForGrid(stick, gridMs(126.0, 50.0, 240)).has_value());
+    // The same tempo, moved by half a beat.
+    EXPECT_FALSE(anlz::phrasesForGrid(stick, gridMs(128.0, 50.0 + 234.0, 240)).has_value());
+    // The export grid ends before the end beat of the phrases.
+    EXPECT_FALSE(anlz::phrasesForGrid(stick, gridMs(128.0, 50.0, 200)).has_value());
+    // No grid.
+    EXPECT_FALSE(anlz::phrasesForGrid(stick, {}).has_value());
 }
 
 } // namespace

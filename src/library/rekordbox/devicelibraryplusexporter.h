@@ -135,6 +135,12 @@ struct DlpTrackPlan {
     /// exported. Empty when the checks skip the track (commitTrack() gives
     /// the reason).
     QString stickPath;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// The absolute path of the ANLZ0000.DAT file of the row that the export
+    /// updates, or empty. prepareTrack() reads the phrases of a track without
+    /// phrases from these files, so that an update keeps them.
+    QString rowAnalysisFile;
+    // End of AI-generated text.
 };
 
 /// Mix Two: what prepareTrack() made for a track. It holds only values: it
@@ -161,6 +167,8 @@ struct DlpPreparedTrack {
     // AI-generated (Claude Code). Start of AI-generated text.
     /// The hot cues of the ANLZ files, for the cue rows of the hot cue banks.
     QList<AnlzCue> hotCues;
+    /// The `rowAnalysisFile` of the plan.
+    QString rowAnalysisFile;
     // End of AI-generated text.
 };
 // End of AI-generated text.
@@ -271,8 +279,9 @@ class DeviceLibraryPlusExporter {
 
     /// Any thread: the CPU work of a track (timing offset, MP3 frame count,
     /// the ANLZ files for the stick path of the plan, the JPEG bytes of the
-    /// cover). It reads only its arguments, the track getters and the audio
-    /// file; it uses no exporter and no database. When `*pCancel` is not 0,
+    /// cover). It reads only its arguments, the track getters, the audio
+    /// file and (for the phrases) the ANLZ files of the plan's row; it uses
+    /// no exporter and no database. When `*pCancel` is not 0,
     /// it does nothing and sets `cancelled`.
     static DlpPreparedTrack prepareTrack(const DlpExportTrack& item,
             const DlpTrackPlan& plan,
@@ -433,6 +442,9 @@ class DeviceLibraryPlusExporter {
             const QString& artist,
             const QString& album,
             const QSet<QString>* pPendingPathKeys = nullptr) const;
+    /// The absolute path of the ANLZ0000.DAT file of `row`, or empty
+    /// (DlpTrackPlan::rowAnalysisFile).
+    QString rowAnalysisFileOf(const std::optional<DlpContentRef>& row) const;
     Target targetOf(const QString& artist,
             const QString& album,
             const QString& location,

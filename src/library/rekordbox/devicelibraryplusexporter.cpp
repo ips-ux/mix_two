@@ -358,14 +358,27 @@ DlpTrackPlan DeviceLibraryPlusExporter::planTrack(
         return DlpTrackPlan();
     }
     const Track& track = *item.pTrack;
-    plan.stickPath = placementOf(track.getId().toVariant().toLongLong(),
+    const Placement placement = placementOf(track.getId().toVariant().toLongLong(),
             plan.location,
             track.getArtist(),
             track.getAlbum(),
-            &pendingPathKeys)
-                             .target.stickPath;
+            &pendingPathKeys);
+    plan.stickPath = placement.target.stickPath;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    plan.rowAnalysisFile = rowAnalysisFileOf(placement.ownRow);
+    // End of AI-generated text.
     return plan;
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+QString DeviceLibraryPlusExporter::rowAnalysisFileOf(
+        const std::optional<DlpContentRef>& row) const {
+    if (!row || row->analysisDataFilePath.isEmpty()) {
+        return QString();
+    }
+    return absolutePath(row->analysisDataFilePath);
+}
+// End of AI-generated text.
 
 DlpPreparedTrack DeviceLibraryPlusExporter::prepareTrack(const DlpExportTrack& item,
         const DlpTrackPlan& plan,
@@ -390,6 +403,19 @@ DlpPreparedTrack DeviceLibraryPlusExporter::prepareTrack(const DlpExportTrack& i
             *prepared.timingOffsetMs,
             &prepared.anlzWarnings,
             &prepared.anlzError);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // One device library per stick: a row that the export updates keeps the
+    // phrases of its analysis files when the track has none in memory (a
+    // row of rekordbox, or an earlier export after Mix Two started again).
+    prepared.rowAnalysisFile = plan.rowAnalysisFile;
+    if (data && !data->phrases && !item.pTrack->getStickPhrases() &&
+            !plan.rowAnalysisFile.isEmpty()) {
+        if (const std::optional<AnlzStickPhrases> rowPhrases =
+                        readAnlzStickPhrases(plan.rowAnalysisFile, *prepared.timingOffsetMs)) {
+            anlzSetPhrases(&*data, *rowPhrases, &prepared.anlzWarnings);
+        }
+    }
+    // End of AI-generated text.
     if (data) {
         data->mp3PcmFrames = prepared.mp3PcmFrames;
         prepared.anlzFiles = anlzFileSet(*data);
@@ -444,9 +470,17 @@ DlpTrackResult DeviceLibraryPlusExporter::commitTrack(
     // 3. The analysis data. A refusal skips the track before anything is
     // written. The prepared files are good only for the same stick path (the
     // DAT file holds it); else they are built here.
-    if (prepared.cancelled || prepared.stickPath != target.stickPath) {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The phrases of the row (prepareTrack()) are good only for the row
+    // found now.
+    const QString rowAnalysisFile = rowAnalysisFileOf(ownRow);
+    const bool otherRow =
+            prepared.rowAnalysisFile != rowAnalysisFile && !track.getStickPhrases();
+    // End of AI-generated text.
+    if (prepared.cancelled || prepared.stickPath != target.stickPath || otherRow) {
         DlpTrackPlan plan = checked;
         plan.stickPath = target.stickPath;
+        plan.rowAnalysisFile = rowAnalysisFile;
         std::optional<std::pair<QByteArray, QByteArray>> jpegs =
                 std::move(prepared.artworkJpegs);
         prepared = prepareTrack(item, plan);

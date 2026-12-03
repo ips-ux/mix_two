@@ -1,6 +1,10 @@
 // AI-generated (Claude Code). Start of AI-generated text.
 #include "library/rekordbox/anlzphrase.h"
 
+#include <algorithm>
+#include <cstdlib>
+#include <limits>
+
 namespace mixxx {
 namespace rekordbox {
 
@@ -201,6 +205,99 @@ std::optional<AnlzPhrases> phrasesFromSection(
 }
 
 } // namespace anlz
+
+// AI-generated (Claude Code). Start of AI-generated text.
+namespace {
+
+// Two beat times within this many ms are the same beat (the grids round
+// each beat to whole ms).
+constexpr qint64 kSameBeatMs = 1;
+
+bool isSameBeat(quint32 a, quint32 b) {
+    return std::abs(static_cast<qint64>(a) - static_cast<qint64>(b)) <= kSameBeatMs;
+}
+
+/// The index of the first item of `grid` that is the same beat as `ms`, or
+/// -1.
+int indexOfBeat(const QVector<quint32>& grid, quint32 ms) {
+    for (int i = 0; i < grid.size(); ++i) {
+        if (isSameBeat(grid.at(i), ms)) {
+            return i;
+        }
+        if (static_cast<qint64>(grid.at(i)) > static_cast<qint64>(ms) + kSameBeatMs) {
+            return -1;
+        }
+    }
+    return -1;
+}
+
+/// The beat number moved by `shift`. Beat number 0 means "no beat" and stays
+/// 0. False when the result is not a beat number.
+bool shiftBeat(quint16* pBeat, int shift, bool zeroIsNoBeat) {
+    if (zeroIsNoBeat && *pBeat == 0) {
+        return true;
+    }
+    const int moved = static_cast<int>(*pBeat) + shift;
+    if (moved < 1 || moved > std::numeric_limits<quint16>::max()) {
+        return false;
+    }
+    *pBeat = static_cast<quint16>(moved);
+    return true;
+}
+
+} // namespace
+
+std::optional<AnlzPhrases> anlz::phrasesForGrid(
+        const AnlzStickPhrases& stickPhrases, const QVector<quint32>& gridMs) {
+    const QVector<quint32>& stickGrid = stickPhrases.gridMs;
+    if (stickGrid.isEmpty() || gridMs.isEmpty()) {
+        return std::nullopt;
+    }
+    // The shift: export beat i + shift is stick beat i. Either the first
+    // stick beat is in the export grid, or the first export beat is in the
+    // stick grid.
+    int shift = 0;
+    if (const int index = indexOfBeat(gridMs, stickGrid.first()); index >= 0) {
+        shift = index;
+    } else if (const int stickIndex = indexOfBeat(stickGrid, gridMs.first());
+            stickIndex >= 0) {
+        shift = -stickIndex;
+    } else {
+        return std::nullopt;
+    }
+    // Every stick beat up to the end beat of the phrases must be in the
+    // export grid at the same shift. A stick beat before the export grid has
+    // no phrase on it (the shift checks below refuse a beat number below 1).
+    const int lastBeat = std::min<int>(stickPhrases.phrases.endBeat, stickGrid.size());
+    for (int beat = 1; beat <= lastBeat; ++beat) {
+        const int exportBeat = beat + shift;
+        if (exportBeat < 1) {
+            continue;
+        }
+        if (exportBeat > gridMs.size() ||
+                !isSameBeat(stickGrid.at(beat - 1), gridMs.at(exportBeat - 1))) {
+            return std::nullopt;
+        }
+    }
+    AnlzPhrases result = stickPhrases.phrases;
+    if (shift == 0) {
+        return result;
+    }
+    if (!shiftBeat(&result.endBeat, shift, false)) {
+        return std::nullopt;
+    }
+    for (AnlzPhrase& phrase : result.phrases) {
+        if (!shiftBeat(&phrase.beat, shift, false) ||
+                !shiftBeat(&phrase.beat2, shift, true) ||
+                !shiftBeat(&phrase.beat3, shift, true) ||
+                !shiftBeat(&phrase.beat4, shift, true) ||
+                !shiftBeat(&phrase.fillBeat, shift, true)) {
+            return std::nullopt;
+        }
+    }
+    return result;
+}
+// End of AI-generated text.
 
 } // namespace rekordbox
 } // namespace mixxx

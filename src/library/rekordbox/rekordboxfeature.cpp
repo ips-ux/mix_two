@@ -26,6 +26,7 @@
 #include <QtDebug>
 #include <chrono>
 #include <fstream>
+#include <memory>
 #include <utility>
 
 #include "engine/engine.h"
@@ -40,6 +41,9 @@
 #include "library/rekordbox/devicelibraryplusstick.h"
 #include "library/rekordbox/legacyextpdb.h"
 #include "library/rekordbox/legacyfromdlp.h"
+// AI-generated (Claude Code). Start of AI-generated text.
+#include "library/rekordbox/anlzphrase.h"
+// End of AI-generated text.
 #include "library/rekordbox/rekordboxanlz.h"
 #include "library/rekordbox/rekordboxbeats.h"
 #include "library/rekordbox/rekordboxconstants.h"
@@ -1420,6 +1424,16 @@ void mixxx::rekordbox::readAnalysisFiles(TrackPointer track,
         // Only the legacy file: it holds both the grid and the cues.
         readAnalyze(track, sampleRate, timingOffset, true, true, anlzPath);
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The phrases (PSSI of the .EXT file) stay with the track in memory, so
+    // that an export writes them again. A stick without phrases removes the
+    // phrases of an earlier read.
+    const std::optional<AnlzStickPhrases> phrases =
+            readAnlzStickPhrases(anlzPath, timingOffset);
+    track->setStickPhrases(phrases
+                    ? std::make_shared<const AnlzStickPhrases>(*phrases)
+                    : nullptr);
+    // End of AI-generated text.
 }
 
 RekordboxPlaylistModel::RekordboxPlaylistModel(QObject* parent,

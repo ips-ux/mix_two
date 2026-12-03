@@ -86,6 +86,7 @@ struct AnlzTrackData {
 /// Cue and loop times are audio time in ms; the writer adds the timing offset.
 /// A memory cue or loop with the default cue or loop colour has no colour.
 /// The beat at the first beat marker is beat 1 of its bar.
+/// The phrases come from `track.getStickPhrases()` (see anlzSetPhrases()).
 std::optional<AnlzTrackData> anlzTrackDataFrom(const Track& track,
         const ConstWaveformPointer& pWaveform,
         const QString& stickPath,
@@ -100,6 +101,20 @@ std::optional<AnlzTrackData> anlzTrackDataFrom(const Track& track,
 /// these values, so that the export and the compare cannot differ.
 std::optional<AnlzTrackData> anlzCuesAndGridFrom(
         const Track& track, QStringList* pWarnings, QString* pErrorMessage);
+
+/// Mix Two: the time in ms of each beat of the PQTZ grid that the writer
+/// writes for `data`, without the timing offset (as the stick reader gives
+/// the grid to a track).
+QVector<quint32> anlzGridMs(const AnlzTrackData& data);
+
+/// Mix Two: sets `pData->phrases` to the phrases of a stick, moved to the
+/// beat grid of `pData` (anlz::phrasesForGrid()). When they do not fit the
+/// grid, the phrases stay unset and a warning goes to *pWarnings: "The
+/// phrases of the track do not fit its beat grid. Mix Two did not write
+/// them."
+void anlzSetPhrases(AnlzTrackData* pData,
+        const AnlzStickPhrases& stickPhrases,
+        QStringList* pWarnings);
 // End of AI-generated text.
 
 } // namespace rekordbox

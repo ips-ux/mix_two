@@ -1696,6 +1696,19 @@ int Track::getBitDepth() const {
 // End of AI-generated text.
 
 // AI-generated (Claude Code). Start of AI-generated text.
+void Track::setStickPhrases(
+        std::shared_ptr<const mixxx::rekordbox::AnlzStickPhrases> pPhrases) {
+    const auto locked = lockMutex(&m_qMutex);
+    m_pStickPhrases = std::move(pPhrases);
+}
+
+std::shared_ptr<const mixxx::rekordbox::AnlzStickPhrases> Track::getStickPhrases() const {
+    const auto locked = lockMutex(&m_qMutex);
+    return m_pStickPhrases;
+}
+// End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
 void Track::setRecordLabel(const QString& recordLabel) {
     auto locked = lockMutex(&m_qMutex);
     if (compareAndSet(m_record.refMetadata().refAlbumInfo().ptrRecordLabel(),

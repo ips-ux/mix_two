@@ -19,12 +19,18 @@
 #include <QStringList>
 #include <QTemporaryDir>
 #include <QTime>
+#include <QtEndian>
 #include <initializer_list>
 #include <memory>
 #include <optional>
 
 #include "audio/frame.h"
 #include "audio/types.h"
+// AI-generated (Claude Code). Start of AI-generated text.
+#include "library/rekordbox/anlzphrase.h"
+#include "library/rekordbox/anlztrackdata.h"
+#include "library/rekordbox/anlzwriter.h"
+// End of AI-generated text.
 #include "library/rekordbox/devicelibraryplusdelete.h"
 #include "library/rekordbox/devicelibrarypluskey.h"
 #include "library/rekordbox/devicelibraryplusmapping.h"
@@ -1892,6 +1898,154 @@ TEST_F(DeviceLibraryPlusExporterTest, RekordboxTrackOfFileOnStickIsUpdatedInPlac
                     "JOIN playlist_content pc ON p.playlist_id = pc.playlist_id "
                     "GROUP BY p.playlist_id ORDER BY p.playlist_id")));
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// Phrases (PSSI). The phrase samples are synthetic.
+namespace {
+
+QByteArray anlzFileBytes(const QString& path) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return {};
+    }
+    return file.readAll();
+}
+
+/// The PSSI section of an ANLZ file (its 12 byte header included), or no
+/// bytes.
+QByteArray phraseSectionIn(const QByteArray& file) {
+    if (file.size() < 12) {
+        return {};
+    }
+    int pos = static_cast<int>(qFromBigEndian<quint32>(file.constData() + 4));
+    while (pos + 12 <= file.size()) {
+        const auto lenTag = static_cast<int>(qFromBigEndian<quint32>(file.constData() + pos + 8));
+        if (lenTag < 12 || pos + lenTag > file.size()) {
+            return {};
+        }
+        if (file.mid(pos, 4) == QByteArray("PSSI")) {
+            return file.mid(pos, lenTag);
+        }
+        pos += lenTag;
+    }
+    return {};
+}
+
+AnlzPhrases twoPhrases(int beatCount) {
+    AnlzPhrases data;
+    data.mood = 2;
+    data.endBeat = static_cast<quint16>(beatCount);
+    data.headerBytes = {0x00, 0x01};
+    AnlzPhrase intro;
+    intro.kind = 1;
+    intro.beat = 1;
+    AnlzPhrase chorus;
+    chorus.kind = 9;
+    chorus.beat = static_cast<quint16>(1 + beatCount / 2);
+    data.phrases = {intro, chorus};
+    return data;
+}
+
+} // namespace
+
+TEST_F(DeviceLibraryPlusExporterTest, RekordboxRowKeepsItsPhrasesWhenMixTwoUpdatesIt) {
+    // One device library per stick: Mix Two updates the row of rekordbox in
+    // place. The track in Mix Two has no phrases; the analysis files of the
+    // row have a PSSI section. The new files keep it.
+    // A file of about 15 s: long enough for a few phrases.
+    const QString location =
+            copyTestFile(kWavFile, onStick(QStringLiteral("/Music/Set")), "own.wav");
+    TrackPointer pTrack = makeTrack(location, 8);
+    ASSERT_FALSE(pTrack->getStickPhrases());
+    const QString rowAnlz = QStringLiteral("/PIONEER/USBANLZ/P001/00000001/ANLZ0000.DAT");
+    QStringList warnings;
+    QString error;
+    auto data = anlzTrackDataFrom(*pTrack,
+            makeWaveform(*pTrack),
+            QStringLiteral("/Music/Set/own.wav"),
+            rekordboxTimingOffsetMs(location),
+            &warnings,
+            &error);
+    ASSERT_TRUE(data) << qPrintable(error);
+    // The phrases end one beat before the last beat of the track (120 BPM).
+    const int beatCount = static_cast<int>(pTrack->getDuration() * 120 / 60) - 1;
+    ASSERT_GE(beatCount, 4);
+    const AnlzPhrases phrases = twoPhrases(beatCount);
+    data->phrases = phrases;
+    ASSERT_TRUE(writeAnlzFiles(*data, QFileInfo(onStick(rowAnlz)).path(), &error))
+            << qPrintable(error);
+    {
+        auto pDb = newDb(kOtherMasterDbId);
+        ASSERT_TRUE(pDb);
+        DlpContent other;
+        other.title = QStringLiteral("Their Title");
+        other.path = QStringLiteral("/Music/Set/own.wav");
+        other.fileName = QStringLiteral("own.wav");
+        other.fileType = 11;
+        other.masterDbId = kOtherMasterDbId;
+        other.masterContentId = 3;
+        other.analysisDataFilePath = rowAnlz;
+        ASSERT_EQ(1, pDb->addContent(other));
+        pDb->updateContentCount();
+        ASSERT_TRUE(pDb->save(&error)) << qPrintable(error);
+    }
+
+    QList<DlpTrackResult> results;
+    ExportCounts counts;
+    {
+        auto pDb = openDb();
+        ASSERT_TRUE(pDb);
+        results = exportAndFinish(pDb.get(), {itemFor(pTrack)}, {}, {}, QString(), &counts);
+    }
+    ASSERT_EQ(1, results.size());
+    ASSERT_TRUE(results[0].contentId) << qPrintable(results[0].skipReason);
+    EXPECT_EQ(1, *results[0].contentId);
+    StickLibrary library(stickRoot());
+    ASSERT_TRUE(library.isValid()) << qPrintable(library.error());
+    const QString anlzPath =
+            library.value(QStringLiteral("SELECT analysisDataFilePath FROM content"));
+    EXPECT_EQ(anlz::phraseSection(phrases, true).toHex(),
+            phraseSectionIn(anlzFileBytes(onStick(anlzPath.chopped(3) + QStringLiteral("EXT"))))
+                    .toHex());
+    // The files are the same bytes, so the row keeps its folder.
+    EXPECT_EQ(rowAnlz, anlzPath);
+    EXPECT_EQ(1, counts.anlzKept);
+    EXPECT_EQ(0, counts.anlzWritten);
+}
+
+TEST_F(DeviceLibraryPlusExporterTest, PhrasesThatDoNotFitTheGridAreNotWritten) {
+    // The DJ changed the grid after the stick view read the phrases: the
+    // beat numbers of the phrases point to other beats now.
+    TrackPointer pTrack = makeTrack(toComputer(kWavFile, QStringLiteral("music"), "t.wav"), 9);
+    AnlzStickPhrases stick;
+    stick.phrases = twoPhrases(8);
+    for (int i = 0; i < 8; ++i) {
+        // 100 BPM from 37 ms; the track has 120 BPM from 0 ms.
+        stick.gridMs.append(static_cast<quint32>(37 + i * 600));
+    }
+    pTrack->setStickPhrases(std::make_shared<const AnlzStickPhrases>(stick));
+    saveEmptyLibrary();
+
+    QList<DlpTrackResult> results;
+    {
+        auto pDb = openDb();
+        ASSERT_TRUE(pDb);
+        results = exportAndFinish(pDb.get(), {itemFor(pTrack)});
+    }
+    ASSERT_EQ(1, results.size());
+    ASSERT_TRUE(results[0].contentId) << qPrintable(results[0].skipReason);
+    EXPECT_TRUE(results[0].warnings.contains(QStringLiteral(
+            "The phrases of the track do not fit its beat grid. Mix Two did not write them.")))
+            << qPrintable(results[0].warnings.join('\n'));
+    StickLibrary library(stickRoot());
+    ASSERT_TRUE(library.isValid()) << qPrintable(library.error());
+    const QString anlzPath =
+            library.value(QStringLiteral("SELECT analysisDataFilePath FROM content"));
+    const QByteArray ext = anlzFileBytes(onStick(anlzPath.chopped(3) + QStringLiteral("EXT")));
+    ASSERT_FALSE(ext.isEmpty());
+    EXPECT_TRUE(phraseSectionIn(ext).isEmpty());
+}
+// End of AI-generated text.
 
 TEST_F(DeviceLibraryPlusExporterTest, RekordboxPlaylistWithSameNameIsReused) {
     // rekordbox wrote the playlist "Set" and the crate "K" in the folder

@@ -3,6 +3,8 @@
 
 #include <QByteArray>
 #include <QList>
+#include <QString>
+#include <QVector>
 #include <QtGlobal>
 #include <array>
 #include <optional>
@@ -56,6 +58,20 @@ struct AnlzPhrases {
     bool operator==(const AnlzPhrases& other) const = default;
 };
 
+// AI-generated (Claude Code). Start of AI-generated text.
+/// Mix Two: the phrases of a track as read from the analysis files of a USB
+/// stick, with the beat grid (PQTZ of the .DAT file) that their beat numbers
+/// index.
+struct AnlzStickPhrases {
+    AnlzPhrases phrases;
+    /// The time in ms of each beat of the grid, without the timing offset of
+    /// the audio file (as the reader gives the grid to the track). Beat
+    /// number n is item n - 1.
+    QVector<quint32> gridMs;
+    bool operator==(const AnlzStickPhrases& other) const = default;
+};
+// End of AI-generated text.
+
 namespace anlz {
 
 /// The 19 mask bytes of a PSSI section with `phraseCount` phrases. The mask
@@ -75,7 +91,30 @@ QByteArray phraseSection(const AnlzPhrases& phrases, bool masked);
 std::optional<AnlzPhrases> phrasesFromSection(
         const QByteArray& section, bool* pMasked = nullptr);
 
+// AI-generated (Claude Code). Start of AI-generated text.
+/// Mix Two: the phrases for the beat grid that an export writes (`gridMs`:
+/// the time in ms of each beat, without the timing offset). When the beats
+/// of the stick grid up to the end beat are in the export grid (1 ms or
+/// less apart), all at the same shift of k beats, the result has every beat
+/// number moved by k (k = 0: the phrases unchanged). Else nullopt: the
+/// phrases do not fit the grid.
+std::optional<AnlzPhrases> phrasesForGrid(
+        const AnlzStickPhrases& stickPhrases, const QVector<quint32>& gridMs);
+// End of AI-generated text.
+
 } // namespace anlz
+
+// AI-generated (Claude Code). Start of AI-generated text.
+/// Mix Two: the phrases of the PSSI section of the ANLZ0000.EXT file beside
+/// `datPath` (an ANLZ0000.DAT), with the beat grid of the .DAT file (the
+/// grid that the beat numbers index). `timingOffsetMs` is taken from the
+/// beat times, as the stick reader does for the grid. nullopt when there is
+/// no .EXT file, no PSSI section, no grid, or a file cannot be read.
+/// The stick view and the export use this one function. It is in
+/// anlzphrasekaitai.cpp (the parser), but needs no parser types.
+std::optional<AnlzStickPhrases> readAnlzStickPhrases(
+        const QString& datPath, int timingOffsetMs);
+// End of AI-generated text.
 
 } // namespace rekordbox
 } // namespace mixxx

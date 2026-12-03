@@ -695,6 +695,48 @@ TEST(StickUpdateRoundTripTest, ExportedAnalysisGivesNoChange) {
     EXPECT_TRUE(diff.changes.isEmpty());
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// A stick with phrases (a synthetic PSSI section, last in the .EXT file):
+// "Update from stick" does not compare phrases yet, and the section changes
+// nothing in the compare of the cues and the grid.
+TEST(StickUpdateRoundTripTest, PhrasesOnTheStickGiveNoChange) {
+    const TrackPointer pTrack = makeLibraryTrack();
+    auto data = anlzCuesAndGridFrom(*pTrack, nullptr, nullptr);
+    ASSERT_TRUE(data);
+    data->stickPath = QStringLiteral("/Contents/A/t1.mp3");
+    data->timingOffsetMs = 26;
+    AnlzPhrases phrases;
+    phrases.mood = 1;
+    phrases.endBeat = 65;
+    AnlzPhrase intro;
+    intro.kind = 1;
+    intro.beat = 1;
+    AnlzPhrase chorus;
+    chorus.kind = 5;
+    chorus.beat = 33;
+    phrases.phrases = {intro, chorus};
+    data->phrases = phrases;
+    QTemporaryDir stick;
+    ASSERT_TRUE(stick.isValid());
+    const QString analyzePath = QStringLiteral("/PIONEER/USBANLZ/P001/0001/ANLZ0000.DAT");
+    const QString folder = QDir::cleanPath(stick.path()) + QStringLiteral("/PIONEER/USBANLZ/P001/0001");
+    QString error;
+    ASSERT_TRUE(writeAnlzFiles(*data, folder, &error)) << qPrintable(error);
+
+    const auto onStick = readStickAnalysisFiles(stick.path(), analyzePath, 26);
+    ASSERT_TRUE(onStick);
+    const auto inLibrary = libraryAnalysisOf(*pTrack);
+    ASSERT_TRUE(inLibrary);
+    EXPECT_EQ(onStick->hotCues.size(), 1);
+    EXPECT_EQ(onStick->memoryCues.size(), 2);
+    EXPECT_EQ(onStick->beats.size(), inLibrary->beats.size());
+    const auto diff = compareStickWithLibrary(
+            {stickTrack(1, kMixTwoDbId, 42)}, kMixTwoDbId, fixedReaders(*onStick, *inLibrary));
+    EXPECT_EQ(diff.tracksCompared, 1);
+    EXPECT_TRUE(diff.changes.isEmpty());
+}
+// End of AI-generated text.
+
 TEST(StickUpdateRoundTripTest, AMissingAnalysisFileIsNoAnalysis) {
     QTemporaryDir stick;
     ASSERT_TRUE(stick.isValid());

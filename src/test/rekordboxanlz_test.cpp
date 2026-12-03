@@ -4,7 +4,10 @@
 #include <QTemporaryDir>
 #include <QtEndian>
 #include <cmath>
+#include <memory>
 
+#include "library/rekordbox/anlzphrase.h"
+#include "library/rekordbox/anlzphrasekaitai.h"
 #include "library/rekordbox/rekordboxanlz.h"
 #include "track/beats.h"
 #include "track/cue.h"
@@ -37,6 +40,12 @@ class AnlzWriter {
     void zeros(int n) {
         m_bytes.append(QByteArray(n, '\0'));
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// A complete section, for example a PSSI section.
+    void raw(const QByteArray& section) {
+        m_bytes.append(section);
+    }
+    // End of AI-generated text.
 
     /// PQTZ: `count` beats of a constant tempo, times rounded to whole ms.
     void beatGrid(double bpm, double firstBeatMs, int count) {
@@ -146,5 +155,105 @@ TEST_F(RekordboxAnlzTest, GridFromLegacyFileCuesFromExtendedFile) {
     EXPECT_FALSE(pTrack->findCueByType(mixxx::CueType::MainCue) &&
             std::fabs(pTrack->getMainCuePosition().value() - 999 * kSampleRate / 1000.0) < 1.0);
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// The phrases (PSSI) of a stick. The samples are synthetic.
+
+mixxx::rekordbox::AnlzPhrases samplePhrases() {
+    mixxx::rekordbox::AnlzPhrases data;
+    data.mood = 1;
+    data.endBeat = 129;
+    data.headerBytes = {0x01, 0x01};
+    const auto phrase = [](quint16 kind, quint16 beat, quint8 k1) {
+        mixxx::rekordbox::AnlzPhrase p;
+        p.kind = kind;
+        p.beat = beat;
+        p.k1 = k1;
+        return p;
+    };
+    mixxx::rekordbox::AnlzPhrase intro = phrase(1, 1, 1);
+    intro.fill = 1;
+    intro.fillBeat = 29;
+    data.phrases = {intro, phrase(5, 33, 1), phrase(3, 65, 0), phrase(6, 97, 1)};
+    return data;
+}
+
+/// The ms of the beats that beatGrid(bpm, firstBeatMs, count) writes.
+QVector<quint32> sampleGridMs(double bpm, double firstBeatMs, int count, int timingOffsetMs) {
+    QVector<quint32> grid;
+    for (int i = 0; i < count; ++i) {
+        grid.append(static_cast<quint32>(
+                std::lround(firstBeatMs + i * 60000.0 / bpm) - timingOffsetMs));
+    }
+    return grid;
+}
+
+TEST_F(RekordboxAnlzTest, MaskedPhrasesOfAStickAreOnTheTrack) {
+    AnlzWriter dat;
+    dat.beatGrid(128.0, 50, 400);
+    ASSERT_TRUE(dat.save(datPath()));
+    AnlzWriter ext;
+    ext.memoryCue(500);
+    ext.raw(mixxx::rekordbox::anlz::phraseSection(samplePhrases(), true));
+    ASSERT_TRUE(ext.save(extPath()));
+
+    const auto pTrack = newTrack();
+    mixxx::rekordbox::readAnalysisFiles(pTrack, kSampleRate, 0, datPath());
+
+    const auto pPhrases = pTrack->getStickPhrases();
+    ASSERT_TRUE(pPhrases);
+    EXPECT_EQ(samplePhrases(), pPhrases->phrases);
+    EXPECT_EQ(sampleGridMs(128.0, 50, 400, 0), pPhrases->gridMs);
+    // The cues of the .EXT are still read.
+    EXPECT_NEAR(500 * kSampleRate / 1000.0, pTrack->getMainCuePosition().value(), 1.0);
+}
+
+TEST_F(RekordboxAnlzTest, UnmaskedPhrasesOfTheComputerLibraryAreReadToo) {
+    AnlzWriter dat;
+    dat.beatGrid(128.0, 50, 400);
+    ASSERT_TRUE(dat.save(datPath()));
+    AnlzWriter ext;
+    ext.raw(mixxx::rekordbox::anlz::phraseSection(samplePhrases(), false));
+    ASSERT_TRUE(ext.save(extPath()));
+
+    const auto pPhrases = mixxx::rekordbox::readAnlzStickPhrases(datPath(), 26);
+    ASSERT_TRUE(pPhrases.has_value());
+    EXPECT_EQ(samplePhrases(), pPhrases->phrases);
+    // The grid without the timing offset, as the track gets it.
+    EXPECT_EQ(sampleGridMs(128.0, 50, 400, 26), pPhrases->gridMs);
+}
+
+TEST_F(RekordboxAnlzTest, LegacyFileAloneGivesNoPhrases) {
+    // A stick of the older format may have only the .DAT file. The PSSI
+    // section is only in the .EXT file.
+    AnlzWriter dat;
+    dat.beatGrid(128.0, 50, 400);
+    dat.memoryCue(120);
+    ASSERT_TRUE(dat.save(datPath()));
+
+    const auto pTrack = newTrack();
+    mixxx::rekordbox::readAnalysisFiles(pTrack, kSampleRate, 0, datPath());
+    EXPECT_TRUE(pTrack->getBeats());
+    EXPECT_FALSE(pTrack->getStickPhrases());
+    EXPECT_FALSE(mixxx::rekordbox::readAnlzStickPhrases(datPath(), 0).has_value());
+}
+
+TEST_F(RekordboxAnlzTest, ExtWithoutPhrasesRemovesThePhrasesOfAnEarlierRead) {
+    AnlzWriter dat;
+    dat.beatGrid(128.0, 50, 400);
+    ASSERT_TRUE(dat.save(datPath()));
+    AnlzWriter ext;
+    ext.memoryCue(500);
+    ASSERT_TRUE(ext.save(extPath()));
+
+    const auto pTrack = newTrack();
+    mixxx::rekordbox::AnlzStickPhrases earlier;
+    earlier.phrases = samplePhrases();
+    pTrack->setStickPhrases(
+            std::make_shared<const mixxx::rekordbox::AnlzStickPhrases>(earlier));
+    mixxx::rekordbox::readAnalysisFiles(pTrack, kSampleRate, 0, datPath());
+    EXPECT_FALSE(pTrack->getStickPhrases());
+}
+// End of AI-generated text.
 
 } // namespace

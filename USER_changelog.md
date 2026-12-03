@@ -21,6 +21,17 @@ Writing rules for this file (ASD-STE100):
 
 ## Unreleased (2026-10-27)
 
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Stick export: the phrases of rekordbox stay on the stick
+
+An export keeps the phrases rekordbox analysed for a track on the stick.
+When you load a track from a stick, Mix Two keeps its phrases until you
+close Mix Two. The next export writes them to the stick. When the export
+updates a row of rekordbox, the row keeps its phrases. When you changed the
+beat grid, the phrases do not fit it. Then the export does not write them
+and shows a warning. You do not see the phrases in Mix Two yet.
+<!-- End of AI-generated text. -->
+
 <!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
 ### Export to a stick: no crash when you close the result
 

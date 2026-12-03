@@ -29,6 +29,10 @@ const QString kNoWaveformMessage =
         QStringLiteral("The track has no waveform. Analyse the track first.");
 const QString kNoSampleRateMessage = QStringLiteral(
         "The track has no valid sample rate. Analyse the track again.");
+// AI-generated (Claude Code). Start of AI-generated text.
+const QString kPhrasesDoNotFitMessage = QStringLiteral(
+        "The phrases of the track do not fit its beat grid. Mix Two did not write them.");
+// End of AI-generated text.
 
 QRgb rgbFrom(RgbColor color) {
     const RgbColor::code_t code = color;
@@ -277,8 +281,33 @@ std::optional<AnlzTrackData> anlzTrackDataFrom(const Track& track,
     if (data->waveforms.detailEntries == 0) {
         return fail(kNoWaveformMessage);
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    if (const auto pStickPhrases = track.getStickPhrases()) {
+        anlzSetPhrases(&*data, *pStickPhrases, pWarnings);
+    }
+    // End of AI-generated text.
     return data;
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+QVector<quint32> anlzGridMs(const AnlzTrackData& data) {
+    QVector<quint32> gridMs;
+    gridMs.reserve(data.beats.size());
+    for (const GridBeat& beat : data.beats) {
+        gridMs.append(anlz::msFromFrames(beat.position, data.sampleRate, 0));
+    }
+    return gridMs;
+}
+
+void anlzSetPhrases(AnlzTrackData* pData,
+        const AnlzStickPhrases& stickPhrases,
+        QStringList* pWarnings) {
+    pData->phrases = anlz::phrasesForGrid(stickPhrases, anlzGridMs(*pData));
+    if (!pData->phrases && pWarnings) {
+        pWarnings->append(kPhrasesDoNotFitMessage);
+    }
+}
+// End of AI-generated text.
 
 } // namespace rekordbox
 } // namespace mixxx

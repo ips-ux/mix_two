@@ -23,6 +23,12 @@
 #include "util/performancetimer.h"
 #include "waveform/waveform.h"
 
+// AI-generated (Claude Code). Start of AI-generated text.
+namespace mixxx::rekordbox {
+struct AnlzStickPhrases;
+} // namespace mixxx::rekordbox
+// End of AI-generated text.
+
 class Track : public QObject {
     Q_OBJECT
 
@@ -178,6 +184,16 @@ class Track : public QObject {
     // Mix Two: the bits per sample of a lossless file. 0 means unknown.
     void setBitDepth(int bitDepth);
     int getBitDepth() const;
+    // End of AI-generated text.
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: the phrases of the track that the stick view read from the
+    // analysis files of a USB stick, with the beat grid that they index. They
+    // stay in memory only (no database column yet); the export to a stick
+    // writes them again. Null when the track has none.
+    void setStickPhrases(
+            std::shared_ptr<const mixxx::rekordbox::AnlzStickPhrases> pPhrases);
+    std::shared_ptr<const mixxx::rekordbox::AnlzStickPhrases> getStickPhrases() const;
     // End of AI-generated text.
 
     // AI-generated (Claude Code). Start of AI-generated text.
@@ -626,6 +642,11 @@ class Track : public QObject {
 
     // Mutex protecting access to object
     mutable QT_RECURSIVE_MUTEX m_qMutex;
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: see setStickPhrases().
+    std::shared_ptr<const mixxx::rekordbox::AnlzStickPhrases> m_pStickPhrases;
+    // End of AI-generated text.
 
     // The file
     mixxx::FileAccess m_fileAccess;

@@ -25,6 +25,13 @@
 #include "library/dao/hotcuebankdao.h"
 #include "library/dao/playlistdao.h"
 #include "library/export/dlgdeviceexport.h"
+// AI-generated (Claude Code). Start of AI-generated text.
+#include "library/rekordbox/anlzphrase.h"
+#include "library/rekordbox/anlztrackdata.h"
+#include "library/rekordbox/anlzwriter.h"
+#include "library/rekordbox/devicelibraryplusmapping.h"
+#include "library/rekordbox/rekordboxanlz.h"
+// End of AI-generated text.
 #include "library/rekordbox/devicelibraryplusdb.h"
 #include "library/rekordbox/decksettingsstore.h"
 #include "library/rekordbox/devicelibraryplusexporter.h"
@@ -1967,6 +1974,164 @@ TEST_F(DeviceLibraryPlusExportJobTest, GivesTheTagHashOfEachExportedTrack) {
     EXPECT_EQ(state.tagHash, rekordbox::stickTagHash({{0, levels[0].name, QStringLiteral("House")}}));
     EXPECT_EQ(state.tagHash, rekordbox::stickTagHash(rekordbox::stickMyTagsOf(*pDb).value(rows[0].id)));
     EXPECT_NE(state.tagHash, rekordbox::stickTagHash({}));
+}
+// End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// Phrases (PSSI): a track that the stick view read from one stick takes its
+// phrases to the next stick. The phrase samples are synthetic.
+
+namespace {
+
+/// The PSSI section of an ANLZ file (its 12 byte header included), or no
+/// bytes.
+QByteArray phraseSectionOf(const QByteArray& file) {
+    if (file.size() < 12) {
+        return {};
+    }
+    int pos = static_cast<int>(qFromBigEndian<quint32>(file.constData() + 4));
+    while (pos + 12 <= file.size()) {
+        const auto lenTag = static_cast<int>(qFromBigEndian<quint32>(file.constData() + pos + 8));
+        if (lenTag < 12 || pos + lenTag > file.size()) {
+            return {};
+        }
+        if (file.mid(pos, 4) == QByteArray("PSSI")) {
+            return file.mid(pos, lenTag);
+        }
+        pos += lenTag;
+    }
+    return {};
+}
+
+ConstWaveformPointer completeWaveform(const Track& track) {
+    const int sampleRate = static_cast<int>(track.getSampleRate().value());
+    const auto frames = static_cast<SINT>(track.getDuration() * sampleRate);
+    QSharedPointer<Waveform> pWaveform(new Waveform(sampleRate, frames, 441, -1, 0));
+    WaveformData* pData = pWaveform->data();
+    for (int i = 0; i < pWaveform->getDataSize(); ++i) {
+        pData[i].filtered.all = 100;
+    }
+    pWaveform->setCompletion(pWaveform->getDataSize());
+    return pWaveform;
+}
+
+/// High-mood phrases for a grid of `beatCount` beats.
+rekordbox::AnlzPhrases phrasesForBeats(int beatCount) {
+    rekordbox::AnlzPhrases data;
+    data.mood = 1;
+    data.endBeat = static_cast<quint16>(beatCount);
+    data.headerBytes = {0x01, 0x00};
+    rekordbox::AnlzPhrase intro;
+    intro.kind = 1;
+    intro.beat = 1;
+    intro.k1 = 1;
+    rekordbox::AnlzPhrase chorus;
+    chorus.kind = 5;
+    chorus.beat = static_cast<quint16>(1 + beatCount / 2);
+    chorus.k1 = 1;
+    chorus.fill = 1;
+    chorus.fillBeat = static_cast<quint16>(beatCount - 1);
+    data.phrases = {intro, chorus};
+    return data;
+}
+
+} // namespace
+
+TEST_F(DeviceLibraryPlusExportJobTest, PhrasesReadFromAStickGoToTheNextStick) {
+    // A file of about 15 s: long enough for a few phrases.
+    TrackPointer pTrack =
+            addTrack(QString::fromUtf8("cover-test-øé~ł€˚.wav"), QStringLiteral("a"));
+    ASSERT_TRUE(pTrack);
+    storeWaveform(pTrack);
+    const audio::SampleRate sampleRate = pTrack->getSampleRate();
+    ASSERT_TRUE(pTrack->trySetBeats(
+            Beats::fromConstTempo(sampleRate, audio::FramePos(0), Bpm(128))));
+
+    // The first stick: analysis files with a PSSI section, as rekordbox
+    // writes them (masked, last section of the .EXT file).
+    QTemporaryDir firstStick;
+    ASSERT_TRUE(firstStick.isValid());
+    const int timingOffsetMs = rekordbox::rekordboxTimingOffsetMs(pTrack->getLocation());
+    QStringList warnings;
+    QString error;
+    auto data = rekordbox::anlzTrackDataFrom(*pTrack,
+            completeWaveform(*pTrack),
+            QStringLiteral("/Contents/a/phrases.wav"),
+            timingOffsetMs,
+            &warnings,
+            &error);
+    ASSERT_TRUE(data) << qPrintable(error);
+    // The phrases end one beat before the last beat of the track.
+    const int beatCount = static_cast<int>(pTrack->getDuration() * 128 / 60) - 1;
+    ASSERT_GE(beatCount, 4);
+    const rekordbox::AnlzPhrases phrases = phrasesForBeats(beatCount);
+    data->phrases = phrases;
+    const QString folder = firstStick.filePath(QStringLiteral("PIONEER/USBANLZ/P001/00000001"));
+    ASSERT_TRUE(rekordbox::writeAnlzFiles(*data, folder, &error)) << qPrintable(error);
+    ASSERT_FALSE(phraseSectionOf(fileBytes(QDir(folder).filePath(QStringLiteral("ANLZ0000.EXT"))))
+                         .isEmpty());
+
+    // The stick view loads the track (RekordboxPlaylistModel::getTrack()).
+    rekordbox::readAnalysisFiles(pTrack,
+            sampleRate,
+            timingOffsetMs,
+            QDir(folder).filePath(QStringLiteral("ANLZ0000.DAT")));
+    ASSERT_TRUE(pTrack->getStickPhrases());
+    ASSERT_EQ(phrases, pTrack->getStickPhrases()->phrases);
+
+    // The export to the second stick, both formats.
+    auto jobRequest = request();
+    jobRequest.writeLegacyLibrary = true;
+    const Outcome first = runJob(jobRequest);
+    ASSERT_EQ(1, first.completedCount) << qPrintable(first.failure);
+    EXPECT_EQ(1, first.summary.tracksExported);
+    const QByteArray expected = rekordbox::anlz::phraseSection(phrases, true);
+    QString anlzPath;
+    {
+        auto pDb = DeviceLibraryPlusDb::open(m_stick.path(), &error);
+        ASSERT_TRUE(pDb) << qPrintable(error);
+        const QList<DlpContentRef> rows = pDb->listContents();
+        ASSERT_EQ(1, rows.size());
+        anlzPath = rows[0].analysisDataFilePath;
+        // The older device library uses the same analysis files.
+        const auto legacy = rekordbox::legacyFromDlp(*pDb, &error);
+        ASSERT_TRUE(legacy) << qPrintable(error);
+        ASSERT_EQ(1, legacy->tracks.size());
+        EXPECT_EQ(anlzPath, legacy->tracks[0].analyzePath);
+    }
+    const QString extFile = m_stick.path() + anlzPath.chopped(3) + QStringLiteral("EXT");
+    EXPECT_EQ(expected.toHex(), phraseSectionOf(fileBytes(extFile)).toHex());
+
+    // A second export after the phrases left the memory (Mix Two started
+    // again): the row on the stick keeps its phrases, and the analysis files
+    // stay as they are.
+    pTrack->setStickPhrases(nullptr);
+    const Outcome second = runJob(jobRequest);
+    ASSERT_EQ(1, second.completedCount) << qPrintable(second.failure);
+    EXPECT_EQ(1, second.summary.anlzKept);
+    EXPECT_EQ(0, second.summary.anlzWritten);
+    EXPECT_EQ(expected.toHex(), phraseSectionOf(fileBytes(extFile)).toHex());
+}
+
+TEST_F(DeviceLibraryPlusExportJobTest, TrackWithoutPhrasesGetsNoPhraseSection) {
+    TrackPointer pTrack = addTrack(QStringLiteral("artist.mp3"), QStringLiteral("a"));
+    ASSERT_TRUE(pTrack);
+    storeWaveform(pTrack);
+    ASSERT_TRUE(pTrack->trySetBeats(
+            Beats::fromConstTempo(pTrack->getSampleRate(), audio::FramePos(0), Bpm(128))));
+    ASSERT_FALSE(pTrack->getStickPhrases());
+
+    const Outcome outcome = runJob(request());
+    ASSERT_EQ(1, outcome.completedCount) << qPrintable(outcome.failure);
+    QString error;
+    auto pDb = DeviceLibraryPlusDb::open(m_stick.path(), &error);
+    ASSERT_TRUE(pDb) << qPrintable(error);
+    const QList<DlpContentRef> rows = pDb->listContents();
+    ASSERT_EQ(1, rows.size());
+    const QByteArray ext = fileBytes(
+            m_stick.path() + rows[0].analysisDataFilePath.chopped(3) + QStringLiteral("EXT"));
+    ASSERT_FALSE(ext.isEmpty());
+    EXPECT_TRUE(phraseSectionOf(ext).isEmpty());
 }
 // End of AI-generated text.
 
