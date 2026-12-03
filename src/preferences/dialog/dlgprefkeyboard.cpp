@@ -256,11 +256,13 @@ void DlgPrefKeyboard::updateClashLabel() {
         m_pUi->labelClashes->clear();
     } else {
         // The keyboard event filter starts every control of a key. A menu
-        // shortcut takes the key before the filter sees it.
+        // shortcut takes the key before the filter sees it. Qt finds two menu
+        // shortcuts with the same key ambiguous and starts neither.
         m_pUi->labelClashes->setText(
                 tr("%n key(s) are used by more than one action. "
                    "A shared key starts all its actions, "
-                   "but a menu key starts only the menu item.",
+                   "but a menu key starts only the menu item. "
+                   "Two menu items with the same key do nothing.",
                         "",
                         clashes));
     }

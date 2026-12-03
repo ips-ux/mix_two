@@ -8,6 +8,7 @@
 
 #include <gtest/gtest.h>
 
+#include <QAction>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QCheckBox>
@@ -332,12 +333,39 @@ TEST_F(DlgPrefKeyboardTest, ClashShowsTheHintUnderTheTable) {
     EXPECT_TRUE(hint.contains(QStringLiteral("1 key"))) << hint.toStdString();
     EXPECT_TRUE(hint.contains(QStringLiteral("all its actions"))) << hint.toStdString();
     EXPECT_TRUE(hint.contains(QStringLiteral("menu"))) << hint.toStdString();
+    EXPECT_TRUE(hint.contains(QStringLiteral("Two menu items with the same key do nothing.")))
+            << hint.toStdString();
     // Both rows are tinted in the table.
     for (const ConfigKey& key : {kPlay1, kCue1}) {
         EXPECT_TRUE(model()->data(model()->index(rowOf(key), KeyboardPageModel::kKeyColumn),
                                    Qt::BackgroundRole)
                             .isValid());
     }
+}
+
+// The truth behind the hint: Qt finds two menu actions with the same key
+// ambiguous and starts neither. One action alone does start (the control).
+TEST_F(DlgPrefKeyboardTest, TwoMenuActionsWithTheSameKeyStartNeither) {
+    QWidget window;
+    QAction first(QStringLiteral("First"), &window);
+    QAction second(QStringLiteral("Second"), &window);
+    for (QAction* pAction : {&first, &second}) {
+        pAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_K));
+        pAction->setShortcutContext(Qt::ApplicationShortcut);
+    }
+    QSignalSpy firstTriggered(&first, &QAction::triggered);
+    QSignalSpy secondTriggered(&second, &QAction::triggered);
+    window.addAction(&first);
+    window.show();
+    window.activateWindow();
+    ASSERT_TRUE(QTest::qWaitForWindowActive(&window));
+    QTest::keyClick(&window, Qt::Key_K, Qt::ControlModifier);
+    ASSERT_EQ(1, firstTriggered.count()) << "one action alone must start";
+
+    window.addAction(&second);
+    QTest::keyClick(&window, Qt::Key_K, Qt::ControlModifier);
+    EXPECT_EQ(1, firstTriggered.count());
+    EXPECT_EQ(0, secondTriggered.count());
 }
 
 TEST_F(DlgPrefKeyboardTest, SearchBoxHidesTheRowsThatDoNotMatch) {
