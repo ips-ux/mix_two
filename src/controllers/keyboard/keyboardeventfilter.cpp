@@ -7,6 +7,7 @@
 #include <QKeyEvent>
 #include <QtDebug>
 
+#include "controllers/keyboard/keyboardmappingfile.h"
 #include "moc_keyboardeventfilter.cpp"
 #include "preferences/constants.h"
 #include "util/cmdlineargs.h"
@@ -15,10 +16,6 @@
 #include "widget/wsearchlineedit.h"
 
 namespace {
-const QString mappingFilePath(const QString& dir, const QString& fileName) {
-    return QDir(dir).filePath(fileName + QStringLiteral(".kbd.cfg"));
-}
-
 // Returns a QKeySequence from str, or an empty QKeySequence if str contains an
 // invalid key name. Prevents a macOS crash where QCocoaMenuItem::sync() cannot
 // convert Qt::Key_unknown (> 0xFFFF) to QChar. See
@@ -465,27 +462,18 @@ void KeyboardEventFilter::createKeyboardConfig() {
     // to the built-in default mapping.
     m_autoReloader.clear();
 
-    // Check first in user's Mixxx directory
-    QString keyboardFile = mappingFilePath(m_pConfig->getSettingsPath(), QStringLiteral("Custom"));
-    if (QFile::exists(keyboardFile)) {
-        kLogger.debug() << "Found and will use custom keyboard mapping" << keyboardFile;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The user's Custom.kbd.cfg in the settings folder if it exists, else the
+    // shipped mapping of the locale, else the shipped en_US mapping. The
+    // keyboard preferences use the same rule.
+    const QString keyboardFile = KeyboardMappingFile::activeMappingPath(
+            m_pConfig->getSettingsPath(), m_pConfig->getResourcePath(), m_locale);
+    if (keyboardFile.isEmpty()) {
+        kLogger.warning() << "No keyboard mapping found, starting without shortcuts";
     } else {
-        // check if a default keyboard exists
-        const QString resourcePath = m_pConfig->getResourcePath();
-        keyboardFile = QString(resourcePath).append("keyboard/");
-        keyboardFile += m_locale.name();
-        keyboardFile += ".kbd.cfg";
-        if (QFile::exists(keyboardFile)) {
-            kLogger.debug() << "Found and will use default keyboard mapping" << keyboardFile;
-        } else {
-            kLogger.debug() << keyboardFile << " not found, trying en_US.kbd.cfg";
-            keyboardFile = mappingFilePath(resourcePath, QStringLiteral("en_US"));
-            if (!QFile::exists(keyboardFile)) {
-                kLogger.warning() << keyboardFile << " not found, starting without shortcuts";
-                keyboardFile = "";
-            }
-        }
+        kLogger.debug() << "Will use keyboard mapping" << keyboardFile;
     }
+    // End of AI-generated text.
     if (!keyboardFile.isEmpty()) {
         // Watch the loaded file for changes.
         m_autoReloader.addPath(keyboardFile);

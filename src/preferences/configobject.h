@@ -250,6 +250,17 @@ template<>
 template<>
 QString ConfigObject<ConfigValue>::getValue(
         const ConfigKey& key, const QString& default_value) const;
+// AI-generated (Claude Code). Start of AI-generated text.
+// Keyboard entries: the default only when the entry is missing; an entry with
+// no key gives an empty string.
+template<>
+template<>
+QString ConfigObject<ConfigValueKbd>::getValue(
+        const ConfigKey& key, const QString& default_value) const;
+template<>
+QString ConfigObject<ConfigValueKbd>::getValue(
+        const ConfigKey& key, const char* default_value) const;
+// End of AI-generated text.
 template<>
 template<>
 bool ConfigObject<ConfigValue>::getValue(const ConfigKey& key, const bool& default_value) const;

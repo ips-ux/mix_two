@@ -1260,6 +1260,7 @@ add_library(
   src/controllers/dlgprefcontrollers.cpp
   src/controllers/dlgprefcontrollersdlg.ui
   src/controllers/keyboard/keyboardeventfilter.cpp
+  src/controllers/keyboard/keyboardmappingfile.cpp
   src/controllers/learningutils.cpp
   src/controllers/legacycontrollermappingfilehandler.cpp
   src/controllers/midi/legacymidicontrollermapping.cpp
@@ -3073,6 +3074,7 @@ if(BUILD_TESTING)
     src/test/colormapperjsproxy_test.cpp
     src/test/colorpalette_test.cpp
     src/test/configobject_test.cpp
+    src/test/keyboardmapping_test.cpp
     src/test/consolidater_test.cpp
     src/test/importfiles_test.cpp
     src/test/controller_mapping_validation_test.cpp

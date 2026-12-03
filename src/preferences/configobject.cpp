@@ -550,11 +550,16 @@ QString ConfigObject<ConfigValue>::getValue(
 template<>
 QString ConfigObject<ConfigValueKbd>::getValue(
         const ConfigKey& key, const char* default_value) const {
-    const ConfigValueKbd value = get(key);
-    if (value.isNull()) {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // A keyboard entry with no key (a shortcut the user cleared) has an empty
+    // value: give the default only when the entry is not in the file.
+    QReadLocker lock(&m_valuesLock);
+    const auto it = m_values.constFind(key);
+    if (it == m_values.constEnd()) {
         return QString(default_value);
     }
-    return value.value;
+    return it.value().value;
+    // End of AI-generated text.
 }
 
 template<>
@@ -572,11 +577,16 @@ template<>
 template<>
 QString ConfigObject<ConfigValueKbd>::getValue(
         const ConfigKey& key, const QString& default_value) const {
-    const ConfigValueKbd value = get(key);
-    if (value.isNull()) {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // A keyboard entry with no key (a shortcut the user cleared) has an empty
+    // value: give the default only when the entry is not in the file.
+    QReadLocker lock(&m_valuesLock);
+    const auto it = m_values.constFind(key);
+    if (it == m_values.constEnd()) {
         return default_value;
     }
-    return value.value;
+    return it.value().value;
+    // End of AI-generated text.
 }
 
 template<>

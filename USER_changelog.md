@@ -42,6 +42,15 @@ as before.
 <!-- End of AI-generated text. -->
 
 <!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
+### A keyboard shortcut you cleared in Custom.kbd.cfg stays cleared
+
+A menu entry in Custom.kbd.cfg can have no key, for example
+`FileMenu_Quit` without `Ctrl+q`. Before, the menu then used its built-in
+shortcut. Now the menu item has no shortcut. To get the built-in shortcut
+again, remove the line from the file.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
 ### Update from stick: tracks that are not in the library are easier to read
 
 In the Update from stick dialog, the rows of tracks that are not in your
