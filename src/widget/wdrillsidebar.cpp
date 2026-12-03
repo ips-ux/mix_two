@@ -1361,7 +1361,21 @@ void WDrillSidebar::restoreSavedState() {
     }
     if (restored.isValid()) {
         emit clicked(restored);
+        return;
     }
+    // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+    // The saved list is gone: the track list shows the open level (as the
+    // switch from the Categories page does), not the start selection. The
+    // Computer level is not clicked: no folder is read at start.
+    const SidebarBreadcrumb* pLevel = m_pLibrarySections->breadcrumb(0);
+    if (m_pLibrarySections->openSection() == 0 && pLevel && pLevel->depth() > 0 &&
+            m_pLibrarySections->selectedRow() < 0) {
+        const QModelIndex open = pLevel->levelParent();
+        if (open.isValid() && keyOfIndex(open) != kComputerKey) {
+            emit clicked(open);
+        }
+    }
+    // End of AI-generated text.
 }
 // End of AI-generated text.
 

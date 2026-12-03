@@ -314,7 +314,11 @@ TEST_F(DrillInSidebarRestoreTest, ARestartOpensTheSavedListAfterTheStartSelectio
     EXPECT_EQ(1, clicked.count());
 }
 
-TEST_F(DrillInSidebarRestoreTest, ADeletedListOpensItsFolderAndShowsNoTracks) {
+// AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+// The saved list is gone: its folder opens and the track list shows the
+// folder (one click on it), not the Tracks item of the start selection; the
+// same as a switch from the Categories page.
+TEST_F(DrillInSidebarRestoreTest, ADeletedListOpensAndShowsItsFolder) {
     leaveOnList2();
 
     Start second(m_pStateConfig, Layout{true, false});
@@ -325,14 +329,17 @@ TEST_F(DrillInSidebarRestoreTest, ADeletedListOpensItsFolderAndShowsNoTracks) {
     second.sidebar().restoreSavedState();
     Start::settle();
 
-    EXPECT_EQ(0, clicked.count());
+    EXPECT_EQ(QStringList({"Folder A"}), clickedLabels(clicked));
     EXPECT_EQ(0, second.sections().openSection());
     EXPECT_EQ(QStringList({"Library", "Playlists", "Folder A"}),
             second.sections().breadcrumb(0)->labels());
     EXPECT_EQ(-1, second.sections().selectedRow());
+    // The restore does not overwrite the saved place.
+    Start::waitForSave();
+    EXPECT_EQ(QStringList({"playlist", "node:A", "node:2"}), keysOf(savedState().path));
 }
 
-TEST_F(DrillInSidebarRestoreTest, ADeletedFolderOpensPlaylists) {
+TEST_F(DrillInSidebarRestoreTest, ADeletedFolderOpensAndShowsPlaylists) {
     leaveOnList2();
 
     Start second(m_pStateConfig, Layout{false, false});
@@ -343,10 +350,12 @@ TEST_F(DrillInSidebarRestoreTest, ADeletedFolderOpensPlaylists) {
     second.sidebar().restoreSavedState();
     Start::settle();
 
-    EXPECT_EQ(0, clicked.count());
+    EXPECT_EQ(QStringList({"Playlists"}), clickedLabels(clicked));
     EXPECT_EQ(0, second.sections().openSection());
     EXPECT_EQ(QStringList({"Library", "Playlists"}), second.sections().breadcrumb(0)->labels());
 }
+
+// End of AI-generated text.
 
 TEST_F(DrillInSidebarRestoreTest, AStickPathGivesTheOverviewAndReadsNoStick) {
     saveState(QStringLiteral("E:/"),

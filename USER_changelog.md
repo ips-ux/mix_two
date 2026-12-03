@@ -22,6 +22,14 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
+### Sidebar: a deleted list shows its folder at start
+
+Mix Two opens the sidebar where you left it. When you deleted that list,
+Mix Two opens its folder. Before, the track list showed all tracks. Now the
+track list shows the folder, as when you go from Categories to Library.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
 ### Export to a stick: a failed export leaves no empty folders
 
 When an export failed, the stick could keep empty folders, for example
