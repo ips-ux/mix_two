@@ -22,6 +22,13 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
+### Sidebar: a right-click on a folder shows its tracks
+
+When you right-click a folder in the drill-in sidebar, the library shows
+the tracks of all the lists in the folder. Then the menu opens. The tree
+sidebar does the same. The folder does not open, and Mix Two keeps the
+selected list for the next start.
+
 ### Stick view: a Phrases column
 
 The track table of a stick has a "Phrases" column, as the library has. It

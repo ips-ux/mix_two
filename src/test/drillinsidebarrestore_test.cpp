@@ -416,9 +416,10 @@ TEST_F(DrillInSidebarRestoreTest, ARightClickedListShowsItsTracksAndIsSaved) {
     EXPECT_EQ(QStringList({"playlist", "node:A", "node:2"}), keysOf(savedState().path));
 }
 
-// A right-click on a folder does not open it and does not change the saved
-// place.
-TEST_F(DrillInSidebarRestoreTest, ARightClickedFolderIsNotSaved) {
+// A right-click on a folder shows its content (the tracks of all its lists, as
+// the tree sidebar shows for a folder), then the menu. The folder does not open
+// and the saved place does not change.
+TEST_F(DrillInSidebarRestoreTest, ARightClickedFolderShowsItsContentAndIsNotSaved) {
     Start start(m_pStateConfig, Layout{});
     start.selectStartView();
     start.sidebar().selectIndex(start.find({"Playlists", "Warmup"}));
@@ -440,13 +441,33 @@ TEST_F(DrillInSidebarRestoreTest, ARightClickedFolderIsNotSaved) {
         }
     }
     ASSERT_NE(nullptr, pList);
-    QSignalSpy clicked(&start.sidebar(), &WDrillSidebar::clicked);
+    QStringList order;
+    QObject::connect(&start.sidebar(),
+            &WDrillSidebar::clicked,
+            &start.sidebar(),
+            [&order](const QModelIndex& index) {
+                order.append(QStringLiteral("clicked ") +
+                        index.data(Qt::DisplayRole).toString());
+            });
+    QObject::connect(&start.sidebar(),
+            &WDrillSidebar::rightClicked,
+            &start.sidebar(),
+            [&order](const QPoint&, const QModelIndex& index) {
+                order.append(QStringLiteral("rightClicked ") +
+                        index.data(Qt::DisplayRole).toString());
+            });
     const QPoint pos = pList->visualRect(row).center();
+    QTest::mousePress(pList->viewport(), Qt::RightButton, {}, pos);
+    QTest::mouseRelease(pList->viewport(), Qt::RightButton, {}, pos);
     QContextMenuEvent menuEvent(
             QContextMenuEvent::Mouse, pos, pList->viewport()->mapToGlobal(pos));
     QCoreApplication::sendEvent(pList->viewport(), &menuEvent);
     Start::waitForSave();
-    EXPECT_EQ(0, clicked.count());
+    // The feature gets the folder (it shows the tracks of all its lists),
+    // then the menu opens.
+    EXPECT_EQ(QStringList({QStringLiteral("clicked Folder A"),
+                      QStringLiteral("rightClicked Folder A")}),
+            order);
     EXPECT_EQ(QStringList({"Library", "Playlists"}), start.sections().breadcrumb(0)->labels());
     EXPECT_EQ(QStringList({"playlist", "node:W"}), keysOf(savedState().path));
 }
