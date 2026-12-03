@@ -9,6 +9,7 @@
 #include <QAbstractButton>
 #include <QApplication>
 #include <iostream>
+#include <QDir>
 #include <QFile>
 #include <QGroupBox>
 #include <QImage>
@@ -436,6 +437,77 @@ TEST_P(LibrarySkinTest, TheStickUpdateRowsInTheLibraryHaveLightText) {
 }
 
 // The buttons of a level column show their whole text.
+// AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+// The Update from stick dialog: an unticked box of a row is dark, as in a
+// "By Tag (Classic)" level, not the light system box.
+TEST_P(LibrarySkinTest, AnUntickedBoxOfTheStickUpdateListIsDark) {
+    using namespace mixxx::rekordbox;
+    // The images of the style sheet, as the app finds them.
+    QDir::addSearchPath(QStringLiteral("skins"),
+            config()->getResourcePath() + QStringLiteral("skins/"));
+    StickTrackDiff diff;
+    StickTrackChange change;
+    change.stickTrack.title = QStringLiteral("Changed track");
+    change.libraryTrackId = 7;
+    change.hotCuesChanged = true;
+    diff.changes = {change};
+    auto* pDialog = new DlgStickUpdate(m_pLibrary,
+            QStringLiteral("STICK"),
+            diff,
+            {},
+            stickUpdateItems(diff, {}));
+    pDialog->show();
+    auto* pTree = pDialog->findChild<QTreeWidget*>();
+    ASSERT_NE(nullptr, pTree);
+    // The rows with a tick box: unticked, no text (only the box is drawn on
+    // the dark colour of the list), not selected.
+    QList<QTreeWidgetItem*> boxes;
+    for (QTreeWidgetItemIterator it(pTree); *it; ++it) {
+        if ((*it)->data(0, Qt::CheckStateRole).isValid()) {
+            boxes.append(*it);
+        }
+    }
+    ASSERT_FALSE(boxes.isEmpty());
+    pTree->clearSelection();
+    pTree->setCurrentItem(nullptr);
+    for (QTreeWidgetItem* pItem : std::as_const(boxes)) {
+        pItem->setCheckState(0, Qt::Unchecked);
+        for (int column = 0; column < pTree->columnCount(); ++column) {
+            pItem->setText(column, QString());
+        }
+    }
+    for (int i = 0; i < 3; ++i) {
+        QApplication::processEvents();
+    }
+    const QImage image = pTree->viewport()->grab().toImage();
+    const qreal ratio = image.devicePixelRatio();
+    for (const QTreeWidgetItem* pItem : std::as_const(boxes)) {
+        const QRect row = pTree->visualItemRect(pItem);
+        ASSERT_FALSE(row.isEmpty());
+        // The box: the left part of the first column.
+        const QRect box(row.left(), row.top(), std::min(row.width(), 30), row.height());
+        const QRect area(static_cast<int>(box.left() * ratio),
+                static_cast<int>(box.top() * ratio),
+                static_cast<int>(box.width() * ratio),
+                static_cast<int>(box.height() * ratio));
+        // A box is drawn (not only the colour of the list) and it is dark.
+        const QRgb background = image.pixel(static_cast<int>((row.right() - 2) * ratio),
+                static_cast<int>(row.center().y() * ratio));
+        int drawn = 0;
+        for (int y = area.top(); y <= area.bottom() && y < image.height(); ++y) {
+            for (int x = area.left(); x <= area.right() && x < image.width(); ++x) {
+                if (image.pixel(x, y) != background) {
+                    ++drawn;
+                }
+            }
+        }
+        EXPECT_GT(drawn, 0) << "no tick box is drawn";
+        EXPECT_LT(maxLightness(image, area), 128);
+    }
+    delete pDialog;
+}
+// End of AI-generated text.
+
 TEST_P(LibrarySkinTest, NoButtonOfTheTagLevelsEditorCutsItsText) {
     {
         TagEditorModel model(&internalCollection()->tagDao());

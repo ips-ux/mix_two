@@ -3794,6 +3794,18 @@ QInputDialog#LibraryDialog QLineEdit,
   selection-color: #fff;
   selection-background-color: #5E4507;
 }
+/* Mix Two: the tick boxes of the Update from stick list, as in a
+   "By Tag (Classic)" level (not the light system box). */
+#DlgStickUpdate QTreeWidget::indicator {
+  width: 12px;
+  height: 12px;
+}
+#DlgStickUpdate QTreeWidget::indicator:unchecked {
+  image: url(skins:LateNight/classic/buttons/btn__lib_checkbox.svg);
+}
+#DlgStickUpdate QTreeWidget::indicator:checked {
+  image: url(skins:LateNight/classic/buttons/btn__lib_checkbox_checked.svg);
+}
 #DlgStickUpdate QTreeWidget::item:disabled,
 #DlgDeviceExport QListWidget::item:disabled {
   color: #666;
