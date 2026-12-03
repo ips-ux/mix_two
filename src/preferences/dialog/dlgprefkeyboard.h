@@ -77,6 +77,8 @@ class DlgPrefKeyboard : public DlgPreferencePage {
 
   private:
     int selectedRow() const;
+    // Selects the row (no row for -1) and scrolls the table to it.
+    void selectAndShowRow(int row);
     bool isEditableRow(int row) const;
     // The shown name of an action: the control picker's title, else a name
     // of the library actions or of the menu item; else empty.

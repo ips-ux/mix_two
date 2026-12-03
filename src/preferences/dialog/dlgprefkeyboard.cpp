@@ -189,7 +189,22 @@ void DlgPrefKeyboard::slotApply() {
     if (m_pKeyboardEventFilter) {
         m_pKeyboardEventFilter->reloadKeyboardConfig();
     }
+    // The rows are made again (and may move): keep the selected action
+    // selected and in view.
+    const int selected = selectedRow();
+    const ConfigKey selectedKey = selected >= 0 ? m_pModel->row(selected).key : ConfigKey();
     slotUpdate();
+    selectAndShowRow(selectedKey.isValid() ? m_pModel->rowOf(selectedKey) : -1);
+}
+
+void DlgPrefKeyboard::selectAndShowRow(int row) {
+    if (row < 0 || row >= m_pModel->rowCount()) {
+        return;
+    }
+    const QModelIndex index = m_pModel->index(row, KeyboardPageModel::kActionColumn);
+    m_pUi->tableKeys->selectionModel()->setCurrentIndex(index,
+            QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    m_pUi->tableKeys->scrollTo(index);
 }
 
 void DlgPrefKeyboard::slotResetToDefaults() {

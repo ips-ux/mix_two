@@ -364,6 +364,19 @@ TEST_F(DlgPrefKeyboardTest, SearchBoxHidesTheRowsThatDoNotMatch) {
     }
 }
 
+TEST_F(DlgPrefKeyboardTest, ApplyKeepsTheSelectedRowSelected) {
+    setKeyByKeyPress(rowOf(kAddToQueued), Qt::Key_Q, Qt::ControlModifier | Qt::ShiftModifier);
+    m_pPage->slotApply();
+    ASSERT_TRUE(QFile::exists(customPath()));
+    // The rows may move (the table keeps its order), but the same action is
+    // still the selected row, so the buttons act on it.
+    const QModelIndexList selected = tableKeys()->selectionModel()->selectedRows();
+    ASSERT_EQ(1, selected.size());
+    EXPECT_EQ(rowOf(kAddToQueued), selected.first().row());
+    EXPECT_EQ(rowOf(kAddToQueued), tableKeys()->currentIndex().row());
+    EXPECT_TRUE(button("pushButtonClearKey")->isEnabled());
+}
+
 TEST_F(DlgPrefKeyboardTest, ReadsTheMappingFileAgainWhenItChangesOnDisk) {
     const int play = rowOf(kPlay1);
     ASSERT_EQ(QKeySequence(QStringLiteral("d")), model()->row(play).keys);
