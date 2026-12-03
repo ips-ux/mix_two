@@ -5,6 +5,7 @@
 #include <QEvent>
 #include <QGuiApplication>
 #include <QKeyEvent>
+#include <QRegularExpression>
 #include <QtDebug>
 
 #include "controllers/keyboard/keyboardmappingfile.h"
@@ -422,6 +423,19 @@ void KeyboardEventFilter::registerMenuBarActionSetShortcut(QAction* pAction,
     pAction->setShortcut(ks);
     pAction->setShortcutContext(Qt::ApplicationShortcut);
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+QString KeyboardEventFilter::menuActionText(const ConfigKey& key) const {
+    for (auto it = m_menuBarActions.cbegin(); it != m_menuBarActions.cend(); ++it) {
+        if (it.value().cfgKey == key && it.key()) {
+            QString text = it.key()->text();
+            text.remove(QRegularExpression(QStringLiteral("&(?!&)")));
+            return text;
+        }
+    }
+    return QString();
+}
+// End of AI-generated text.
 
 void KeyboardEventFilter::clearMenuBarActions() {
     m_menuBarActions.clear();

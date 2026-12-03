@@ -52,6 +52,7 @@
 // End of AI-generated text.
 #include "preferences/dialog/dlgprefeffects.h"
 #include "preferences/dialog/dlgprefinterface.h"
+#include "preferences/dialog/dlgprefkeyboard.h"
 #include "preferences/dialog/dlgprefmixer.h"
 #include "preferences/dialog/dlgprefwaveform.h"
 #include "util/cmdlineargs.h"
@@ -141,6 +142,7 @@ DlgPreferences::DlgPreferences(
         std::shared_ptr<EffectsManager> pEffectsManager,
         std::shared_ptr<SettingsManager> pSettingsManager,
         std::shared_ptr<Library> pLibrary,
+        std::shared_ptr<KeyboardEventFilter> pKeyboardEventFilter,
         bool includeWaveformPreferences,
         QWidget* pParent)
         : QDialog(pParent),
@@ -276,6 +278,17 @@ DlgPreferences::DlgPreferences(
                 tr("Interface"),
                 "ic_preferences_interface.svg");
     }
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The keyboard shortcuts; the keyboard filter exists in both UI modes.
+    if (pKeyboardEventFilter) {
+        addPageWidget(PreferencesPage(
+                              new DlgPrefKeyboard(this, m_pConfig, pKeyboardEventFilter),
+                              new QTreeWidgetItem(contentsTreeWidget, QTreeWidgetItem::Type)),
+                tr("Keyboard"),
+                "ic_preferences_interface.svg");
+    }
+    // End of AI-generated text.
 
     // The shared native page is used by both legacy and LateNightQML. In QML
     // mode QmlApplication initializes the factory as the preferences backend

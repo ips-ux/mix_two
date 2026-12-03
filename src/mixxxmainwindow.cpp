@@ -376,6 +376,7 @@ void MixxxMainWindow::initialize() {
             m_pCoreServices->getEffectsManager(),
             m_pCoreServices->getSettingsManager(),
             m_pCoreServices->getLibrary(),
+            m_pCoreServices->getKeyboardEventFilter(),
             true,
             // AI-generated (Claude Code): the window belongs to the main window.
             this);

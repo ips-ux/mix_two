@@ -43,6 +43,16 @@ class KeyboardEventFilter : public QObject {
         return m_enabled;
     }
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The locale whose shipped mapping the filter uses.
+    const QLocale& locale() const {
+        return m_locale;
+    }
+    // The text of the menu item registered for a [KeyboardShortcuts] key,
+    // without the & marks; empty when no menu item has that key.
+    QString menuActionText(const ConfigKey& key) const;
+    // End of AI-generated text.
+
     void registerShortcutWidget(WBaseWidget* pWidget);
     void connectShowOnlyKbdShortcuts(WBaseWidget* pWidget);
     void updateWidgetShortcuts();

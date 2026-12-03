@@ -1681,10 +1681,14 @@ add_library(
   src/preferences/dialog/dlgprefinterfacedlg.ui
   src/preferences/dialog/dlgprefkey.cpp
   src/preferences/dialog/dlgprefkeydlg.ui
+  src/preferences/dialog/dlgprefkeyboard.cpp
+  src/preferences/dialog/dlgprefkeyboarddlg.ui
   src/preferences/dialog/dlgpreflibrary.cpp
   src/preferences/dialog/dlgpreflibrarydlg.ui
   src/preferences/dialog/dlgprefmixer.cpp
   src/preferences/dialog/dlgprefmixerdlg.ui
+  src/preferences/dialog/keyboardpagemodel.cpp
+  src/preferences/dialog/keycaptureedit.cpp
   src/preferences/dialog/prefraildelegate.cpp
   src/preferences/dialog/prefsearch.cpp
   src/preferences/dialog/prefsnapshot.cpp
@@ -3077,6 +3081,8 @@ if(BUILD_TESTING)
     src/test/colorpalette_test.cpp
     src/test/configobject_test.cpp
     src/test/keyboardmapping_test.cpp
+    src/test/keyboardpagemodel_test.cpp
+    src/test/dlgprefkeyboard_test.cpp
     src/test/consolidater_test.cpp
     src/test/importfiles_test.cpp
     src/test/controller_mapping_validation_test.cpp

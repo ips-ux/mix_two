@@ -23,6 +23,7 @@ class ControllerManager;
 class DlgPrefControllers;
 class DlgPrefSound;
 class EffectsManager;
+class KeyboardEventFilter;
 class Library;
 class QFrame;
 class QVariantAnimation;
@@ -66,6 +67,7 @@ class DlgPreferences : public QDialog, public Ui::DlgPreferencesDlg {
             std::shared_ptr<EffectsManager> pEffectsManager,
             std::shared_ptr<SettingsManager> pSettingsManager,
             std::shared_ptr<Library> pLibrary,
+            std::shared_ptr<KeyboardEventFilter> pKeyboardEventFilter,
             bool includeWaveformPreferences = true,
             QWidget* pParent = nullptr);
     virtual ~DlgPreferences();

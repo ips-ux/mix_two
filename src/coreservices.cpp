@@ -1047,6 +1047,7 @@ std::shared_ptr<QDialog> CoreServices::makeDlgPreferences(
             getEffectsManager(),
             getSettingsManager(),
             getLibrary(),
+            getKeyboardEventFilter(),
             includeWaveformPreferences);
     return pDlgPreferences;
 }

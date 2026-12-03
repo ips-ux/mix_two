@@ -95,7 +95,23 @@ as before.
 A menu entry in Custom.kbd.cfg can have no key, for example
 `FileMenu_Quit` without `Ctrl+q`. Before, the menu then used its built-in
 shortcut. Now the menu item has no shortcut. To get the built-in shortcut
-again, remove the line from the file.
+again, remove the line from the file. The two library search shortcuts
+(`LibraryMenu_SearchInCurrentView` and `LibraryMenu_SearchInAllTracks`)
+follow the same rule.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
+### Preferences > Keyboard: change the keyboard shortcuts
+
+Preferences > Keyboard lists the keyboard shortcuts. You can set, clear or
+reset a key. To set a key, select the action, push "Set key" and push the
+key combination. Esc cancels. When two actions use the same key, the page
+shows the clash. The page does not move the key. The library keys (Return,
+the arrow keys, Esc, Tab) show in grey text and you cannot change them.
+Push Apply to save the shortcuts in Custom.kbd.cfg. The shortcuts change
+immediately. When all keys are the default keys, Apply removes
+Custom.kbd.cfg. The "Use keyboard shortcuts" box turns the shortcuts on or
+off.
 <!-- End of AI-generated text. -->
 
 <!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
