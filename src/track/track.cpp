@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "library/library_prefs.h"
+#include "library/rekordbox/anlzphrase.h"
 #include "moc_track.cpp"
 #include "sources/metadatasource.h"
 #include "track/keyfactory.h"
@@ -1698,8 +1699,14 @@ int Track::getBitDepth() const {
 // AI-generated (Claude Code). Start of AI-generated text.
 void Track::setStickPhrases(
         std::shared_ptr<const mixxx::rekordbox::AnlzStickPhrases> pPhrases) {
-    const auto locked = lockMutex(&m_qMutex);
+    auto locked = lockMutex(&m_qMutex);
+    const bool same = pPhrases == m_pStickPhrases ||
+            (pPhrases && m_pStickPhrases && *pPhrases == *m_pStickPhrases);
     m_pStickPhrases = std::move(pPhrases);
+    if (!same) {
+        // The track save writes them to the library (track_phrases).
+        markDirtyAndUnlock(&locked);
+    }
 }
 
 std::shared_ptr<const mixxx::rekordbox::AnlzStickPhrases> Track::getStickPhrases() const {

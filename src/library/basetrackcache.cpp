@@ -1,5 +1,7 @@
 #include "library/basetrackcache.h"
 
+#include "library/dao/phrasedao.h"
+
 #include "library/queryutil.h"
 #include "library/searchquery.h"
 #include "library/searchqueryparser.h"
@@ -357,6 +359,12 @@ QVariant BaseTrackCache::getTrackValueForColumn(TrackPointer pTrack,
     // AI-generated (Claude Code): Mix Two: the record label.
     if (fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_LABEL) == column) {
         return QVariant{pTrack->getRecordLabel()};
+    }
+    // AI-generated (Claude Code): Mix Two: the phrases (mood and count), as
+    // the column SQL gives them (NULL for none).
+    if (fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_PHRASES) == column) {
+        const auto pPhrases = pTrack->getStickPhrases();
+        return pPhrases ? QVariant{mixxx::phraseColumnText(&pPhrases->phrases)} : QVariant{};
     }
     if (fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_BPM) == column) {
         return QVariant{pTrack->getBpm()};

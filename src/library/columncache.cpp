@@ -183,6 +183,9 @@ constexpr ColumnProperties kColumnPropertiesByEnum[] = {
         DI(ColumnCache::COLUMN_LIBRARYTABLE_TAG4){&LIBRARYTABLE_TAG4,
                 QT_TRANSLATE_NOOP("BaseTrackTableModel", "Tag 4"),
                 kDefaultColumnWidth * 2},
+        DI(ColumnCache::COLUMN_LIBRARYTABLE_PHRASES){&LIBRARYTABLE_PHRASES,
+                QT_TRANSLATE_NOOP("BaseTrackTableModel", "Phrases"),
+                kDefaultColumnWidth * 2},
         // End of AI-generated text.
         DI(ColumnCache::COLUMN_TRACKLOCATIONSTABLE_LOCATION){&TRACKLOCATIONSTABLE_LOCATION,
                 QT_TRANSLATE_NOOP("BaseTrackTableModel", "Location"),
@@ -266,6 +269,8 @@ void ColumnCache::setColumns(QStringList columns) {
     insertColumnSortByEnum(COLUMN_LIBRARYTABLE_TAG2, kSortNoCaseLex);
     insertColumnSortByEnum(COLUMN_LIBRARYTABLE_TAG3, kSortNoCaseLex);
     insertColumnSortByEnum(COLUMN_LIBRARYTABLE_TAG4, kSortNoCaseLex);
+    // AI-generated (Claude Code): Mix Two: the phrases ("High (7)").
+    insertColumnSortByEnum(COLUMN_LIBRARYTABLE_PHRASES, kSortNoCaseLex);
     // End of AI-generated text.
     insertColumnSortByEnum(COLUMN_LIBRARYTABLE_BITRATE, kSortInt);
     insertColumnSortByEnum(COLUMN_LIBRARYTABLE_BIT_DEPTH, kSortInt);

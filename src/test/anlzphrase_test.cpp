@@ -491,6 +491,43 @@ TEST(AnlzPhraseTest, PhrasesDoNotFitAnotherGrid) {
     EXPECT_FALSE(anlz::phrasesForGrid(stick, {}).has_value());
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// The S3 tests: a grid that moved by a constant time (a few ms, and whole
+// beats) re-maps the beat numbers instead of dropping the phrases.
+
+TEST(AnlzPhraseTest, PhrasesFollowAGridNudgedByAFewMs) {
+    const auto stick = stickSample();
+    // The same tempo, 15 ms earlier (a grid moved by hand or analysed
+    // again): the same beat numbers.
+    const auto result = anlz::phrasesForGrid(stick, gridMs(128.0, 50.0 - 15.0, 240));
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(stick.phrases, *result);
+}
+
+TEST(AnlzPhraseTest, PhrasesFollowAGridMovedByOneBeatAndAFewMs) {
+    // The export grid has one more beat before the stick grid and is 20 ms
+    // later: every beat number moves by 1.
+    mixxx::rekordbox::AnlzStickPhrases stick = stickSample();
+    stick.gridMs = gridMs(128.0, 1000.0, 240);
+    const QVector<quint32> exportGrid = gridMs(128.0, 1000.0 + 20.0 - 60000.0 / 128.0, 300);
+    const auto result = anlz::phrasesForGrid(stick, exportGrid);
+    ASSERT_TRUE(result.has_value());
+    ASSERT_EQ(stick.phrases.phrases.size(), result->phrases.size());
+    EXPECT_EQ(stick.phrases.endBeat + 1, result->endBeat);
+    for (int i = 0; i < result->phrases.size(); ++i) {
+        const AnlzPhrase& before = stick.phrases.phrases.at(i);
+        const AnlzPhrase& after = result->phrases.at(i);
+        EXPECT_EQ(before.beat + 1, after.beat) << i;
+        EXPECT_EQ(before.fillBeat == 0 ? 0 : before.fillBeat + 1, after.fillBeat) << i;
+        EXPECT_EQ(before.beat2 == 0 ? 0 : before.beat2 + 1, after.beat2) << i;
+        EXPECT_EQ(before.beat4 == 0 ? 0 : before.beat4 + 1, after.beat4) << i;
+        EXPECT_EQ(before.kind, after.kind) << i;
+    }
+    // Another tempo stays refused (PhrasesDoNotFitAnotherGrid), and so does
+    // a move by half a beat.
+}
+// End of AI-generated text.
+
 } // namespace
 
 // End of AI-generated text.

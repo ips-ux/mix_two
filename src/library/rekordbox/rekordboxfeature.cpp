@@ -1425,14 +1425,15 @@ void mixxx::rekordbox::readAnalysisFiles(TrackPointer track,
         readAnalyze(track, sampleRate, timingOffset, true, true, anlzPath);
     }
     // AI-generated (Claude Code). Start of AI-generated text.
-    // The phrases (PSSI of the .EXT file) stay with the track in memory, so
-    // that an export writes them again. A stick without phrases removes the
-    // phrases of an earlier read.
+    // The phrases (PSSI of the .EXT file) go to the track, and the track save
+    // keeps them in the library, so that an export writes them again. A
+    // stick without phrases leaves the phrases of the track as they are: the
+    // library is the DJ's data, and only "Update from stick" changes it.
     const std::optional<AnlzStickPhrases> phrases =
             readAnlzStickPhrases(anlzPath, timingOffset);
-    track->setStickPhrases(phrases
-                    ? std::make_shared<const AnlzStickPhrases>(*phrases)
-                    : nullptr);
+    if (phrases) {
+        track->setStickPhrases(std::make_shared<const AnlzStickPhrases>(*phrases));
+    }
     // End of AI-generated text.
 }
 

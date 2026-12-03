@@ -93,11 +93,13 @@ std::optional<AnlzPhrases> phrasesFromSection(
 
 // AI-generated (Claude Code). Start of AI-generated text.
 /// Mix Two: the phrases for the beat grid that an export writes (`gridMs`:
-/// the time in ms of each beat, without the timing offset). When the beats
-/// of the stick grid up to the end beat are in the export grid (1 ms or
-/// less apart), all at the same shift of k beats, the result has every beat
-/// number moved by k (k = 0: the phrases unchanged). Else nullopt: the
-/// phrases do not fit the grid.
+/// the time in ms of each beat, without the timing offset). When the export
+/// grid is the stick grid moved by a constant time of less than a quarter
+/// of a beat (every beat up to the end beat within 1 ms of the same move),
+/// at a shift of k beats, the result has every beat number moved by k
+/// (k = 0: the beat numbers unchanged). Else nullopt: the phrases do not
+/// fit the grid (another tempo, a move by half a beat, a grid that ends
+/// before the end beat).
 std::optional<AnlzPhrases> phrasesForGrid(
         const AnlzStickPhrases& stickPhrases, const QVector<quint32>& gridMs);
 // End of AI-generated text.

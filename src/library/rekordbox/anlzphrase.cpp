@@ -210,25 +210,32 @@ std::optional<AnlzPhrases> phrasesFromSection(
 namespace {
 
 // Two beat times within this many ms are the same beat (the grids round
-// each beat to whole ms).
+// each beat to whole ms). A moved grid may have every beat this far from the
+// common move.
 constexpr qint64 kSameBeatMs = 1;
 
-bool isSameBeat(quint32 a, quint32 b) {
-    return std::abs(static_cast<qint64>(a) - static_cast<qint64>(b)) <= kSameBeatMs;
+/// The index of the item of `grid` nearest to `ms` (the grid is sorted), or
+/// -1 for an empty grid.
+int indexOfNearestBeat(const QVector<quint32>& grid, quint32 ms) {
+    int best = -1;
+    qint64 bestDistance = std::numeric_limits<qint64>::max();
+    for (int i = 0; i < grid.size(); ++i) {
+        const qint64 distance = std::abs(static_cast<qint64>(grid.at(i)) - static_cast<qint64>(ms));
+        if (distance >= bestDistance) {
+            break;
+        }
+        best = i;
+        bestDistance = distance;
+    }
+    return best;
 }
 
-/// The index of the first item of `grid` that is the same beat as `ms`, or
-/// -1.
-int indexOfBeat(const QVector<quint32>& grid, quint32 ms) {
-    for (int i = 0; i < grid.size(); ++i) {
-        if (isSameBeat(grid.at(i), ms)) {
-            return i;
-        }
-        if (static_cast<qint64>(grid.at(i)) > static_cast<qint64>(ms) + kSameBeatMs) {
-            return -1;
-        }
+/// The length of a beat in ms from the first two beats of the grid, or 0.
+qint64 beatLengthMs(const QVector<quint32>& grid) {
+    if (grid.size() < 2) {
+        return 0;
     }
-    return -1;
+    return static_cast<qint64>(grid.at(1)) - static_cast<qint64>(grid.at(0));
 }
 
 /// The beat number moved by `shift`. Beat number 0 means "no beat" and stays
@@ -253,29 +260,52 @@ std::optional<AnlzPhrases> anlz::phrasesForGrid(
     if (stickGrid.isEmpty() || gridMs.isEmpty()) {
         return std::nullopt;
     }
+    // A grid that moved by less than a quarter of a beat (the same tempo,
+    // nudged by hand or analysed again) keeps its phrases.
+    qint64 beatMs = beatLengthMs(stickGrid);
+    if (beatMs <= 0) {
+        beatMs = beatLengthMs(gridMs);
+    }
+    const auto isNearMove = [beatMs](qint64 moveMs) {
+        return std::abs(moveMs) <= kSameBeatMs || 4 * std::abs(moveMs) < beatMs;
+    };
     // The shift: export beat i + shift is stick beat i. Either the first
-    // stick beat is in the export grid, or the first export beat is in the
-    // stick grid.
+    // stick beat is near a beat of the export grid, or the first export beat
+    // is near a beat of the stick grid. moveMs: export time minus stick time.
     int shift = 0;
-    if (const int index = indexOfBeat(gridMs, stickGrid.first()); index >= 0) {
+    qint64 moveMs = 0;
+    const int index = indexOfNearestBeat(gridMs, stickGrid.first());
+    const qint64 indexMoveMs =
+            static_cast<qint64>(gridMs.at(index)) - static_cast<qint64>(stickGrid.first());
+    if (isNearMove(indexMoveMs)) {
         shift = index;
-    } else if (const int stickIndex = indexOfBeat(stickGrid, gridMs.first());
-            stickIndex >= 0) {
-        shift = -stickIndex;
+        moveMs = indexMoveMs;
     } else {
-        return std::nullopt;
+        const int stickIndex = indexOfNearestBeat(stickGrid, gridMs.first());
+        const qint64 stickMoveMs = static_cast<qint64>(gridMs.first()) -
+                static_cast<qint64>(stickGrid.at(stickIndex));
+        if (!isNearMove(stickMoveMs)) {
+            return std::nullopt;
+        }
+        shift = -stickIndex;
+        moveMs = stickMoveMs;
     }
     // Every stick beat up to the end beat of the phrases must be in the
-    // export grid at the same shift. A stick beat before the export grid has
-    // no phrase on it (the shift checks below refuse a beat number below 1).
+    // export grid at the same shift, each within 1 ms of the same move. A
+    // stick beat before the export grid has no phrase on it (the shift
+    // checks below refuse a beat number below 1).
     const int lastBeat = std::min<int>(stickPhrases.phrases.endBeat, stickGrid.size());
     for (int beat = 1; beat <= lastBeat; ++beat) {
         const int exportBeat = beat + shift;
         if (exportBeat < 1) {
             continue;
         }
-        if (exportBeat > gridMs.size() ||
-                !isSameBeat(stickGrid.at(beat - 1), gridMs.at(exportBeat - 1))) {
+        if (exportBeat > gridMs.size()) {
+            return std::nullopt;
+        }
+        const qint64 beatMoveMs = static_cast<qint64>(gridMs.at(exportBeat - 1)) -
+                static_cast<qint64>(stickGrid.at(beat - 1));
+        if (std::abs(beatMoveMs - moveMs) > kSameBeatMs) {
             return std::nullopt;
         }
     }

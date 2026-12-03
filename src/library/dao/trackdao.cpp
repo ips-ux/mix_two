@@ -15,6 +15,7 @@
 #include "library/dao/analysisdao.h"
 #include "library/dao/cuedao.h"
 #include "library/dao/libraryhashdao.h"
+#include "library/dao/phrasedao.h"
 #include "library/dao/playlistdao.h"
 #include "library/dao/trackschema.h"
 #include "library/library_prefs.h"
@@ -920,6 +921,8 @@ TrackId TrackDAO::addTracksAddTrack(const TrackPointer& pTrack, bool unremove) {
         m_cueDao.saveTrackCues(
                 trackId,
                 pTrack->getCuePoints());
+        // AI-generated (Claude Code).
+        saveTrackPhrases(trackId, *pTrack);
 
         DEBUG_ASSERT(!m_tracksAddedSet.contains(trackId));
         m_tracksAddedSet.insert(trackId);
@@ -1646,6 +1649,18 @@ TrackPointer TrackDAO::getTrackById(TrackId trackId) const {
 
     // Populate track cues from the cues table.
     pTrack->setCuePoints(m_cueDao.getCuesForTrack(trackId));
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: the phrases of the track (track_phrases).
+    {
+        mixxx::PhraseDao phraseDao;
+        phraseDao.initialize(m_database);
+        if (const auto stored = phraseDao.load(trackId)) {
+            pTrack->setStickPhrases(
+                    std::make_shared<const mixxx::rekordbox::AnlzStickPhrases>(
+                            stored->phrases));
+        }
+    }
+    // End of AI-generated text.
     pTrack->markClean();
 
     // Synchronize the track's metadata with the corresponding source
@@ -1753,6 +1768,24 @@ TrackPointer TrackDAO::getTrackByRef(
 }
 
 // Saves a track's info back to the database
+// AI-generated (Claude Code). Start of AI-generated text.
+void TrackDAO::saveTrackPhrases(TrackId trackId, const Track& track) const {
+    // Mix Two: a track without phrases in memory leaves the stored row as it
+    // is (nothing in the app removes phrases; a purge of the track does).
+    const auto pPhrases = track.getStickPhrases();
+    if (!pPhrases) {
+        return;
+    }
+    mixxx::PhraseDao phraseDao;
+    phraseDao.initialize(m_database);
+    if (const auto stored = phraseDao.load(trackId);
+            stored && stored->phrases == *pPhrases) {
+        return;
+    }
+    phraseDao.save(trackId, *pPhrases);
+}
+// End of AI-generated text.
+
 bool TrackDAO::updateTrack(const Track& track) const {
     const TrackId trackId = track.getId();
     DEBUG_ASSERT(trackId.isValid());
@@ -1848,6 +1881,8 @@ bool TrackDAO::updateTrack(const Track& track) const {
             track.getWaveformSummary());
     m_cueDao.saveTrackCues(
             trackId, track.getCuePoints());
+    // AI-generated (Claude Code).
+    saveTrackPhrases(trackId, track);
     transaction.commit();
 
     // kLogger.debug() << "Update track in database took: " <<

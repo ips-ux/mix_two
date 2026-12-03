@@ -188,9 +188,10 @@ class Track : public QObject {
 
     // AI-generated (Claude Code). Start of AI-generated text.
     // Mix Two: the phrases of the track that the stick view read from the
-    // analysis files of a USB stick, with the beat grid that they index. They
-    // stay in memory only (no database column yet); the export to a stick
-    // writes them again. Null when the track has none.
+    // analysis files of a USB stick, with the beat grid that they index. The
+    // library keeps them (table track_phrases): the track load reads them,
+    // and a change marks the track dirty, so that the track save writes them.
+    // The export to a stick writes them again. Null when the track has none.
     void setStickPhrases(
             std::shared_ptr<const mixxx::rekordbox::AnlzStickPhrases> pPhrases);
     std::shared_ptr<const mixxx::rekordbox::AnlzStickPhrases> getStickPhrases() const;

@@ -67,6 +67,8 @@ class ColumnCache : public QObject {
         COLUMN_LIBRARYTABLE_TAG2,
         COLUMN_LIBRARYTABLE_TAG3,
         COLUMN_LIBRARYTABLE_TAG4,
+        // Mix Two: the phrases (mood and count) of the track.
+        COLUMN_LIBRARYTABLE_PHRASES,
         // End of AI-generated text.
 
         COLUMN_TRACKLOCATIONSTABLE_LOCATION,

@@ -327,7 +327,8 @@ TEST_F(SchemaManagerTest, LibraryRowsHaveNoLabelAfterTheUpgradeTo49) {
     // Categories slice 4: the record label column comes with revision 49.
     // (An upgrade to a missing revision is a debug assertion that ends the
     // test program, so stop here without it.)
-    ASSERT_EQ(49, MixxxDb::kRequiredSchemaVersion);
+    // AI-generated (Claude Code): revision 50 follows.
+    ASSERT_GE(MixxxDb::kRequiredSchemaVersion, 49);
     // A library of the version before the label, with one track row.
     {
         SchemaManager schemaManager(dbConnection());
@@ -357,5 +358,48 @@ TEST_F(SchemaManagerTest, LibraryRowsHaveNoLabelAfterTheUpgradeTo49) {
     ASSERT_TRUE(query.exec("SELECT label FROM library"));
     ASSERT_TRUE(query.next());
     EXPECT_EQ(QStringLiteral("Ninja Tune"), query.value(0).toString());
+}
+// End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
+TEST_F(SchemaManagerTest, TrackPhrasesAreEmptyAfterTheUpgradeTo50) {
+    // Revision 50: the phrases of the tracks come with revision 50. (An upgrade
+    // to a missing revision is a debug assertion that ends the test program,
+    // so stop here without it.)
+    ASSERT_GE(MixxxDb::kRequiredSchemaVersion, 50);
+    {
+        SchemaManager schemaManager(dbConnection());
+        ASSERT_EQ(SchemaManager::Result::UpgradeSucceeded,
+                schemaManager.upgradeToSchemaVersion(
+                        49, MixxxDb::kDefaultSchemaFile));
+        QSqlQuery query(dbConnection());
+        ASSERT_TRUE(query.exec(
+                "INSERT INTO library (artist, title) VALUES ('Bonobo', 'Kerala')"));
+        EXPECT_FALSE(query.exec("SELECT track_id FROM track_phrases"));
+    }
+
+    SchemaManager schemaManager(dbConnection());
+    ASSERT_EQ(SchemaManager::Result::UpgradeSucceeded,
+            schemaManager.upgradeToSchemaVersion(
+                    50, MixxxDb::kDefaultSchemaFile));
+    EXPECT_EQ(50, schemaManager.readCurrentVersion());
+
+    // The library row stays; the table is empty and takes one row for each
+    // track.
+    QSqlQuery query(dbConnection());
+    ASSERT_TRUE(query.exec("SELECT id, artist FROM library"));
+    ASSERT_TRUE(query.next());
+    const int trackId = query.value(0).toInt();
+    EXPECT_EQ(QStringLiteral("Bonobo"), query.value(1).toString());
+    ASSERT_TRUE(query.exec("SELECT COUNT(*) FROM track_phrases"));
+    ASSERT_TRUE(query.next());
+    EXPECT_EQ(0, query.value(0).toInt());
+    const QString insert = QStringLiteral(
+            "INSERT INTO track_phrases (track_id, source, mood, bank, phrase_count, "
+            "end_beat, section, grid) VALUES (%1, 0, 1, 0, 2, 65, x'00', x'00')")
+                                   .arg(trackId);
+    EXPECT_TRUE(query.exec(insert));
+    // One row for each track.
+    EXPECT_FALSE(query.exec(insert));
 }
 // End of AI-generated text.

@@ -14,6 +14,7 @@
 #include "waveform/renderers/waveformsignalcolors.h"
 #include "waveform/waveform.h"
 #include "widget/trackdroptarget.h"
+#include "widget/overviewphrases.h"
 #include "widget/wcuemenupopup.h"
 #include "widget/wwidget.h"
 
@@ -105,6 +106,9 @@ class WOverview : public WWidget, public TrackDropTarget {
     void drawEndOfTrackBackground(QPainter* pPainter);
     void drawAxis(QPainter* pPainter);
     void drawWaveformPixmap(QPainter* pPainter);
+    // AI-generated (Claude Code): Mix Two, the phrase band (see
+    // widget/overviewphrases.h).
+    void drawPhraseBands(QPainter* pPainter);
     void drawMinuteMarkers(QPainter* pPainter);
     void drawPlayedOverlay(QPainter* pPainter);
     void drawPlayPosition(QPainter* pPainter);
@@ -209,6 +213,13 @@ class WOverview : public WWidget, public TrackDropTarget {
 
     // Current active track
     TrackPointer m_pCurrentTrack;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: the blocks of the phrase band, made again when the phrases of
+    // the track or its length change.
+    std::shared_ptr<const mixxx::rekordbox::AnlzStickPhrases> m_pPhraseBandsSource;
+    double m_phraseBandsDurationMs = 0.0;
+    QList<mixxx::OverviewPhraseBand> m_phraseBands;
+    // End of AI-generated text.
     ConstWaveformPointer m_pWaveform;
 
     QImage m_waveformSourceImage;

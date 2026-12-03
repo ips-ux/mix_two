@@ -8,6 +8,7 @@
 #include <QPainter>
 #include <QPen>
 #include <QVBoxLayout>
+#include <algorithm>
 
 #include "analyzer/analyzerprogress.h"
 #include "control/controlproxy.h"
@@ -17,6 +18,7 @@
 #include "preferences/colorpalettesettings.h"
 #include "track/track.h"
 #include "util/colorcomponents.h"
+#include "widget/overviewphrases.h"
 #include "util/dnd.h"
 #include "util/duration.h"
 #include "util/math.h"
@@ -762,6 +764,35 @@ void WOverview::leaveEvent(QEvent* pEvent) {
     update();
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+void WOverview::drawPhraseBands(QPainter* pPainter) {
+    // Mix Two: the phrases of the track as a band of coloured blocks at the
+    // bottom of the overview (one eighth of its height). Horizontal only.
+    if (!m_pCurrentTrack || m_orientation != Qt::Horizontal) {
+        return;
+    }
+    const auto pPhrases = m_pCurrentTrack->getStickPhrases();
+    if (!pPhrases) {
+        m_pPhraseBandsSource.reset();
+        m_phraseBands.clear();
+        return;
+    }
+    const double durationMs = m_pCurrentTrack->getDuration() * 1000.0;
+    if (pPhrases != m_pPhraseBandsSource || durationMs != m_phraseBandsDurationMs) {
+        m_pPhraseBandsSource = pPhrases;
+        m_phraseBandsDurationMs = durationMs;
+        m_phraseBands = mixxx::overviewPhraseBands(*pPhrases, durationMs);
+    }
+    if (m_phraseBands.isEmpty()) {
+        return;
+    }
+    const int bandHeight = std::max(4, height() / 8);
+    // The same x scale as the marks: 1 px border on each side.
+    const QRect bandRect(1, height() - bandHeight, std::max(0, width() - 2), bandHeight);
+    mixxx::paintOverviewPhraseBands(pPainter, bandRect, m_phraseBands);
+}
+// End of AI-generated text.
+
 void WOverview::paintEvent(QPaintEvent* pEvent) {
     Q_UNUSED(pEvent);
     ScopedTimer t(QStringLiteral("WOverview::paintEvent"));
@@ -779,6 +810,8 @@ void WOverview::paintEvent(QPaintEvent* pEvent) {
         drawEndOfTrackBackground(&painter);
         drawAxis(&painter);
         drawWaveformPixmap(&painter);
+        // AI-generated (Claude Code): Mix Two, the phrase band.
+        drawPhraseBands(&painter);
         drawPlayedOverlay(&painter);
         drawMinuteMarkers(&painter);
         drawPlayPosition(&painter);

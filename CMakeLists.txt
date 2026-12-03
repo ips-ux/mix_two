@@ -1465,6 +1465,7 @@ add_library(
   src/library/dao/stickstatedao.cpp
   src/library/dao/hotcuebankdao.cpp
   src/library/dao/tagdao.cpp
+  src/library/dao/phrasedao.cpp
   src/library/tags/tagcells.cpp
   src/library/tags/tageditormodel.cpp
   src/library/tags/tagexport.cpp
@@ -1940,6 +1941,7 @@ add_library(
   src/widget/wnumberpos.cpp
   src/widget/wnumberrate.cpp
   src/widget/woverview.cpp
+  src/widget/overviewphrases.cpp
   src/widget/wpixmapstore.cpp
   src/widget/wphasemeter.cpp
   src/widget/wplaybutton.cpp
@@ -3230,9 +3232,11 @@ if(BUILD_TESTING)
     src/test/tableview_test.cpp
     src/test/taglibtest.cpp
     src/test/tagdao_test.cpp
+    src/test/phrasedao_test.cpp
     src/test/tageditor_test.cpp
     src/test/tagexport_test.cpp
     src/test/overviewslipline_test.cpp
+    src/test/overviewphrases_test.cpp
     src/test/bitdepth_test.cpp
     src/test/trackdao_test.cpp
     src/test/trackdisplayprops_test.cpp

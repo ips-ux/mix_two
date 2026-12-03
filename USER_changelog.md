@@ -47,14 +47,37 @@ were on the stick before stay.
 <!-- End of AI-generated text. -->
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Phrases: Mix Two keeps the phrases of a track
+
+Mix Two keeps the phrases of a track and shows them as a band in the
+overview. "Update from stick" takes the phrases from a stick.
+
+- When you load a track from a stick, the library keeps the phrases that
+  rekordbox analysed. A stick without phrases does not remove the phrases
+  that the library has.
+- "Update from stick" shows a "Phrases" row when the stick has phrases that
+  the library does not have. An example is "Phrases: 7 on the stick (High),
+  none in the library". Tick the row to take the phrases.
+- The overview of a deck shows the phrases as a band of coloured blocks at
+  the bottom. A wide block shows the name of the phrase, for example
+  "Chorus 1".
+- The library has a "Phrases" column with the mood and the number of
+  phrases, for example "High (7)". The column is hidden at first. To show
+  it, right-click the column header.
+- When you move the beat grid by less than a quarter of a beat, the export
+  moves the phrases with it. When you change the tempo or move the grid by
+  more, the export does not write the phrases and shows a warning.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Stick export: the phrases of rekordbox stay on the stick
 
 An export keeps the phrases rekordbox analysed for a track on the stick.
-When you load a track from a stick, Mix Two keeps its phrases until you
-close Mix Two. The next export writes them to the stick. When the export
-updates a row of rekordbox, the row keeps its phrases. When you changed the
-beat grid, the phrases do not fit it. Then the export does not write them
-and shows a warning. You do not see the phrases in Mix Two yet.
+When you load a track from a stick, Mix Two keeps its phrases. The next
+export writes them to the stick. When the export updates a row of
+rekordbox, the row keeps its phrases. When you changed the beat grid, the
+phrases do not fit it. Then the export does not write them and shows a
+warning.
 <!-- End of AI-generated text. -->
 
 <!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
@@ -108,7 +131,7 @@ those files.
 
 Mix Two reads and writes the phrase data of a track in the stick's analysis
 files. The phrase data gives the parts of a track, for example Intro, Chorus
-and Outro. You do not see the phrases in Mix Two yet.
+and Outro.
 <!-- End of AI-generated text. -->
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->

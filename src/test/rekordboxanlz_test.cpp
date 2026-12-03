@@ -238,7 +238,9 @@ TEST_F(RekordboxAnlzTest, LegacyFileAloneGivesNoPhrases) {
     EXPECT_FALSE(mixxx::rekordbox::readAnlzStickPhrases(datPath(), 0).has_value());
 }
 
-TEST_F(RekordboxAnlzTest, ExtWithoutPhrasesRemovesThePhrasesOfAnEarlierRead) {
+// S3 (AI-generated, Claude Code): was ExtWithoutPhrasesRemovesThePhrasesOfAnEarlierRead.
+// The library keeps the phrases; only "Update from stick" changes them.
+TEST_F(RekordboxAnlzTest, ExtWithoutPhrasesKeepsThePhrasesOfAnEarlierRead) {
     AnlzWriter dat;
     dat.beatGrid(128.0, 50, 400);
     ASSERT_TRUE(dat.save(datPath()));
@@ -252,7 +254,8 @@ TEST_F(RekordboxAnlzTest, ExtWithoutPhrasesRemovesThePhrasesOfAnEarlierRead) {
     pTrack->setStickPhrases(
             std::make_shared<const mixxx::rekordbox::AnlzStickPhrases>(earlier));
     mixxx::rekordbox::readAnalysisFiles(pTrack, kSampleRate, 0, datPath());
-    EXPECT_FALSE(pTrack->getStickPhrases());
+    ASSERT_TRUE(pTrack->getStickPhrases());
+    EXPECT_EQ(earlier, *pTrack->getStickPhrases());
 }
 // End of AI-generated text.
 

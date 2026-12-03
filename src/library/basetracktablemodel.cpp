@@ -396,6 +396,8 @@ bool BaseTrackTableModel::isColumnHiddenByDefault(
             column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_BIT_DEPTH) ||
             // AI-generated (Claude Code): Mix Two: the record label.
             column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_LABEL) ||
+            // AI-generated (Claude Code): Mix Two: the phrases.
+            column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_PHRASES) ||
             column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_CHANNELS) ||
             column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_COMPOSER) ||
             column == fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_FILETYPE) ||

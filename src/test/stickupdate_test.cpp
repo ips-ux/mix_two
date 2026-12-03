@@ -699,7 +699,9 @@ TEST(StickUpdateRoundTripTest, ExportedAnalysisGivesNoChange) {
 // A stick with phrases (a synthetic PSSI section, last in the .EXT file):
 // "Update from stick" does not compare phrases yet, and the section changes
 // nothing in the compare of the cues and the grid.
-TEST(StickUpdateRoundTripTest, PhrasesOnTheStickGiveNoChange) {
+// S3 (AI-generated, Claude Code): was PhrasesOnTheStickGiveNoChange; the
+// compare now has the phrases.
+TEST(StickUpdateRoundTripTest, PhrasesOnTheStickAreAChangeUntilTheLibraryHasThem) {
     const TrackPointer pTrack = makeLibraryTrack();
     auto data = anlzCuesAndGridFrom(*pTrack, nullptr, nullptr);
     ASSERT_TRUE(data);
@@ -730,10 +732,132 @@ TEST(StickUpdateRoundTripTest, PhrasesOnTheStickGiveNoChange) {
     EXPECT_EQ(onStick->hotCues.size(), 1);
     EXPECT_EQ(onStick->memoryCues.size(), 2);
     EXPECT_EQ(onStick->beats.size(), inLibrary->beats.size());
+    ASSERT_TRUE(onStick->phrases.has_value());
+    EXPECT_EQ(phrases, onStick->phrases->phrases);
+    EXPECT_FALSE(inLibrary->phrases.has_value());
     const auto diff = compareStickWithLibrary(
             {stickTrack(1, kMixTwoDbId, 42)}, kMixTwoDbId, fixedReaders(*onStick, *inLibrary));
     EXPECT_EQ(diff.tracksCompared, 1);
-    EXPECT_TRUE(diff.changes.isEmpty());
+    ASSERT_EQ(1, diff.changes.size());
+    EXPECT_TRUE(diff.changes.first().phrasesChanged);
+    EXPECT_FALSE(diff.changes.first().hotCuesChanged);
+    EXPECT_FALSE(diff.changes.first().memoryCuesChanged);
+    EXPECT_FALSE(diff.changes.first().beatGridChanged);
+    // The library track gets the phrases of the stick: no change.
+    pTrack->setStickPhrases(std::make_shared<const AnlzStickPhrases>(*onStick->phrases));
+    const auto inLibraryNow = libraryAnalysisOf(*pTrack);
+    ASSERT_TRUE(inLibraryNow);
+    EXPECT_TRUE(compareStickWithLibrary({stickTrack(1, kMixTwoDbId, 42)},
+            kMixTwoDbId,
+            fixedReaders(*onStick, *inLibraryNow))
+                        .changes.isEmpty());
+}
+// End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// The phrases in the compare, the rows of the dialog, the take
+// and the record marks.
+
+AnlzStickPhrases phrasesOf(quint16 mood, std::initializer_list<std::pair<quint16, quint16>> kindBeats) {
+    AnlzStickPhrases stick;
+    stick.phrases.mood = mood;
+    for (const auto& kindBeat : kindBeats) {
+        AnlzPhrase phrase;
+        phrase.kind = kindBeat.first;
+        phrase.beat = kindBeat.second;
+        stick.phrases.phrases.append(phrase);
+    }
+    stick.phrases.endBeat = 4;
+    // The grid of sampleAnalysis().
+    stick.gridMs = {100, 569, 1038, 1506};
+    return stick;
+}
+
+TEST(StickUpdateDiffTest, PhrasesOnTheStickAndNoneInTheLibraryAreAPhraseChange) {
+    StickTrackAnalysis onStick = sampleAnalysis();
+    onStick.phrases = phrasesOf(1, {{1, 1}, {5, 3}});
+    const auto diff = compareStickWithLibrary(
+            {stickTrack(1, kMixTwoDbId, 42)}, kMixTwoDbId, readers(onStick, sampleAnalysis()));
+    ASSERT_EQ(1, diff.changes.size());
+    const StickTrackChange& change = diff.changes.first();
+    EXPECT_TRUE(change.phrasesChanged);
+    EXPECT_FALSE(change.hotCuesChanged);
+    EXPECT_FALSE(change.beatGridChanged);
+    ASSERT_TRUE(change.onStick.phrases.has_value());
+
+    const QList<StickUpdateItem> items = stickUpdateItems(diff, {});
+    ASSERT_EQ(1, items.size());
+    EXPECT_EQ(StickUpdateItemKind::Phrases, items.first().kind);
+    EXPECT_EQ(QStringLiteral("Phrases: 2 on the stick (High), none in the library"),
+            items.first().text);
+    EXPECT_TRUE(items.first().tickedAtStart);
+    const StickUpdateChoice choice = stickUpdateChoice(items, {true});
+    ASSERT_EQ(1, choice.tracks.size());
+    EXPECT_TRUE(choice.tracks.first().second.phrases);
+    EXPECT_TRUE(choice.tracks.first().second.any());
+}
+
+TEST(StickUpdateDiffTest, OtherPhrasesInTheLibraryAreAPhraseChange) {
+    StickTrackAnalysis onStick = sampleAnalysis();
+    onStick.phrases = phrasesOf(1, {{1, 1}, {5, 3}});
+    StickTrackAnalysis inLibrary = sampleAnalysis();
+    inLibrary.phrases = phrasesOf(2, {{1, 1}, {9, 2}, {10, 4}});
+    const auto diff = compareStickWithLibrary(
+            {stickTrack(1, kMixTwoDbId, 42)}, kMixTwoDbId, readers(onStick, inLibrary));
+    ASSERT_EQ(1, diff.changes.size());
+    EXPECT_TRUE(diff.changes.first().phrasesChanged);
+    const QList<StickUpdateItem> items = stickUpdateItems(diff, {});
+    ASSERT_EQ(1, items.size());
+    EXPECT_EQ(QStringLiteral("Phrases: 2 on the stick (High), 3 in the library (Mid)"),
+            items.first().text);
+}
+
+TEST(StickUpdateDiffTest, TheSamePhrasesOrNoneOnTheStickAreNoChange) {
+    StickTrackAnalysis withPhrases = sampleAnalysis();
+    withPhrases.phrases = phrasesOf(1, {{1, 1}, {5, 3}});
+    EXPECT_TRUE(compareStickWithLibrary({stickTrack(1, kMixTwoDbId, 42)},
+            kMixTwoDbId,
+            readers(withPhrases, withPhrases))
+                        .changes.isEmpty());
+    // The stick has no phrases (rekordbox did not analyse them): the
+    // library keeps its phrases, no change.
+    EXPECT_TRUE(compareStickWithLibrary({stickTrack(1, kMixTwoDbId, 42)},
+            kMixTwoDbId,
+            readers(sampleAnalysis(), withPhrases))
+                        .changes.isEmpty());
+}
+
+TEST(StickUpdateTakeTest, TakesThePhrasesOnlyWhenTicked) {
+    StickTrackAnalysis onStick = sampleAnalysis();
+    onStick.phrases = phrasesOf(1, {{1, 1}, {5, 3}});
+    const TrackPointer pTrack = makeLibraryTrack();
+    StickTakePicks hotCuesOnly;
+    hotCuesOnly.hotCues = true;
+    applyStickAnalysis(pTrack.get(), onStick, hotCuesOnly);
+    EXPECT_FALSE(pTrack->getStickPhrases());
+    StickTakePicks picks;
+    picks.phrases = true;
+    applyStickAnalysis(pTrack.get(), onStick, picks);
+    ASSERT_TRUE(pTrack->getStickPhrases());
+    EXPECT_EQ(*onStick.phrases, *pTrack->getStickPhrases());
+}
+
+TEST(StickUpdateStateTest, ATakenPhraseChangeIsMarkedTaken) {
+    const QString a = QStringLiteral("/Contents/A/a.mp3");
+    StickTrackDiff diff;
+    StickTrackChange change;
+    change.stickTrack.stickPath = a;
+    change.phrasesChanged = true;
+    diff.changes.append(change);
+    StickUpdateChoice choice;
+    StickTakePicks picks;
+    picks.phrases = true;
+    choice.tracks.append({0, picks});
+    QHash<QString, StickTrackState> now;
+    now.insert(a, hashes(a, "1"));
+    const StickStateRecord record = stickStateAfterUpdate(diff, {}, choice, now);
+    ASSERT_EQ(1, record.tracks.size());
+    EXPECT_EQ(StickStateMark::Taken, record.tracks.first().mark);
 }
 // End of AI-generated text.
 

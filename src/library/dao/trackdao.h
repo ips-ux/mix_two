@@ -212,6 +212,10 @@ class TrackDAO : public QObject, public virtual DAO, public virtual GlobalTrackC
     // Callback for GlobalTrackCache
     mixxx::FileAccess relocateCachedTrack(TrackId trackId) override;
 
+    // AI-generated (Claude Code): Mix Two, writes the phrases of the track
+    // to track_phrases when it has phrases that the row does not have.
+    void saveTrackPhrases(TrackId trackId, const Track& track) const;
+
     CueDAO& m_cueDao;
     PlaylistDAO& m_playlistDao;
     AnalysisDao& m_analysisDao;

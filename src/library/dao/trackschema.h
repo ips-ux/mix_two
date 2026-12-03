@@ -70,6 +70,10 @@ const QString LIBRARYTABLE_TAG4 = QStringLiteral("tag4");
 // Mix Two: in the search columns, plain search text also matches the tag
 // names of every level.
 const QString LIBRARYTABLE_TAG = QStringLiteral("tag");
+// AI-generated (Claude Code). Start of AI-generated text.
+// Mix Two: the phrases of a track (mood and count, from track_phrases).
+const QString LIBRARYTABLE_PHRASES = QStringLiteral("phrases");
+// End of AI-generated text.
 // End of AI-generated text.
 
 const QString TRACKLOCATIONSTABLE_ID = QStringLiteral("id");

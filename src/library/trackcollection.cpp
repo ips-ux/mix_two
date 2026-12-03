@@ -9,6 +9,7 @@
 #include <algorithm>
 
 #include "library/basetrackcache.h"
+#include "library/dao/phrasedao.h"
 #include "library/libraryprotection.h"
 #include "library/trackset/crate/crate.h"
 #include "moc_trackcollection.cpp"
@@ -745,6 +746,14 @@ bool TrackCollection::purgeTracks(
     }
     // TODO(XXX): Move reversible actions inside transaction
     m_cueDao.deleteCuesForTracks(trackIds);
+    // AI-generated (Claude Code): Mix Two, the phrases of the tracks.
+    {
+        mixxx::PhraseDao phraseDao;
+        phraseDao.initialize(m_database);
+        for (const TrackId& trackId : trackIds) {
+            phraseDao.remove(trackId);
+        }
+    }
     m_playlistDao.removeTracksFromPlaylists(trackIds, true);
     m_analysisDao.deleteAnalyses(trackIds);
 

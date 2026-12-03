@@ -45,6 +45,11 @@ struct StickTrackAnalysis {
     /// hotCue 0; a memory cue with an end is a memory loop.
     QList<AnlzCue> memoryCues;
     QVector<StickBeat> beats;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// The phrases (PSSI) with the grid that their beat numbers index;
+    /// nullopt when there are none.
+    std::optional<AnlzStickPhrases> phrases;
+    // End of AI-generated text.
     /// The MP3 timing offset of the audio file in ms (0 for other formats).
     /// The library side sets it from the file of the library; the compare
     /// gives it to the reader of the stick.
@@ -189,6 +194,10 @@ struct StickTrackChange {
     /// The tags of `tagsOnStick` that the library does not have in that
     /// level. Take makes them.
     QList<StickTag> newTags;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// The stick has phrases and the library has none or other ones.
+    bool phrasesChanged = false;
+    // End of AI-generated text.
     // End of AI-generated text.
 };
 
@@ -257,9 +266,12 @@ struct StickTakePicks {
     // AI-generated (Hermes implementer subagent). Start of AI-generated text.
     bool tags = false;
     // End of AI-generated text.
+    // AI-generated (Claude Code). Start of AI-generated text.
+    bool phrases = false;
+    // End of AI-generated text.
     bool any() const {
         return hotCues || memoryCues || loops || beatGrid || color || rating || comment ||
-                tags;
+                tags || phrases;
     }
 };
 
@@ -337,6 +349,10 @@ enum class StickUpdateItemKind {
     // AI-generated (Hermes implementer subagent). Start of AI-generated text.
     /// The My Tags of the track (levels 1-4).
     Tags,
+    // End of AI-generated text.
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// The phrases of the track.
+    Phrases,
     // End of AI-generated text.
     /// Import the history as a playlist.
     History,

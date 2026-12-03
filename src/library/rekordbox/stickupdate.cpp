@@ -666,6 +666,39 @@ QString stickTagsText(const QList<StickTag>& tags) {
 }
 // End of AI-generated text.
 
+// AI-generated (Claude Code). Start of AI-generated text.
+namespace {
+
+/// The same phrases on the same grid (each beat 1 ms or less apart).
+bool isSamePhrases(const AnlzStickPhrases& a, const AnlzStickPhrases& b) {
+    if (a.phrases != b.phrases || a.gridMs.size() != b.gridMs.size()) {
+        return false;
+    }
+    for (int i = 0; i < a.gridMs.size(); ++i) {
+        if (std::abs(static_cast<qint64>(a.gridMs.at(i)) - static_cast<qint64>(b.gridMs.at(i))) >
+                1) {
+            return false;
+        }
+    }
+    return true;
+}
+
+QString moodName(quint16 mood) {
+    switch (mood) {
+    case 1:
+        return QCoreApplication::translate("StickUpdate", "High");
+    case 2:
+        return QCoreApplication::translate("StickUpdate", "Mid");
+    case 3:
+        return QCoreApplication::translate("StickUpdate", "Low");
+    default:
+        return QCoreApplication::translate("StickUpdate", "unknown mood");
+    }
+}
+
+} // namespace
+// End of AI-generated text.
+
 StickTrackDiff compareStickWithLibrary(const QList<StickTrackRef>& stickTracks,
         qint64 mixTwoMasterDbId,
         const StickUpdateReaders& readers) {
@@ -738,9 +771,16 @@ StickTrackDiff compareStickWithLibrary(const QList<StickTrackRef>& stickTracks,
             }
         }
         // End of AI-generated text.
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // Phrases: only when the stick has them. A stick without phrases
+        // (rekordbox did not analyse them) is no change: the library keeps
+        // its phrases.
+        change.phrasesChanged = onStick->phrases &&
+                (!inLibrary->phrases || !isSamePhrases(*onStick->phrases, *inLibrary->phrases));
+        // End of AI-generated text.
         if (change.hotCuesChanged || change.memoryCuesChanged || change.loopsChanged ||
                 change.beatGridChanged || change.colorChanged || change.ratingChanged ||
-                change.commentChanged || change.tagsChanged) {
+                change.commentChanged || change.tagsChanged || change.phrasesChanged) {
             change.onStick = *onStick;
             change.inLibrary = *inLibrary;
             diff.changes.append(change);
@@ -772,6 +812,11 @@ std::optional<StickTrackAnalysis> libraryAnalysisOf(const Track& track) {
             color ? std::optional<QRgb>(static_cast<RgbColor::code_t>(*color)) : std::nullopt);
     analysis.rating = std::clamp(track.getRating(), 0, 5);
     analysis.comment = track.getComment();
+    // AI-generated (Claude Code). Start of AI-generated text.
+    if (const auto pPhrases = track.getStickPhrases()) {
+        analysis.phrases = *pPhrases;
+    }
+    // End of AI-generated text.
     return analysis;
 }
 
@@ -799,6 +844,10 @@ std::optional<StickTrackAnalysis> readStickAnalysisFiles(
             !readAnlzFile(ext, timingOffsetMs, false, true, &analysis)) {
         return std::nullopt;
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The phrases are in the .EXT file only.
+    analysis.phrases = readAnlzStickPhrases(datPath, timingOffsetMs);
+    // End of AI-generated text.
     return analysis;
 }
 
@@ -909,6 +958,13 @@ StickTakeResult applyStickAnalysis(
     if (picks.comment) {
         pTrack->setComment(onStick.comment);
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The phrases with the grid of the stick that they index; the track
+    // save writes them to the library.
+    if (picks.phrases && onStick.phrases) {
+        pTrack->setStickPhrases(std::make_shared<const AnlzStickPhrases>(*onStick.phrases));
+    }
+    // End of AI-generated text.
     return result;
 }
 
@@ -1021,6 +1077,21 @@ QList<StickUpdateItem> stickUpdateItems(
             add(StickUpdateItemKind::Tags, itemText);
         }
         // End of AI-generated text.
+        // AI-generated (Claude Code). Start of AI-generated text.
+        if (change.phrasesChanged && onStick.phrases) {
+            const AnlzPhrases& stick = onStick.phrases->phrases;
+            const QString inLibraryText = inLibrary.phrases
+                    ? text("%1 in the library (%2)")
+                              .arg(inLibrary.phrases->phrases.phrases.size())
+                              .arg(moodName(inLibrary.phrases->phrases.mood))
+                    : text("none in the library");
+            add(StickUpdateItemKind::Phrases,
+                    text("Phrases: %1 on the stick (%2), %3")
+                            .arg(QString::number(stick.phrases.size()),
+                                    moodName(stick.mood),
+                                    inLibraryText));
+        }
+        // End of AI-generated text.
     }
     // The tracks that are not in the library: the DJ can add each one, as
     // the tracks of a history.
@@ -1122,6 +1193,10 @@ StickUpdateChoice stickUpdateChoice(
             break;
         case StickUpdateItemKind::Tags:
             picks[item.index].tags = true;
+            break;
+        case StickUpdateItemKind::Phrases:
+            // AI-generated (Claude Code).
+            picks[item.index].phrases = true;
             break;
         case StickUpdateItemKind::History:
             if (!histories.contains(item.index)) {
@@ -1430,7 +1505,7 @@ QString stickChangesNotTakenText(const StickChangesNotTaken& changes) {
     }
     QStringList parts;
     if (!changes.changedTracks.isEmpty()) {
-        parts.append(text("%n track(s) with changed cues, beat grids or My Tags",
+        parts.append(text("%n track(s) with changed cues, beat grids, My Tags or phrases",
                 static_cast<int>(changes.changedTracks.size())));
     }
     if (!changes.newHistories.isEmpty()) {

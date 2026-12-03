@@ -4,6 +4,7 @@
 #include <QtDebug>
 
 #include "library/basetrackcache.h"
+#include "library/dao/phrasedao.h"
 #include "library/dao/tagdao.h"
 #include "library/dao/trackschema.h"
 #include "library/library.h"
@@ -81,7 +82,9 @@ MixxxLibraryFeature::MixxxLibraryFeature(Library* pLibrary,
             LIBRARYTABLE_TAG1,
             LIBRARYTABLE_TAG2,
             LIBRARYTABLE_TAG3,
-            LIBRARYTABLE_TAG4};
+            LIBRARYTABLE_TAG4,
+            // The phrases: mood and count, from track_phrases.
+            LIBRARYTABLE_PHRASES};
     // End of AI-generated text.
     QStringList searchColumns = {
             LIBRARYTABLE_ARTIST,
@@ -109,6 +112,12 @@ MixxxLibraryFeature::MixxxLibraryFeature(Library* pLibrary,
         if (tagLevel >= 0) {
             qualifiedTableColumns.append(
                     TagDao::columnSql(tagLevel, QStringLiteral("library.id")) +
+                    QStringLiteral(" AS ") + col);
+            continue;
+        }
+        if (col == LIBRARYTABLE_PHRASES) {
+            qualifiedTableColumns.append(
+                    mixxx::PhraseDao::columnSql(QStringLiteral("library.id")) +
                     QStringLiteral(" AS ") + col);
             continue;
         }
