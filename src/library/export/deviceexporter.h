@@ -84,6 +84,23 @@ class DeviceExporter : public QWidget {
     void updateFromStickRequested(const QString& stickRoot);
     // End of AI-generated text.
 
+  protected:
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// Starts the export job, after the check of the stick.
+    /// `historiesNow` goes into the record of the stick after the export.
+    /// The result box opens after the slot of the result has returned: no
+    /// event loop runs inside that slot, so nothing that the end of the job
+    /// deletes is in use when the user closes the box.
+    void startExportJob(const QSharedPointer<DeviceLibraryPlusExportRequest>& pRequest,
+            const QString& exportedVolumeRoot,
+            const QString& exportedIdentity,
+            const QStringList& historiesNow);
+
+    /// Makes the job of an export. A test gives a job of its own.
+    virtual DeviceLibraryPlusExportJob* makeExportJob(
+            const DeviceLibraryPlusExportRequest& request);
+    // End of AI-generated text.
+
   private slots:
     void beginExport(QSharedPointer<mixxx::DeviceLibraryPlusExportRequest> pRequest);
 
@@ -111,12 +128,6 @@ class DeviceExporter : public QWidget {
     /// the library since the last export. Asks what to do.
     StickCheckDecision askAboutStickChanges(const rekordbox::StickChangesNotTaken& changes);
 
-    /// Starts the export job, after the check of the stick.
-    /// `historiesNow` goes into the record of the stick after the export.
-    void startExportJob(const QSharedPointer<DeviceLibraryPlusExportRequest>& pRequest,
-            const QString& exportedVolumeRoot,
-            const QString& exportedIdentity,
-            const QStringList& historiesNow);
     // End of AI-generated text.
 
     UserSettingsPointer m_pConfig;

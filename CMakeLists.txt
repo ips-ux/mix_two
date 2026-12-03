@@ -3193,6 +3193,7 @@ if(BUILD_TESTING)
     src/test/categories_test.cpp
     src/test/categorieswidget_test.cpp
     src/test/deviceexportsidebar_test.cpp
+    src/test/deviceexporter_test.cpp
     src/test/libraryskin_test.cpp
     src/test/sidebarlabel_test.cpp
     src/test/portmidicontroller_test.cpp

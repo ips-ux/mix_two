@@ -1,11 +1,13 @@
 #include "library/export/deviceexporter.h"
 #include "library/librarydialogs.h"
 
+#include <QAbstractButton>
 #include <QEventLoop>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QMessageBox>
 #include <QPointer>
+#include <QProgressBar>
 #include <QProgressDialog>
 #include <QPushButton>
 #include <QRandomGenerator>
@@ -356,8 +358,7 @@ void DeviceExporter::startExportJob(
     // The job runs in a background thread. It has no parent: the destruction
     // of this object must not delete a thread that runs. The job deletes
     // itself after `finished`.
-    auto* pJob = new DeviceLibraryPlusExportJob(
-            nullptr, m_pTrackCollectionManager, *pRequest);
+    auto* pJob = makeExportJob(*pRequest);
     m_pJob = pJob;
     connect(pJob, &QThread::finished, pJob, &QObject::deleteLater);
 
@@ -367,41 +368,57 @@ void DeviceExporter::startExportJob(
     auto pProgressDlg = make_parented<QProgressDialog>(this);
     pProgressDlg->setWindowModality(Qt::WindowModal);
     pProgressDlg->setLabelText(tr("Exporting to the stick..."));
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The values of the job go to the bar of the dialog, not to
+    // QProgressDialog::setValue(): for a modal dialog that function runs the
+    // event loop. The result and the end of the job could then come inside
+    // it, and the end of the job deletes the dialog while its setValue()
+    // still runs.
+    auto* pBar = new QProgressBar(pProgressDlg);
+    pProgressDlg->setBar(pBar);
+    // The dialog shows at once (the timer of setMinimumDuration(0)).
     pProgressDlg->setMinimumDuration(0);
-    connect(pJob,
-            &DeviceLibraryPlusExportJob::jobMaximum,
-            pProgressDlg,
-            &QProgressDialog::setMaximum);
-    connect(pJob,
-            &DeviceLibraryPlusExportJob::jobProgress,
-            pProgressDlg,
-            &QProgressDialog::setValue);
+    pProgressDlg->setValue(0);
+    connect(pJob, &DeviceLibraryPlusExportJob::jobMaximum, pBar, &QProgressBar::setMaximum);
+    connect(pJob, &DeviceLibraryPlusExportJob::jobProgress, pBar, &QProgressBar::setValue);
+    // End of AI-generated text.
     connect(pJob, &QThread::finished, pProgressDlg, &QObject::deleteLater);
     const QPointer<QProgressDialog> pProgressGuard(pProgressDlg.get());
+    // AI-generated (Claude Code). Start of AI-generated text.
+    const QPointer<QProgressBar> pBarGuard(pBar);
+    // Closes the progress dialog before a result box opens. Late progress
+    // signals must not change it.
+    const auto closeProgress = [pJob, pProgressGuard, pBarGuard]() {
+        if (pBarGuard) {
+            QObject::disconnect(pJob, nullptr, pBarGuard, nullptr);
+        }
+        if (pProgressGuard) {
+            pProgressGuard->reset();
+            pProgressGuard->hide();
+        }
+    };
     connect(pProgressDlg,
             &QProgressDialog::canceled,
             pJob,
-            [pJob, pProgressGuard]() {
-                // Late progress signals must not show the dialog again.
-                if (pProgressGuard) {
-                    QObject::disconnect(pJob,
-                            &DeviceLibraryPlusExportJob::jobMaximum,
-                            pProgressGuard,
-                            nullptr);
-                    QObject::disconnect(pJob,
-                            &DeviceLibraryPlusExportJob::jobProgress,
-                            pProgressGuard,
-                            nullptr);
+            [pJob, pBarGuard]() {
+                if (pBarGuard) {
+                    QObject::disconnect(pJob, nullptr, pBarGuard, nullptr);
                 }
                 pJob->slotCancel();
             });
+    // End of AI-generated text.
 
     // The result. The progress dialog closes first, because it is modal.
     // The eject button gets the stick of this request: no other stick.
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The result boxes open with open(), not exec(): the slot returns at
+    // once, and the job and the progress dialog are deleted after it, in the
+    // event loop of the app. The eject runs from that loop too.
+    // End of AI-generated text.
     connect(pJob,
             &DeviceLibraryPlusExportJob::completed,
             this,
-            [this, pProgressGuard, exportedStickRoot, exportedVolumeRoot, exportedIdentity, historiesNow](const mixxx::DeviceLibraryPlusExportSummary& summary) {
+            [this, closeProgress, exportedStickRoot, exportedVolumeRoot, exportedIdentity, historiesNow](const mixxx::DeviceLibraryPlusExportSummary& summary) {
                 if (m_isClosing) {
                     return;
                 }
@@ -420,57 +437,82 @@ void DeviceExporter::startExportJob(
                     }
                 }
                 // End of AI-generated text.
-                if (pProgressGuard) {
-                    pProgressGuard->reset();
-                    pProgressGuard->hide();
-                }
+                closeProgress();
                 // AI-generated (Claude Code). Start of AI-generated text.
                 // The stick view shows the new library at once, also while
                 // the result box is open.
                 emit stickLibraryChanged(exportedStickRoot);
                 // The text has its own function, so that a test can check it.
                 const QString text = mixxx::deviceLibraryPlusCompletionText(summary);
-                // End of AI-generated text.
-                const auto pBoxOwner = librarydialogs::makeMessageBox(QMessageBox::Information,
+                auto pBoxOwner = librarydialogs::makeMessageBox(QMessageBox::Information,
                         tr("Export completed"),
                         text,
                         QMessageBox::Ok,
                         window());
-                QMessageBox& box = *pBoxOwner;
+                // The parent deletes it if the box is still open then.
+                QMessageBox* pBox = pBoxOwner.release();
+                pBox->setAttribute(Qt::WA_DeleteOnClose);
                 const QStringList details = summary.skipped + summary.warnings;
                 if (!details.isEmpty()) {
-                    box.setDetailedText(details.join(QLatin1Char('\n')));
+                    pBox->setDetailedText(details.join(QLatin1Char('\n')));
                 }
-                // AI-generated (Claude Code). Start of AI-generated text.
-                QPushButton* pEjectButton = box.addButton(
+                QPushButton* pEjectButton = pBox->addButton(
                         tr("Eject the stick"), QMessageBox::ActionRole);
+                connect(pBox,
+                        &QMessageBox::buttonClicked,
+                        this,
+                        [this, pEjectButton, exportedStickRoot, exportedVolumeRoot, exportedIdentity](
+                                QAbstractButton* pButton) {
+                            if (pButton != pEjectButton) {
+                                return;
+                            }
+                            // After the box has closed: the eject shows boxes
+                            // of its own.
+                            QTimer::singleShot(0,
+                                    this,
+                                    [this, exportedStickRoot, exportedVolumeRoot, exportedIdentity]() {
+                                        if (!m_isClosing) {
+                                            offerEject(exportedStickRoot,
+                                                    exportedVolumeRoot,
+                                                    exportedIdentity);
+                                        }
+                                    });
+                        });
+                pBox->open();
                 // End of AI-generated text.
-                box.exec();
-                if (box.clickedButton() == pEjectButton) {
-                    offerEject(exportedStickRoot, exportedVolumeRoot, exportedIdentity);
-                }
             });
     connect(pJob,
             &DeviceLibraryPlusExportJob::failed,
             this,
-            [this, pProgressGuard, exportedStickRoot](const QString& message) {
+            [this, closeProgress, exportedStickRoot](const QString& message) {
                 if (m_isClosing) {
                     return;
                 }
-                if (pProgressGuard) {
-                    pProgressGuard->reset();
-                    pProgressGuard->hide();
-                }
+                closeProgress();
                 // AI-generated (Claude Code). Start of AI-generated text.
                 // A failed export can have changed the stick, or put the
                 // backup back: the stick view reads it again.
                 emit stickLibraryChanged(exportedStickRoot);
+                auto pBoxOwner = librarydialogs::makeMessageBox(QMessageBox::Critical,
+                        tr("Export failed"),
+                        message,
+                        QMessageBox::Ok,
+                        window());
+                QMessageBox* pBox = pBoxOwner.release();
+                pBox->setAttribute(Qt::WA_DeleteOnClose);
+                pBox->open();
                 // End of AI-generated text.
-                librarydialogs::critical(window(), tr("Export failed"), message);
             });
 
     pJob->start();
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+DeviceLibraryPlusExportJob* DeviceExporter::makeExportJob(
+        const DeviceLibraryPlusExportRequest& request) {
+    return new DeviceLibraryPlusExportJob(nullptr, m_pTrackCollectionManager, request);
+}
+// End of AI-generated text.
 
 // AI-generated (Claude Code). Start of AI-generated text.
 void DeviceExporter::slotRequestExportToStick(

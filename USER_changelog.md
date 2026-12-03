@@ -22,6 +22,15 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
+### Export to a stick: no crash when you close the result
+
+Mix Two stopped when you pushed OK on the "Export completed" or the
+"Export failed" box. Now the box closes and Mix Two continues. The box
+opens after the export has stopped its work. "Eject the stick" operates
+as before.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
 ### Update from stick: tracks that are not in the library are easier to read
 
 In the Update from stick dialog, the rows of tracks that are not in your
