@@ -377,6 +377,33 @@ TEST_F(DlgPrefKeyboardTest, ApplyKeepsTheSelectedRowSelected) {
     EXPECT_TRUE(button("pushButtonClearKey")->isEnabled());
 }
 
+TEST_F(DlgPrefKeyboardTest, SearchRunsAgainAfterAKeyChange) {
+    QLineEdit* pFilter = child<QLineEdit>("lineEditFilter");
+    ASSERT_NE(nullptr, pFilter);
+    const int queued = rowOf(kAddToQueued);
+    const int play = rowOf(kPlay1);
+    // Search for a key that no row has yet.
+    pFilter->setText(QStringLiteral("Ctrl+Shift+F12"));
+    ASSERT_TRUE(tableKeys()->isRowHidden(queued));
+    ASSERT_TRUE(tableKeys()->isRowHidden(play));
+    // The row gets the key: the search shows it.
+    ASSERT_TRUE(model()->setKey(queued, QKeySequence(QStringLiteral("Ctrl+Shift+F12"))));
+    EXPECT_FALSE(tableKeys()->isRowHidden(queued));
+    // Clear: the row no longer matches.
+    ASSERT_TRUE(model()->clearKey(queued));
+    EXPECT_TRUE(tableKeys()->isRowHidden(queued));
+    // Reset of a row and of every row run the search too.
+    pFilter->setText(QStringLiteral("Ctrl+Shift+F12"));
+    ASSERT_TRUE(model()->setKey(play, QKeySequence(QStringLiteral("Ctrl+Shift+F12"))));
+    ASSERT_FALSE(tableKeys()->isRowHidden(play));
+    ASSERT_TRUE(model()->resetKey(play));
+    EXPECT_TRUE(tableKeys()->isRowHidden(play));
+    ASSERT_TRUE(model()->setKey(play, QKeySequence(QStringLiteral("Ctrl+Shift+F12"))));
+    ASSERT_FALSE(tableKeys()->isRowHidden(play));
+    model()->resetAll();
+    EXPECT_TRUE(tableKeys()->isRowHidden(play));
+}
+
 TEST_F(DlgPrefKeyboardTest, ReadsTheMappingFileAgainWhenItChangesOnDisk) {
     const int play = rowOf(kPlay1);
     ASSERT_EQ(QKeySequence(QStringLiteral("d")), model()->row(play).keys);

@@ -79,6 +79,11 @@ DlgPrefKeyboard::DlgPrefKeyboard(QWidget* pParent,
             &QAbstractItemModel::dataChanged,
             this,
             &DlgPrefKeyboard::updateClashLabel);
+    // A set, cleared or reset key may make a row match the search or not.
+    connect(m_pModel,
+            &QAbstractItemModel::dataChanged,
+            this,
+            &DlgPrefKeyboard::applyFilter);
     connect(m_pModel,
             &QAbstractItemModel::modelReset,
             this,
