@@ -403,12 +403,15 @@ class WDrillSidebarListView : public QListView {
         }
         selectionModel()->setCurrentIndex(indexAt(pEvent->pos()), QItemSelectionModel::NoUpdate);
         // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
-        // A list picked for its menu is the selected item, as after a left
-        // click: the saved place follows it. A folder does not open.
-        m_pSidebar->selectForMenu(source);
+        // A list picked for its menu shows its tracks and is the selected
+        // item, as after a left click (and as in the tree sidebar): the saved
+        // place follows it. A folder does not open. The index stays valid if
+        // the feature changes the model when it shows the tracks.
+        const QPersistentModelIndex menuSource(source);
+        m_pSidebar->selectForMenu(menuSource);
         // End of AI-generated text.
         pEvent->accept();
-        emit m_pSidebar->rightClicked(pEvent->globalPos(), source);
+        emit m_pSidebar->rightClicked(pEvent->globalPos(), menuSource);
     }
 
     // AI-generated (Claude Code). Start of AI-generated text.
@@ -1745,7 +1748,12 @@ void WDrillSidebar::selectForMenu(const QModelIndex& source) {
     if (!m_pModel || !m_pSections || !source.isValid() || m_pModel->hasChildren(source)) {
         return;
     }
-    m_pSections->selectIndex(source);
+    const QPersistentModelIndex list(source);
+    // The feature shows the tracks of the list, as after a left click.
+    emit clicked(list);
+    if (list.isValid()) {
+        m_pSections->selectIndex(list);
+    }
 }
 // End of AI-generated text.
 

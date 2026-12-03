@@ -356,9 +356,9 @@ TEST_F(DrillInSidebarRestoreTest, ADeletedFolderOpensAndShowsPlaylists) {
     EXPECT_EQ(QStringList({"Library", "Playlists"}), second.sections().breadcrumb(0)->labels());
 }
 
-// A list picked by a right-click (for its menu) is the saved place, as a
-// list picked by a left click.
-TEST_F(DrillInSidebarRestoreTest, ARightClickedListIsSaved) {
+// A list picked by a right-click (for its menu) shows its tracks before the
+// menu opens and is the saved place, as a list picked by a left click.
+TEST_F(DrillInSidebarRestoreTest, ARightClickedListShowsItsTracksAndIsSaved) {
     Start start(m_pStateConfig, Layout{});
     start.selectStartView();
     start.sidebar().selectIndex(start.find({"Playlists", "Folder A", "List 1"}));
@@ -381,8 +381,22 @@ TEST_F(DrillInSidebarRestoreTest, ARightClickedListIsSaved) {
         }
     }
     ASSERT_NE(nullptr, pList);
-    QSignalSpy clicked(&start.sidebar(), &WDrillSidebar::clicked);
-    QSignalSpy rightClicked(&start.sidebar(), &WDrillSidebar::rightClicked);
+    // The signals in their order: the track list first, then the menu.
+    QStringList order;
+    QObject::connect(&start.sidebar(),
+            &WDrillSidebar::clicked,
+            &start.sidebar(),
+            [&order](const QModelIndex& index) {
+                order.append(QStringLiteral("clicked ") +
+                        index.data(Qt::DisplayRole).toString());
+            });
+    QObject::connect(&start.sidebar(),
+            &WDrillSidebar::rightClicked,
+            &start.sidebar(),
+            [&order](const QPoint&, const QModelIndex& index) {
+                order.append(QStringLiteral("rightClicked ") +
+                        index.data(Qt::DisplayRole).toString());
+            });
     const QPoint pos = pList->visualRect(row).center();
     QTest::mousePress(pList->viewport(), Qt::RightButton, {}, pos);
     QTest::mouseRelease(pList->viewport(), Qt::RightButton, {}, pos);
@@ -390,9 +404,11 @@ TEST_F(DrillInSidebarRestoreTest, ARightClickedListIsSaved) {
             QContextMenuEvent::Mouse, pos, pList->viewport()->mapToGlobal(pos));
     QCoreApplication::sendEvent(pList->viewport(), &menuEvent);
     Start::settle();
-    ASSERT_EQ(1, rightClicked.count());
-    // The menu does not change the track list.
-    EXPECT_EQ(0, clicked.count());
+    // The list shows its tracks (as a left click and as the tree sidebar),
+    // then the menu opens.
+    EXPECT_EQ(QStringList({QStringLiteral("clicked List 2"),
+                      QStringLiteral("rightClicked List 2")}),
+            order);
     EXPECT_EQ(QStringLiteral("List 2"),
             start.sections().selectedIndex().data(Qt::DisplayRole).toString());
 
@@ -424,11 +440,13 @@ TEST_F(DrillInSidebarRestoreTest, ARightClickedFolderIsNotSaved) {
         }
     }
     ASSERT_NE(nullptr, pList);
+    QSignalSpy clicked(&start.sidebar(), &WDrillSidebar::clicked);
     const QPoint pos = pList->visualRect(row).center();
     QContextMenuEvent menuEvent(
             QContextMenuEvent::Mouse, pos, pList->viewport()->mapToGlobal(pos));
     QCoreApplication::sendEvent(pList->viewport(), &menuEvent);
     Start::waitForSave();
+    EXPECT_EQ(0, clicked.count());
     EXPECT_EQ(QStringList({"Library", "Playlists"}), start.sections().breadcrumb(0)->labels());
     EXPECT_EQ(QStringList({"playlist", "node:W"}), keysOf(savedState().path));
 }

@@ -22,6 +22,14 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
+### Sidebar: a right-click shows the tracks of the list
+
+When you right-click a list in the drill-in sidebar, the library shows the
+tracks of the list. Then the menu opens. A left click and the tree sidebar
+do the same. Thus the menu always applies to the list that you see.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
 ### Sidebar: a right-click keeps the list for the next start
 
 When you right-click a list in the sidebar, it is the selected list. Mix
