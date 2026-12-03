@@ -4,6 +4,7 @@
 #include <gsl/pointers>
 
 #include "control/controlindicatortimer.h"
+#include "control/controlobject.h"
 #include "database/mixxxdb.h"
 #include "effects/effectsmanager.h"
 #include "engine/channels/enginedeck.h"
@@ -279,3 +280,20 @@ TEST_F(PlayerManagerTest, UnReplaceTest) {
     ASSERT_NE(nullptr, deck1->getLoadedTrack());
     ASSERT_EQ(testId1, deck1->getLoadedTrack()->getId());
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// The keyboard mappings name "Add to Queued Tracks" [Library],AddToQueued. A
+// key press must find a control of that name, not an alias that logs a
+// deprecated-key warning on every press.
+TEST_F(PlayerManagerTest, KeyboardAddToQueuedIsItsOwnControl) {
+    const ConfigKey addToQueued(QStringLiteral("[Library]"), QStringLiteral("AddToQueued"));
+    ControlObject* pControl = ControlObject::getControl(addToQueued);
+    ASSERT_NE(nullptr, pControl);
+    EXPECT_EQ(addToQueued, pControl->getKey());
+    // The control of the skins and controllers stays.
+    const ConfigKey addBottom(QStringLiteral("[Library]"), QStringLiteral("AutoDjAddBottom"));
+    ControlObject* pAddBottom = ControlObject::getControl(addBottom);
+    ASSERT_NE(nullptr, pAddBottom);
+    EXPECT_EQ(addBottom, pAddBottom->getKey());
+}
+// End of AI-generated text.

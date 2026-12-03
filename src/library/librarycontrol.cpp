@@ -340,16 +340,22 @@ LibraryControl::LibraryControl(Library* pLibrary)
     m_pAutoDjAddBottom->addAlias(ConfigKey(
             QStringLiteral("[Playlist]"), QStringLiteral("AutoDjAddBottom")));
     // AI-generated (Claude Code). Start of AI-generated text.
-    // "Add to Queued Tracks" for the keyboard mapping. The default
-    // mappings list it with no key set.
-    m_pAutoDjAddBottom->addAlias(ConfigKey(
-            QStringLiteral("[Library]"), QStringLiteral("AddToQueued")));
+    // "Add to Queued Tracks" for the keyboard mapping (the default mappings
+    // list it with no key set). Its own control, not an alias: a control
+    // reached by an alias logs a deprecated-key warning on every access.
+    m_pAddToQueued = std::make_unique<ControlPushButton>(
+            ConfigKey(QStringLiteral("[Library]"), QStringLiteral("AddToQueued")));
     // End of AI-generated text.
 #ifdef MIXXX_USE_QML
     if (!CmdlineArgs::Instance().isQml())
 #endif
     {
         connect(m_pAutoDjAddBottom.get(),
+                &ControlPushButton::valueChanged,
+                this,
+                &LibraryControl::slotAutoDjAddBottom);
+        // AI-generated (Claude Code): the keyboard key does the same.
+        connect(m_pAddToQueued.get(),
                 &ControlPushButton::valueChanged,
                 this,
                 &LibraryControl::slotAutoDjAddBottom);

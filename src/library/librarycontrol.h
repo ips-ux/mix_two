@@ -206,6 +206,8 @@ class LibraryControl : public QObject {
     // Add to Auto-Dj Queue
     std::unique_ptr<ControlObject> m_pAutoDjAddTop;
     std::unique_ptr<ControlObject> m_pAutoDjAddBottom;
+    // AI-generated (Claude Code): [Library],AddToQueued of the keyboard mapping.
+    std::unique_ptr<ControlObject> m_pAddToQueued;
     std::unique_ptr<ControlObject> m_pAutoDjAddReplace;
 
     // Controls to sort the track view
