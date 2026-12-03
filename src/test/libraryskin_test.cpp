@@ -62,6 +62,34 @@ int maxLightness(const QImage& image, const QRect& area) {
     return result;
 }
 
+// AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+/// The `skins:` prefix of the images in the style sheets, as the app sets it.
+/// Without it a rule with an image draws nothing.
+void addSkinSearchPath(const QString& resourcePath) {
+    const QString skins = resourcePath + QStringLiteral("skins/");
+    if (!QDir::searchPaths(QStringLiteral("skins")).contains(skins)) {
+        QDir::addSearchPath(QStringLiteral("skins"), skins);
+    }
+}
+
+/// A tick box is drawn in the area (pixels that are not the colour of the
+/// list), and it is dark. The system box of the test platform can draw
+/// nothing, so "dark" alone is not a proof.
+void expectADarkBoxIsDrawn(const QImage& image, const QRect& area, QRgb background) {
+    int drawn = 0;
+    const QRect clipped = area.intersected(image.rect());
+    for (int y = clipped.top(); y <= clipped.bottom(); ++y) {
+        for (int x = clipped.left(); x <= clipped.right(); ++x) {
+            if (image.pixel(x, y) != background) {
+                ++drawn;
+            }
+        }
+    }
+    EXPECT_GT(drawn, 0) << "no tick box is drawn";
+    EXPECT_LT(maxLightness(image, area), 128);
+}
+// End of AI-generated text.
+
 /// The rules of the skin draw the group boxes: a dark frame and light titles.
 void expectDarkGroupBoxes(DlgDeviceExport* pDialog, const char* when) {
     const auto groups = pDialog->findChildren<QGroupBox*>();
@@ -329,6 +357,10 @@ TEST_P(LibrarySkinTest, TheTagLevelsEditorHasDarkPanelsAndALightTitle) {
 // The tick box of a "By Tag (Classic)" row, unticked: dark, not the light
 // system box.
 TEST_P(LibrarySkinTest, AnUntickedBoxOfALevelListIsDark) {
+    // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+    // The images of the style sheet, as the app finds them.
+    addSkinSearchPath(config()->getResourcePath());
+    // End of AI-generated text.
     auto* pList = new QListView(m_pLibrary);
     pList->setObjectName(QStringLiteral("SidebarLevelList"));
     auto* pModel = new QStandardItemModel(pList);
@@ -350,7 +382,13 @@ TEST_P(LibrarySkinTest, AnUntickedBoxOfALevelListIsDark) {
             static_cast<int>(row.top() * ratio),
             static_cast<int>(row.width() * ratio),
             static_cast<int>(row.height() * ratio));
-    EXPECT_LT(maxLightness(image, area), 128);
+    // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
+    // The colour of the list: the right end of the row (the box is at the
+    // left end).
+    const QRgb background = image.pixel(static_cast<int>((row.right() - 2) * ratio),
+            static_cast<int>(row.center().y() * ratio));
+    expectADarkBoxIsDrawn(image, area, background);
+    // End of AI-generated text.
     delete pList;
 }
 
@@ -436,15 +474,13 @@ TEST_P(LibrarySkinTest, TheStickUpdateRowsInTheLibraryHaveLightText) {
     QApplication::setPalette(appPalette);
 }
 
-// The buttons of a level column show their whole text.
 // AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text.
 // The Update from stick dialog: an unticked box of a row is dark, as in a
 // "By Tag (Classic)" level, not the light system box.
 TEST_P(LibrarySkinTest, AnUntickedBoxOfTheStickUpdateListIsDark) {
     using namespace mixxx::rekordbox;
     // The images of the style sheet, as the app finds them.
-    QDir::addSearchPath(QStringLiteral("skins"),
-            config()->getResourcePath() + QStringLiteral("skins/"));
+    addSkinSearchPath(config()->getResourcePath());
     StickTrackDiff diff;
     StickTrackChange change;
     change.stickTrack.title = QStringLiteral("Changed track");
@@ -493,21 +529,13 @@ TEST_P(LibrarySkinTest, AnUntickedBoxOfTheStickUpdateListIsDark) {
         // A box is drawn (not only the colour of the list) and it is dark.
         const QRgb background = image.pixel(static_cast<int>((row.right() - 2) * ratio),
                 static_cast<int>(row.center().y() * ratio));
-        int drawn = 0;
-        for (int y = area.top(); y <= area.bottom() && y < image.height(); ++y) {
-            for (int x = area.left(); x <= area.right() && x < image.width(); ++x) {
-                if (image.pixel(x, y) != background) {
-                    ++drawn;
-                }
-            }
-        }
-        EXPECT_GT(drawn, 0) << "no tick box is drawn";
-        EXPECT_LT(maxLightness(image, area), 128);
+        expectADarkBoxIsDrawn(image, area, background);
     }
     delete pDialog;
 }
 // End of AI-generated text.
 
+// The buttons of a level column show their whole text.
 TEST_P(LibrarySkinTest, NoButtonOfTheTagLevelsEditorCutsItsText) {
     {
         TagEditorModel model(&internalCollection()->tagDao());
