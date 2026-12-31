@@ -62,6 +62,16 @@ bool isUsableIsrc(const QString& isrc) {
     return true;
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+/// An ID of 32 bits, or 0 when the value does not fit.
+quint32 idOrZero(const NamedStatement& query, int column) {
+    const qint64 value = query.columnInt(column);
+    return value > 0 && value <= std::numeric_limits<quint32>::max()
+            ? static_cast<quint32>(value)
+            : 0;
+}
+// End of AI-generated text.
+
 class LibraryReader {
   public:
     LibraryReader(sqlite3* pDb, QString* pError)
@@ -180,7 +190,8 @@ std::optional<LegacyLibrary> legacyFromDlp(
                 "key_id, color_id, image_id, bpmx100, length, rating, releaseYear, trackNo, "
                 "discNo, djPlayCount, bitrate, samplingRate, bitDepth, fileSize, fileType, "
                 "path, fileName, analysisDataFilePath, dateCreated, dateAdded, releaseDate, "
-                "subtitle, djComment, isrc, kuvoDeliveryComment, isHotCueAutoLoadOn "
+                "subtitle, djComment, isrc, kuvoDeliveryComment, isHotCueAutoLoadOn, "
+                "masterContentId, masterDbId "
                 "FROM content ORDER BY content_id",
                 [&](const NamedStatement& query) {
                     LegacyTrack track;
@@ -232,11 +243,24 @@ std::optional<LegacyLibrary> legacyFromDlp(
                     track.comment = query.columnText(31);
                     track.message = query.columnText(33);
                     track.autoLoadHotCues = query.columnIsNull(34) || query.columnInt(34) != 0;
+                    track.masterContentId = idOrZero(query, 35);
+                    track.masterDbId = idOrZero(query, 36);
                     library.tracks.append(std::move(track));
                     return true;
                 })) {
         return std::nullopt;
     }
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    if (!reader.read("SELECT deviceName, myTagMasterDBID FROM property LIMIT 1",
+                [&](const NamedStatement& query) {
+                    library.deviceName = query.columnText(0);
+                    library.myTagMasterDbId = idOrZero(query, 1);
+                    return true;
+                })) {
+        return std::nullopt;
+    }
+    // End of AI-generated text.
 
     // Map parents after all nodes have IDs. A NULL parent and 0 both mean the root.
     QList<qint64> parentIds;

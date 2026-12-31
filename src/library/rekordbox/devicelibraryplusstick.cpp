@@ -637,7 +637,7 @@ int dlpRemoveAnlzLeftovers(const QString& anlzFolder) {
         return 0;
     }
     const QRegularExpression pattern = anchored(
-            QStringLiteral("ANLZ0000\\.(DAT|EXT|2EX)\\.[A-Za-z0-9]{6}"));
+            QStringLiteral("ANLZ[0-9]{4}\\.(DAT|EXT|2EX)\\.[A-Za-z0-9]{6}"));
     return removeMatchingFiles(QDir(anlzFolder), pattern);
 }
 

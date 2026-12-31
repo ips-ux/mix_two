@@ -26,7 +26,6 @@ namespace rekordbox {
 
 namespace {
 
-const QString kAnlzFileName = QStringLiteral("ANLZ0000.DAT");
 const QString kArtworkFolder = QStringLiteral("/PIONEER/Artwork/00001");
 /// The folder of the crates. It is not translated: the next export must find
 /// it again.
@@ -90,6 +89,17 @@ QString folderOf(const QString& stickPath) {
 QString fileNameOf(const QString& stickPath) {
     return stickPath.mid(stickPath.lastIndexOf(QLatin1Char('/')) + 1);
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+/// True when `anlzFile` is a .DAT file where players look for the analysis of
+/// the audio file `stickPath`.
+bool isAnlzFileOf(const QString& stickPath, const QString& anlzFile) {
+    static const QRegularExpression kPattern(QStringLiteral("^anlz[0-9]{4}\\.dat$"));
+    return !anlzFile.isEmpty() &&
+            dlpPathKey(folderOf(anlzFile)) == dlpPathKey(dlpAnlzFolder(stickPath)) &&
+            kPattern.match(dlpPathKey(fileNameOf(anlzFile))).hasMatch();
+}
+// End of AI-generated text.
 
 /// An ID of a typed row method; -1 (an error of the database) gives none.
 std::optional<qint64> idOrNone(qint64 id) {
@@ -505,39 +515,38 @@ DlpTrackResult DeviceLibraryPlusExporter::commitTrack(
         ++m_audioFilesCopied;
     }
 
-    // 5. The ANLZ files. Ruling R17 (amended): when the folder of the row
-    // has the three files with the same bytes, the track keeps that folder
-    // and nothing is written. Else the files go into a new folder; the files
-    // of the row stay until the new library is on the stick, and finish()
-    // removes them after the save. The DAT file holds the stick path, so a
-    // track at a new path always gets a new folder.
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // 5. The ANLZ files. Players calculate the folder from the audio path, so
+    // the files of a path always go to the same place. A row that is there
+    // keeps its files when the bytes are the same, else they are replaced.
+    // A row with another folder (an older export of Mix Two) gets the correct
+    // one; finish() removes the old folder after the save.
     const AnlzFileSet& anlzFiles = *prepared.anlzFiles;
     QString error;
-    QString anlzFolder;
-    if (ownRow && !ownRow->analysisDataFilePath.isEmpty()) {
-        const QString oldFolder = folderOf(ownRow->analysisDataFilePath);
-        const QString oldKey = dlpPathKey(oldFolder);
-        if (!m_keptAnlzFolderKeys.contains(oldKey) &&
-                anlzFolderHasFileSet(absolutePath(oldFolder), anlzFiles)) {
-            m_keptAnlzFolderKeys.insert(oldKey);
-            ++m_anlzKept;
-            anlzFolder = oldFolder;
-        }
-    }
-    if (anlzFolder.isEmpty()) {
-        // AI-generated (Hermes implementer subagent). Start of AI-generated text.
+    QString anlzFile;
+    if (ownRow && isAnlzFileOf(target.stickPath, ownRow->analysisDataFilePath) &&
+            !m_doneAnlzFileKeys.contains(dlpPathKey(ownRow->analysisDataFilePath))) {
+        anlzFile = ownRow->analysisDataFilePath;
+    } else {
         // The row gets the letter case of the folders on the stick.
-        anlzFolder = diskStickPath(dlpAnlzFolder(target.stickPath, m_usedAnlzFolderKeys, m_root));
-        // End of AI-generated text.
+        anlzFile = diskStickPath(dlpAnlzFile(target.stickPath, m_usedAnlzFileKeys));
+    }
+    m_doneAnlzFileKeys.insert(dlpPathKey(anlzFile));
+    const QString anlzFolder = folderOf(anlzFile);
+    const QString anlzBaseName = fileNameOf(anlzFile).chopped(4);
+    if (anlzFolderHasFileSet(absolutePath(anlzFolder), anlzFiles, anlzBaseName)) {
+        ++m_anlzKept;
+    } else {
         observe(absolutePath(anlzFolder));
         // writeAnlzFileSet() makes the folder too; here the export records
         // the folders that it makes.
         makeFolder(absolutePath(anlzFolder));
-        if (!writeAnlzFileSet(anlzFiles, absolutePath(anlzFolder), &error)) {
+        if (!writeAnlzFileSet(anlzFiles, absolutePath(anlzFolder), &error, anlzBaseName)) {
             return skip(error);
         }
         ++m_anlzWritten;
     }
+    // End of AI-generated text.
 
     // 6. The artwork.
     const std::optional<qint64> imageId = imageOf(item,
@@ -594,7 +603,7 @@ DlpTrackResult DeviceLibraryPlusExporter::commitTrack(
         content.masterContentId = track.getId().toVariant().toLongLong();
     }
     // End of AI-generated text.
-    content.analysisDataFilePath = anlzFolder + QLatin1Char('/') + kAnlzFileName;
+    content.analysisDataFilePath = anlzFile;
 
     qint64 contentId = -1;
     if (ownRow) {
@@ -1354,7 +1363,7 @@ void DeviceLibraryPlusExporter::remember(const DlpContentRef& row) {
         m_usedPathKeys.insert(dlpPathKey(row.path));
     }
     if (!row.analysisDataFilePath.isEmpty()) {
-        m_usedAnlzFolderKeys.insert(dlpPathKey(folderOf(row.analysisDataFilePath)));
+        m_usedAnlzFileKeys.insert(dlpPathKey(row.analysisDataFilePath));
     }
 }
 

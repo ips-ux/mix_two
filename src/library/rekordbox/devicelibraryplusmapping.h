@@ -65,23 +65,19 @@ QString dlpAudioStickPath(
 /// for `\`. FAT32 does not tell `A.mp3` from `a.mp3`.
 QString dlpPathKey(const QString& stickPath);
 
+// AI-generated (Claude Code). Start of AI-generated text.
 /// The ANLZ folder of an audio file, for example
-/// `/PIONEER/USBANLZ/P0AB/1234ABCD` (no file name). `P` and 3 hex digits are
-/// the first 12 bits, and 8 hex digits the next 32 bits, of the SHA-1 of the
-/// path key. When the folder is in `usedFolderKeys` (the dlpPathKey() of
-/// the used folders), 1 is added to the 32-bit part until the folder is free.
-/// When `stickRoot` (the stick root without a `/` at the end) is not empty,
-/// a folder or file that exists at that place on the stick is also used:
-/// another program, or an export that did not finish, can have files there.
-// AI-generated (Hermes implementer subagent). Start of AI-generated text.
-/// The check finds the folder in any letter case (dlpStickPathNoCase()).
-/// When `diskPathObserver` is set, the function calls it with the path on
-/// the disk of each folder that it checks (for tests).
+/// `/PIONEER/USBANLZ/P03B/0002F797` (no file name). Players calculate this
+/// folder from the audio path and do not find analysis files in another one.
+/// The letter case of the path changes the result.
+QString dlpAnlzFolder(const QString& stickPath);
+
+/// The .DAT file for the analysis of an audio file: `ANLZ0000.DAT` in
+/// dlpAnlzFolder(). Two audio paths can have the same folder. When a row uses
+/// the file (`usedFileKeys`, the dlpPathKey() of the .DAT files), the next
+/// number is used, as rekordbox does: `ANLZ0001.DAT`, and so on.
+QString dlpAnlzFile(const QString& stickPath, const QSet<QString>& usedFileKeys);
 // End of AI-generated text.
-QString dlpAnlzFolder(const QString& stickPath,
-        const QSet<QString>& usedFolderKeys,
-        const QString& stickRoot = QString(),
-        const std::function<void(const QString&)>& diskPathObserver = {});
 
 /// True when a path that the database of a stick gives can be joined to the
 /// stick root: it starts with `/`, it has no empty, `.` or `..` part, no `\`,

@@ -64,15 +64,19 @@ AnlzFileSet anlzFileSet(const AnlzTrackData& data);
 
 /// Writes the three files of the set into `folder`, as writeAnlzFiles()
 /// does (the same rules for a failure and the same error message).
+/// `baseName` is the file name without the extension.
 bool writeAnlzFileSet(const AnlzFileSet& set,
         const QString& folder,
-        QString* pErrorMessage);
+        QString* pErrorMessage,
+        const QString& baseName = QStringLiteral("ANLZ0000"));
 
 /// True only when `folder` has all three ANLZ files with the bytes of the
 /// set. The function compares the sizes first and reads a file only when
 /// its size is the same. A missing file or a file that cannot be read gives
 /// false. The function writes nothing.
-bool anlzFolderHasFileSet(const QString& folder, const AnlzFileSet& set);
+bool anlzFolderHasFileSet(const QString& folder,
+        const AnlzFileSet& set,
+        const QString& baseName = QStringLiteral("ANLZ0000"));
 // End of AI-generated text.
 
 } // namespace rekordbox

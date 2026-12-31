@@ -98,6 +98,15 @@ class DeviceLibraryPlusExportJobTest : public LibraryTest {
         return pTrack;
     }
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// Changes the size of the audio file, as a new encoding does.
+    void makeAudioFileLonger(const TrackPointer& pTrack) {
+        QFile file(pTrack->getLocation());
+        ASSERT_TRUE(file.open(QIODevice::Append));
+        ASSERT_EQ(1000, file.write(QByteArray(1000, '\0')));
+    }
+    // End of AI-generated text.
+
     /// Stores a complete waveform for the track in the analysis database, as
     /// the analyser does.
     void storeWaveform(const TrackPointer& pTrack) {
@@ -711,12 +720,9 @@ TEST_P(LegacyReplacementTest, RemovesOldAnalysisOnlyAfterLegacyReplacement) {
     const QString oldAnalysis = m_stick.path() + before.first().analysisDataFilePath;
     ASSERT_TRUE(QFile::exists(oldAnalysis));
     // AI-generated (Claude Code). Start of AI-generated text.
-    // Another hot cue: the ANLZ files change, so the export makes a new
-    // folder and replaces the old one (Ruling R17).
-    pTrack->createAndAddCue(mixxx::CueType::HotCue,
-            1,
-            mixxx::audio::FramePos(5000),
-            mixxx::audio::kInvalidFramePos);
+    // Another audio file: the copy gets a new name, so its analysis gets a
+    // new folder and the export replaces the old one.
+    makeAudioFileLonger(pTrack);
     // End of AI-generated text.
 
     const bool legacySucceeds = GetParam() == 0;
@@ -968,12 +974,9 @@ TEST_F(DeviceLibraryPlusExportJobTest, NextGoodExportRemovesTheKeptFiles) {
     ASSERT_TRUE(QFile::exists(oldAnalysis));
     const QString record = m_stick.filePath(QStringLiteral("PIONEER/rekordbox/mixtwo-kept.txt"));
 
-    // A new hot cue gives new ANLZ files. The legacy write fails, so the
-    // old files stay, and the stick keeps a record of them.
-    pTrack->createAndAddCue(mixxx::CueType::HotCue,
-            1,
-            mixxx::audio::FramePos(5000),
-            mixxx::audio::kInvalidFramePos);
+    // A new audio file gets a new name and a new ANLZ folder. The legacy
+    // write fails, so the old files stay, and the stick keeps a record of them.
+    makeAudioFileLonger(pTrack);
     const Outcome failedLegacy = runJob(jobRequest, false, failingLegacyWriter);
     ASSERT_EQ(1, failedLegacy.completedCount) << qPrintable(failedLegacy.failure);
     EXPECT_TRUE(failedLegacy.summary.keptReplacedFiles);
@@ -1008,10 +1011,7 @@ TEST_F(DeviceLibraryPlusExportJobTest, NextGoodExportRemovesKeptFilesFromTheFold
     auto jobRequest = request();
     jobRequest.writeLegacyLibrary = true;
     ASSERT_EQ(1, runJob(jobRequest, false, goodLegacyWriter).completedCount);
-    pTrack->createAndAddCue(mixxx::CueType::HotCue,
-            1,
-            mixxx::audio::FramePos(5000),
-            mixxx::audio::kInvalidFramePos);
+    makeAudioFileLonger(pTrack);
     const Outcome failedLegacy = runJob(jobRequest, false, failingLegacyWriter);
     ASSERT_EQ(1, failedLegacy.completedCount) << qPrintable(failedLegacy.failure);
     EXPECT_TRUE(failedLegacy.summary.keptReplacedFiles);
@@ -1195,6 +1195,16 @@ TEST_F(DeviceLibraryPlusExportJobTest, WritesBothFormatsToSampleStick) {
         pTrack->setTitle(files[i].second);
         pTrack->setArtist(QStringLiteral("Sample Artist"));
         storeWaveform(pTrack);
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // A grid, a hot cue and a memory cue for the independent readers.
+        ASSERT_TRUE(pTrack->trySetBeats(Beats::fromConstTempo(
+                pTrack->getSampleRate(), audio::FramePos(0), Bpm(128))));
+        pTrack->createAndAddCue(CueType::HotCue, 0, audio::FramePos(500), audio::kInvalidFramePos);
+        pTrack->createAndAddCue(CueType::MemoryCue,
+                Cue::kNoHotCue,
+                audio::FramePos(900),
+                audio::kInvalidFramePos);
+        // End of AI-generated text.
         tracks.append(pTrack);
     }
     PlaylistDAO& playlists = internalCollection()->getPlaylistDAO();

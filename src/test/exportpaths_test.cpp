@@ -88,26 +88,18 @@ TEST(ExportPathsTest, CleanupKeepsAFileThatARowUsesInOtherLetterCase) {
     EXPECT_TRUE(QFileInfo::exists(root.filePath(QStringLiteral("contents/artist/used.mp3"))));
 }
 
-TEST(ExportPathsTest, AnlzFolderChecksTheFoldersOfTheStick) {
+TEST(ExportPathsTest, RemovesEachNumberedAnlzFileOfAFolder) {
     QTemporaryDir stick;
     ASSERT_TRUE(stick.isValid());
     const QDir root(stick.path());
-    const QString stickPath = QStringLiteral("/Contents/artist/track.mp3");
-    const QString folder = dlpAnlzFolder(stickPath, {});
-    // Another program has files in that folder, in lower case.
-    makeFile(root, folder.mid(1).toLower() + QStringLiteral("/ANLZ0000.DAT"));
-    QStringList checked;
-    const QString free = dlpAnlzFolder(stickPath,
-            {},
-            stick.path(),
-            [&checked](const QString& diskPath) { checked.append(diskPath); });
-    EXPECT_NE(dlpPathKey(folder), dlpPathKey(free));
-    ASSERT_EQ(2, checked.size());
-    EXPECT_EQ(stick.path() + folder.toLower(), checked.first());
-    // The next folder is not on the stick: the names that exist get the
-    // letter case of the stick.
-    EXPECT_TRUE(checked.last().startsWith(stick.path() + QStringLiteral("/pioneer/usbanlz/")))
-            << qPrintable(checked.last());
+    const QString folder = QStringLiteral("/PIONEER/USBANLZ/P001/0000AAAA");
+    for (const char* name : {"ANLZ0000.DAT", "ANLZ0001.DAT", "ANLZ0001.EXT", "ANLZ0001.2EX"}) {
+        makeFile(root, folder.mid(1) + QLatin1Char('/') + QLatin1String(name));
+    }
+    DlpReplacedFiles replaced;
+    replaced.anlzFolders.append(folder);
+    EXPECT_EQ(4, dlpRemoveReplacedFiles(stick.path(), replaced, {}, {}));
+    EXPECT_FALSE(QFileInfo::exists(stick.path() + folder));
 }
 // End of AI-generated text.
 

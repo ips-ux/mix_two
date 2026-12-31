@@ -418,7 +418,7 @@ TEST_F(DeviceLibraryPlusStickTest, RemovesAnlzLeftovers) {
     ASSERT_TRUE(stick.isValid());
     const QDir folder(stick.path());
     const QStringList leftovers = {
-            "ANLZ0000.DAT.Ab12Cd", "ANLZ0000.EXT.000000", "ANLZ0000.2EX.zzZZ99"};
+            "ANLZ0000.DAT.Ab12Cd", "ANLZ0000.EXT.000000", "ANLZ0000.2EX.zzZZ99", "ANLZ0001.DAT.Ab12Cd"};
     const QStringList kept = {"ANLZ0000.DAT",
             "ANLZ0000.EXT",
             "ANLZ0000.2EX",
@@ -426,14 +426,14 @@ TEST_F(DeviceLibraryPlusStickTest, RemovesAnlzLeftovers) {
             "ANLZ0000.DAT.Ab12Cde",
             "ANLZ0000.DAT.tmp",
             "ANLZ0000.XYZ.Ab12Cd",
-            "ANLZ0001.DAT.Ab12Cd",
+            "ANLZ001.DAT.Ab12Cd",
             "b1.jpg",
             "sub/ANLZ0000.DAT.Ab12Cd"};
     for (const QString& name : kept + leftovers) {
         ASSERT_TRUE(writeFile(folder.filePath(name), "data")) << name.toStdString();
     }
 
-    EXPECT_EQ(3, dlpRemoveAnlzLeftovers(stick.path()));
+    EXPECT_EQ(4, dlpRemoveAnlzLeftovers(stick.path()));
     for (const QString& name : leftovers) {
         EXPECT_FALSE(folder.exists(name)) << name.toStdString();
     }

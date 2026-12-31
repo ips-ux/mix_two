@@ -65,9 +65,19 @@ class ParsedPdb {
                 }
                 EXPECT_EQ(count, page->num_rows());
                 EXPECT_EQ(count, page->num_rows_valid());
-                if (count > 255) {
-                    // Older DeviceSQL readers fall back to this count for dense pages.
-                    EXPECT_EQ(count, page->unknown_not_num_rows_large());
+                // The rows of the last write: a page of more than 255 rows
+                // names only its last row, as rekordbox does.
+                const auto word = [rawPage](int at) {
+                    return qFromLittleEndian<quint16>(rawPage + at);
+                };
+                EXPECT_EQ(count > 255 ? 1u : count, word(0x20));
+                EXPECT_EQ(count > 255 ? count - 1 : 0u, word(0x22));
+                for (unsigned g = 0; g < groups; ++g) {
+                    const int groupEnd = 4096 - 36 * static_cast<int>(g);
+                    const unsigned expected = count <= 255 ? word(groupEnd - 4)
+                            : g + 1 == groups              ? 1u << ((count - 1) % 16)
+                                                           : 0u;
+                    EXPECT_EQ(expected, word(groupEnd - 2));
                 }
                 // As rekordbox does: 2 bytes for each row and 4 for each group.
                 EXPECT_EQ(page->free_size() + page->used_size() + 2 * count + 4 * groups + 40,
@@ -448,6 +458,47 @@ TEST(LegacyPdb, RoundTripsFarAlbumNames) {
         }
     }
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+TEST(LegacyPdb, LongStringsStartOnFourBytes) {
+    LegacyLibrary library;
+    library.artists = {{1, QStringLiteral("Zo\u00eb")}, {2, QStringLiteral("Zoe")}};
+    library.albums = {{1, 1, QStringLiteral("Zo\u00eb")}, {2, 1, QStringLiteral("Zoe")}};
+    LegacyTrack track;
+    track.id = 1;
+    track.masterContentId = 0x01020304;
+    track.masterDbId = 0x05060708;
+    track.dateAdded = QStringLiteral("2026-01-02");
+    track.title = QStringLiteral("Caf\u00e9");
+    track.comment = QString(200, 'c');
+    track.fileName = QStringLiteral("\u65e5.mp3");
+    track.filePath = QStringLiteral("/Contents/\u65e5.mp3");
+    library.tracks = {track};
+    const auto bytes = legacyPdbBytes(library);
+    ASSERT_FALSE(bytes.isEmpty());
+    ParsedPdb parsed(bytes);
+    int longStrings = 0;
+    parsed.visit(0, [&](auto* ref) {
+        const QByteArray row = parsed.rowBytes(ref, 1200);
+        EXPECT_EQ(0x01020304u, qFromLittleEndian<quint32>(row.constData() + 0x14));
+        EXPECT_EQ(0x05060708u, qFromLittleEndian<quint32>(row.constData() + 0x18));
+        for (int i = 0; i < 21; ++i) {
+            const int offset = qFromLittleEndian<quint16>(row.constData() + 94 + 2 * i);
+            const auto marker = static_cast<quint8>(row.at(offset));
+            if (marker == 0x40 || marker == 0x90) {
+                EXPECT_EQ(0, offset % 4) << i;
+                ++longStrings;
+            }
+        }
+    });
+    EXPECT_EQ(4, longStrings);
+    // The offsets of the names: aligned for a long string only.
+    QList<int> offsets;
+    parsed.visit(2, [&](auto* ref) { offsets.append(parsed.rowBytes(ref, 12).at(9)); });
+    parsed.visit(3, [&](auto* ref) { offsets.append(parsed.rowBytes(ref, 24).at(21)); });
+    EXPECT_EQ((QList<int>{12, 10, 24, 22}), offsets);
+}
+// End of AI-generated text.
 
 TEST(LegacyPdb, FollowsMultiplePagesIncludingDenseRows) {
     LegacyLibrary library;

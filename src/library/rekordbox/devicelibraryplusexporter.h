@@ -524,8 +524,8 @@ class DeviceLibraryPlusExporter {
     /// The dlpPathKey() of the paths that rows use (also paths that are not
     /// safe).
     QSet<QString> m_usedPathKeys;
-    /// The dlpPathKey() of the ANLZ folders that rows use.
-    QSet<QString> m_usedAnlzFolderKeys;
+    /// The dlpPathKey() of the ANLZ .DAT files that rows use.
+    QSet<QString> m_usedAnlzFileKeys;
     /// The path of each image row.
     QHash<qint64, QString> m_imagePaths;
     /// The image rows of this export by cover hash.
@@ -563,9 +563,9 @@ class DeviceLibraryPlusExporter {
     int m_hotCueBankListCount = 0;
     // End of AI-generated text.
     // AI-generated (Claude Code). Start of AI-generated text.
-    /// The dlpPathKey() of the old ANLZ folders that tracks of this export
-    /// kept. A folder is kept for one track only, also when two rows use it.
-    QSet<QString> m_keptAnlzFolderKeys;
+    /// The dlpPathKey() of the ANLZ .DAT files that tracks of this export
+    /// use. A file is for one track only, also when two rows had it.
+    QSet<QString> m_doneAnlzFileKeys;
     qint64 m_bytesCopied = 0;
     int m_audioFilesCopied = 0;
     int m_anlzWritten = 0;

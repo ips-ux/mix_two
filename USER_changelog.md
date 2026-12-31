@@ -21,6 +21,22 @@ Writing rules for this file (ASD-STE100):
 
 ## Unreleased (2026-10-27)
 
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### USB export: players can find the analysis of a track
+
+Mix Two now puts the analysis files of a track in the folder that players
+calculate from the audio path. Before, Mix Two used a different folder. A
+player could then show a track without its waveform, beat grid and cues.
+Export your playlists again to correct a stick that you made before.
+
+The Device Library also agrees with rekordbox in these points:
+
+- Playlists with more than 255 tracks.
+- Names with letters that are not in the English alphabet, and long names.
+- The preview waveform of a track with silent parts.
+- The library to which a track and its tags belong.
+<!-- End of AI-generated text. -->
+
 <!-- AI-generated (Hermes implementer subagent, opus 5.5). Start of AI-generated text. -->
 ### Sidebar: a right-click on a folder shows its tracks
 

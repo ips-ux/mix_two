@@ -363,12 +363,13 @@ AnlzFileSet anlzFileSet(const AnlzTrackData& data) {
     return AnlzFileSet{anlz::datBytes(data), anlz::extBytes(data), anlz::twoExBytes(data)};
 }
 
-bool anlzFolderHasFileSet(const QString& folder, const AnlzFileSet& set) {
+bool anlzFolderHasFileSet(
+        const QString& folder, const AnlzFileSet& set, const QString& baseName) {
     const QDir dir(folder);
     const std::array<std::pair<QString, const QByteArray*>, 3> files = {{
-            {QStringLiteral("ANLZ0000.DAT"), &set.dat},
-            {QStringLiteral("ANLZ0000.EXT"), &set.ext},
-            {QStringLiteral("ANLZ0000.2EX"), &set.twoEx},
+            {baseName + QStringLiteral(".DAT"), &set.dat},
+            {baseName + QStringLiteral(".EXT"), &set.ext},
+            {baseName + QStringLiteral(".2EX"), &set.twoEx},
     }};
     // The sizes first: a file of another size is not read.
     for (const auto& [name, pBytes] : files) {
@@ -389,7 +390,8 @@ bool anlzFolderHasFileSet(const QString& folder, const AnlzFileSet& set) {
 
 bool writeAnlzFileSet(const AnlzFileSet& set,
         const QString& folder,
-        QString* pErrorMessage) {
+        QString* pErrorMessage,
+        const QString& baseName) {
     const auto fail = [&](const QString& what) {
         if (pErrorMessage) {
             *pErrorMessage = writeErrorMessage(what);
@@ -408,9 +410,9 @@ bool writeAnlzFileSet(const AnlzFileSet& set,
         std::unique_ptr<QSaveFile> pFile;
     };
     std::array<Output, 3> outputs = {{
-            {QStringLiteral("ANLZ0000.DAT"), set.dat, nullptr},
-            {QStringLiteral("ANLZ0000.EXT"), set.ext, nullptr},
-            {QStringLiteral("ANLZ0000.2EX"), set.twoEx, nullptr},
+            {baseName + QStringLiteral(".DAT"), set.dat, nullptr},
+            {baseName + QStringLiteral(".EXT"), set.ext, nullptr},
+            {baseName + QStringLiteral(".2EX"), set.twoEx, nullptr},
     }};
     const auto cancelAll = [&outputs]() {
         for (Output& output : outputs) {

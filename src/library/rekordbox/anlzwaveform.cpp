@@ -130,8 +130,12 @@ AnlzWaveforms anlzWaveformsFrom(const Waveform& waveform,
             whitenessSum += whitenesses[k];
         }
         const int count = range.end - range.begin;
-        result.preview.append(static_cast<char>(
-                (meanOf(whitenessSum, count) << 5) | meanOf(heightSum, count)));
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // rekordbox writes heights from 2 to 25. Players take a column with
+        // the height 0 as a preview that is not complete.
+        // End of AI-generated text.
+        const int height = std::clamp(static_cast<int>(meanOf(heightSum, count)), 2, 25);
+        result.preview.append(static_cast<char>((meanOf(whitenessSum, count) << 5) | height));
     }
 
     // PWV2: the mean height of the entries of each column, in 4 bits.
@@ -142,8 +146,11 @@ AnlzWaveforms anlzWaveformsFrom(const Waveform& waveform,
         for (int k = range.begin; k < range.end; ++k) {
             heightSum += heights[k];
         }
-        result.tinyPreview.append(static_cast<char>(
-                meanOf(heightSum, range.end - range.begin) >> 1));
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // From 1 to 15, for the same reason.
+        // End of AI-generated text.
+        result.tinyPreview.append(static_cast<char>(std::clamp(
+                static_cast<int>(meanOf(heightSum, range.end - range.begin) >> 1), 1, 15)));
     }
 
     // PWV4 and PWV6 share the column ranges.

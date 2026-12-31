@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
 #include <QtDebug>
@@ -18,9 +19,11 @@ namespace {
 const QString kAnlzRootKey = QStringLiteral("/pioneer/usbanlz/");
 const QString kArtworkRootKey = QStringLiteral("/pioneer/artwork/");
 const QString kContentsRootKey = QStringLiteral("/contents/");
-const QStringList kAnlzFileNames = {QStringLiteral("ANLZ0000.DAT"),
-        QStringLiteral("ANLZ0000.EXT"),
-        QStringLiteral("ANLZ0000.2EX")};
+// AI-generated (Claude Code). Start of AI-generated text.
+const QRegularExpression kAnlzFilePattern(
+        QStringLiteral("^ANLZ[0-9]{4}\\.(DAT|EXT|2EX)$"),
+        QRegularExpression::CaseInsensitiveOption);
+// End of AI-generated text.
 
 /// A safe stick path below the folder of `rootKey` (a dlpPathKey() that ends
 /// with '/').
@@ -123,7 +126,11 @@ int dlpRemoveReplacedFiles(const QString& stickRoot,
         if (QFileInfo(diskPath(folder)).isSymLink()) {
             continue;
         }
-        for (const QString& name : kAnlzFileNames) {
+        const QStringList names = QDir(diskPath(folder)).entryList(QDir::Files | QDir::Hidden | QDir::System);
+        for (const QString& name : names) {
+            if (!kAnlzFilePattern.match(name).hasMatch()) {
+                continue;
+            }
             const QString filePath = folder + QLatin1Char('/') + name;
             if (remove(filePath)) {
                 ++removed;

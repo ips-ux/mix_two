@@ -261,18 +261,19 @@ TEST(AnlzWaveformTest, PreviewIsMeanOfDetail) {
     ASSERT_EQ(1500, w.detailEntries);
 
     // AI-generated (Claude Code). Start of AI-generated text.
-    // Height 31, whiteness 4.5 * 128 / 255 = 2.26 -> 2.
+    // Height 31, which the preview limits to 25; whiteness 4.5 * 128 / 255 =
+    // 2.26 -> 2. The lowest height is 2, and 1 in the small preview.
     // End of AI-generated text.
-    const quint8 loud = (2 << 5) | 31;
+    const quint8 loud = (2 << 5) | 25;
     EXPECT_EQ(loud, byteAt(w.preview, 0));
     EXPECT_EQ(loud, byteAt(w.preview, 199));
-    EXPECT_EQ(0, byteAt(w.preview, 200));
-    EXPECT_EQ(0, byteAt(w.preview, 399));
+    EXPECT_EQ(2, byteAt(w.preview, 200));
+    EXPECT_EQ(2, byteAt(w.preview, 399));
 
     EXPECT_EQ(15, byteAt(w.tinyPreview, 0));
     EXPECT_EQ(15, byteAt(w.tinyPreview, 49));
-    EXPECT_EQ(0, byteAt(w.tinyPreview, 50));
-    EXPECT_EQ(0, byteAt(w.tinyPreview, 99));
+    EXPECT_EQ(1, byteAt(w.tinyPreview, 50));
+    EXPECT_EQ(1, byteAt(w.tinyPreview, 99));
 
     // AI-generated (Claude Code). Start of AI-generated text.
     // PWV4 column 0: b0 = 255 >> 1 = 127, b1 = 0x80, b2 = 127, then the
@@ -346,10 +347,10 @@ TEST(AnlzWaveformTest, PreviewColumnsRepeatEntriesOfShortTracks) {
         return frame < 200 ? Bands{255, 0, 0, 255} : Bands{};
     });
     ASSERT_EQ(150, w.detailEntries);
-    EXPECT_EQ(0x1F, byteAt(w.preview, 0));
-    EXPECT_EQ(0x1F, byteAt(w.preview, 1));
-    EXPECT_EQ(0x1F, byteAt(w.preview, 2));
-    EXPECT_EQ(0, byteAt(w.preview, 3));
+    EXPECT_EQ(25, byteAt(w.preview, 0));
+    EXPECT_EQ(25, byteAt(w.preview, 1));
+    EXPECT_EQ(25, byteAt(w.preview, 2));
+    EXPECT_EQ(2, byteAt(w.preview, 3));
 }
 
 TEST(AnlzWaveformTest, PreviewColumnMeanRoundsToNearest) {
@@ -369,12 +370,13 @@ TEST(AnlzWaveformTest, PreviewColumnMeanRoundsToNearest) {
     EXPECT_EQ((3 << 5) | 16, byteAt(w.preview, 1));
 }
 
-TEST(AnlzWaveformTest, SilenceGivesZeros) {
+TEST(AnlzWaveformTest, SilenceGivesTheLowestValues) {
     const AnlzWaveforms w = convert(44100, 441000, flat(0));
     ASSERT_EQ(1500, w.detailEntries);
-    for (const QByteArray* pBytes : {&w.preview,
-                 &w.tinyPreview,
-                 &w.detail,
+    // A player takes 0 in a preview as a preview that is not complete.
+    EXPECT_EQ(QByteArray(400, '\x02'), w.preview);
+    EXPECT_EQ(QByteArray(100, '\x01'), w.tinyPreview);
+    for (const QByteArray* pBytes : {&w.detail,
                  &w.colorPreview,
                  &w.colorDetail,
                  &w.threeBandPreview,

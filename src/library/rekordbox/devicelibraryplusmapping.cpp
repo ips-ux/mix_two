@@ -3,7 +3,6 @@
 #include <mp3guessenc.h>
 
 #include <QByteArray>
-#include <QCryptographicHash>
 #include <QDate>
 #include <QDir>
 #include <QFile>
@@ -13,6 +12,7 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <limits>
 
 #include "library/rekordbox/devicelibraryplusstick.h"
@@ -324,43 +324,36 @@ bool dlpIsSafeStickPath(const QString& stickPath) {
     return true;
 }
 
-QString dlpAnlzFolder(const QString& stickPath,
-        const QSet<QString>& usedFolderKeys,
-        const QString& stickRoot,
-        const std::function<void(const QString&)>& diskPathObserver) {
-    const QByteArray digest = QCryptographicHash::hash(
-            dlpPathKey(stickPath).toUtf8(), QCryptographicHash::Sha1);
-    const auto b = [&](int i) {
-        return static_cast<quint32>(static_cast<quint8>(digest.at(i)));
-    };
-    // The first 12 bits are the P part, the next 32 bits are the name.
-    const quint32 prefix = (b(0) << 4) | (b(1) >> 4);
-    quint32 name = ((b(1) & 0x0f) << 28) | (b(2) << 20) | (b(3) << 12) |
-            (b(4) << 4) | (b(5) >> 4);
-    for (;;) {
-        const QString folder = QStringLiteral("/PIONEER/USBANLZ/P%1/%2")
-                                       .arg(prefix, 3, 16, QLatin1Char('0'))
-                                       .arg(name, 8, 16, QLatin1Char('0'))
-                                       .toUpper();
-        if (!usedFolderKeys.contains(dlpPathKey(folder))) {
-            if (stickRoot.isEmpty()) {
-                return folder;
-            }
-            // AI-generated (Hermes implementer subagent). Start of AI-generated text.
-            // Another program can have the folders in other letter case.
-            const QString diskPath = dlpStickPathNoCase(stickRoot, folder);
-            if (diskPathObserver) {
-                diskPathObserver(diskPath);
-            }
-            // End of AI-generated text.
-            const QFileInfo onStick(diskPath);
-            if (!onStick.exists() && !onStick.isSymLink()) {
-                return folder;
-            }
+// AI-generated (Claude Code). Start of AI-generated text.
+QString dlpAnlzFolder(const QString& stickPath) {
+    // Players calculate the folder from the audio path, with its letter case.
+    quint32 hash = 0;
+    for (const QChar c : stickPath) {
+        hash = hash * 0x34f5501dU + c.unicode() * 0x93b6U;
+    }
+    hash %= 0x30d43U;
+    constexpr int kPrefixBits[] = {0, 2, 6, 7, 9, 13, 16};
+    quint32 prefix = 0;
+    for (int i = 0; i < static_cast<int>(std::size(kPrefixBits)); ++i) {
+        prefix |= ((hash >> kPrefixBits[i]) & 1U) << i;
+    }
+    return QStringLiteral("/PIONEER/USBANLZ/P") +
+            QStringLiteral("%1").arg(prefix, 3, 16, QLatin1Char('0')).toUpper() +
+            QLatin1Char('/') +
+            QStringLiteral("%1").arg(hash, 8, 16, QLatin1Char('0')).toUpper();
+}
+
+QString dlpAnlzFile(const QString& stickPath, const QSet<QString>& usedFileKeys) {
+    const QString folder = dlpAnlzFolder(stickPath);
+    for (int slot = 0;; ++slot) {
+        const QString file = folder +
+                QStringLiteral("/ANLZ%1.DAT").arg(slot, 4, 10, QLatin1Char('0'));
+        if (!usedFileKeys.contains(dlpPathKey(file))) {
+            return file;
         }
-        ++name; // wraps at 32 bits
     }
 }
+// End of AI-generated text.
 
 std::optional<quint32> dlpMpegPcmFrames(const QString& filePath) {
     QFile file(filePath);

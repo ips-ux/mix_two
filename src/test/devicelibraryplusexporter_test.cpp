@@ -738,7 +738,7 @@ TEST_F(DeviceLibraryPlusExporterTest, ReExportKeepsAnlzFolderWithSameBytes) {
     }
 
     // Another hot cue for A, and one other byte in the EXT file of B (the
-    // same size): both get a new folder, and finish() removes the old ones.
+    // same size): the files of both are written again in the same folder.
     pA->createAndAddCue(mixxx::CueType::HotCue, 1, audio::FramePos(5000), audio::kInvalidFramePos);
     const QString extOfB = QFileInfo(onStick(kept[1].analysisDataFilePath)).path() +
             QStringLiteral("/ANLZ0000.EXT");
@@ -766,15 +766,14 @@ TEST_F(DeviceLibraryPlusExporterTest, ReExportKeepsAnlzFolderWithSameBytes) {
     const QList<DlpContentRef> after = pDb->listContents();
     ASSERT_EQ(2, after.size());
     for (int i = 0; i < 2; ++i) {
-        EXPECT_NE(dlpPathKey(kept[i].analysisDataFilePath),
-                dlpPathKey(after[i].analysisDataFilePath));
-        EXPECT_TRUE(QFileInfo::exists(onStick(after[i].analysisDataFilePath)));
-        EXPECT_FALSE(QFileInfo::exists(QFileInfo(onStick(kept[i].analysisDataFilePath)).path()));
+        EXPECT_EQ(kept[i].analysisDataFilePath, after[i].analysisDataFilePath);
+        EXPECT_NE(kAnlzMarkTime,
+                QFileInfo(onStick(after[i].analysisDataFilePath)).lastModified());
     }
     EXPECT_EQ(6, fileTimesBelow(anlzRoot).size());
 }
 
-TEST_F(DeviceLibraryPlusExporterTest, MissingAnlzFileGivesNewFolder) {
+TEST_F(DeviceLibraryPlusExporterTest, MissingAnlzFileIsWrittenAgain) {
     TrackPointer pTrack = makeTrack(toComputer(QStringLiteral("artist.mp3")), 23);
     {
         auto pDb = newDb();
@@ -804,8 +803,7 @@ TEST_F(DeviceLibraryPlusExporterTest, MissingAnlzFileGivesNewFolder) {
     ASSERT_TRUE(pDb);
     const QList<DlpContentRef> after = pDb->listContents();
     ASSERT_EQ(1, after.size());
-    EXPECT_NE(dlpPathKey(before[0].analysisDataFilePath),
-            dlpPathKey(after[0].analysisDataFilePath));
+    EXPECT_EQ(before[0].analysisDataFilePath, after[0].analysisDataFilePath);
     EXPECT_TRUE(QFileInfo::exists(
             QFileInfo(onStick(after[0].analysisDataFilePath)).path() +
             QStringLiteral("/ANLZ0000.EXT")));
@@ -896,9 +894,13 @@ TEST_F(DeviceLibraryPlusExporterTest, FailedSaveKeepsTheOldFiles) {
         file.close();
         EXPECT_FALSE(exporter.finish(&error));
     }
-    // The library on the stick still points at its old files, and they did
-    // not change.
-    for (int i = 0; i < oldFiles.size(); ++i) {
+    // The library on the stick still points at its files. The artwork did not
+    // change. The analysis is for the same audio file, so it can be newer than
+    // the library: players find it only in this one place.
+    for (int i = 0; i < 3; ++i) {
+        EXPECT_TRUE(readFile(oldFiles.at(i)).startsWith("PMAI")) << qPrintable(oldFiles.at(i));
+    }
+    for (int i = 3; i < oldFiles.size(); ++i) {
         EXPECT_EQ(oldBytes.at(i), readFile(oldFiles.at(i))) << qPrintable(oldFiles.at(i));
     }
     auto pDb = openDb();
@@ -1334,18 +1336,22 @@ TEST_F(DeviceLibraryPlusExporterTest, RemoveReplacedFilesChecksEveryPath) {
     EXPECT_EQ(0, dlpRemoveReplacedFiles(QString(), replaced, {}, imagePaths));
 }
 
-TEST_F(DeviceLibraryPlusExporterTest, FolderOnStickIsNotUsedForAnlz) {
+// AI-generated (Claude Code). Start of AI-generated text.
+TEST_F(DeviceLibraryPlusExporterTest, UnusedFileDoesNotMoveTheAnalysis) {
+    // Players look in one folder only. A file there that no row uses is
+    // replaced, so that the track has its analysis.
     TrackPointer pTrack = makeTrack(toComputer(QStringLiteral("artist.mp3")), 7);
     pTrack->setArtist(QStringLiteral("A"));
     pTrack->setAlbum(QStringLiteral("B"));
-    const QString taken =
-            dlpAnlzFolder(dlpAudioStickPath(QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("artist.mp3")), {});
-    const QString foreign = onStick(taken + QStringLiteral("/ANLZ0000.DAT"));
-    ASSERT_TRUE(QDir().mkpath(QFileInfo(foreign).path()));
+    const QString expected = dlpAnlzFolder(dlpAudioStickPath(QStringLiteral("A"),
+                                     QStringLiteral("B"),
+                                     QStringLiteral("artist.mp3"))) +
+            QStringLiteral("/ANLZ0000.DAT");
+    ASSERT_TRUE(QDir().mkpath(QFileInfo(onStick(expected)).path()));
     {
-        QFile file(foreign);
+        QFile file(onStick(expected));
         ASSERT_TRUE(file.open(QIODevice::WriteOnly));
-        file.write("foreign");
+        file.write("unused");
     }
     {
         auto pDb = newDb();
@@ -1353,14 +1359,46 @@ TEST_F(DeviceLibraryPlusExporterTest, FolderOnStickIsNotUsedForAnlz) {
         const auto results = exportAndFinish(pDb.get(), {itemFor(pTrack)});
         ASSERT_TRUE(results[0].contentId) << qPrintable(results[0].skipReason);
     }
-    EXPECT_EQ(QByteArray("foreign"), readFile(foreign));
+    EXPECT_TRUE(readFile(onStick(expected)).startsWith("PMAI"));
     auto pDb = openDb();
     ASSERT_TRUE(pDb);
     const QList<DlpContentRef> rows = pDb->listContents();
     ASSERT_EQ(1, rows.size());
-    EXPECT_NE(dlpPathKey(taken + QStringLiteral("/ANLZ0000.DAT")),
-            dlpPathKey(rows[0].analysisDataFilePath));
+    EXPECT_EQ(expected, rows[0].analysisDataFilePath);
 }
+
+TEST_F(DeviceLibraryPlusExporterTest, ReExportMovesTheAnalysisOfAnOlderExport) {
+    TrackPointer pTrack = makeTrack(toComputer(QStringLiteral("artist.mp3")), 8);
+    {
+        auto pDb = newDb();
+        ASSERT_TRUE(pDb);
+        ASSERT_TRUE(exportAndFinish(pDb.get(), {itemFor(pTrack)})[0].contentId);
+    }
+    // An older Mix Two put the files in a folder that players do not find.
+    const QString oldFolder = QStringLiteral("/PIONEER/USBANLZ/P7FF/FFFFFFFF");
+    QString correct;
+    {
+        auto pDb = openDb();
+        ASSERT_TRUE(pDb);
+        correct = pDb->listContents().at(0).analysisDataFilePath;
+        ASSERT_TRUE(QDir().mkpath(QFileInfo(onStick(oldFolder)).path()));
+        ASSERT_TRUE(QDir().rename(QFileInfo(onStick(correct)).path(), onStick(oldFolder)));
+        const DlpContentRef row = pDb->listContents().at(0);
+        DlpContent content;
+        content.path = row.path;
+        content.masterDbId = row.masterDbId;
+        content.masterContentId = row.masterContentId;
+        content.analysisDataFilePath = oldFolder + QStringLiteral("/ANLZ0000.DAT");
+        pDb->updateContent(row.id, content);
+        ASSERT_TRUE(exportAndFinish(pDb.get(), {itemFor(pTrack)})[0].contentId);
+    }
+    auto pDb = openDb();
+    ASSERT_TRUE(pDb);
+    EXPECT_EQ(correct, pDb->listContents().at(0).analysisDataFilePath);
+    EXPECT_TRUE(QFileInfo::exists(onStick(correct)));
+    EXPECT_FALSE(QFileInfo::exists(onStick(oldFolder)));
+}
+// End of AI-generated text.
 
 TEST_F(DeviceLibraryPlusExporterTest, ArtworkFileOnStickIsNotOverwritten) {
     const QString foreign = onStick(QStringLiteral("/PIONEER/Artwork/00001/b1.jpg"));
@@ -1957,7 +1995,8 @@ TEST_F(DeviceLibraryPlusExporterTest, RekordboxRowKeepsItsPhrasesWhenMixTwoUpdat
             copyTestFile(kWavFile, onStick(QStringLiteral("/Music/Set")), "own.wav");
     TrackPointer pTrack = makeTrack(location, 8);
     ASSERT_FALSE(pTrack->getStickPhrases());
-    const QString rowAnlz = QStringLiteral("/PIONEER/USBANLZ/P001/00000001/ANLZ0000.DAT");
+    const QString rowAnlz =
+            dlpAnlzFolder(QStringLiteral("/Music/Set/own.wav")) + QStringLiteral("/ANLZ0000.DAT");
     QStringList warnings;
     QString error;
     auto data = anlzTrackDataFrom(*pTrack,

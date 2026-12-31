@@ -19,6 +19,7 @@
 
 namespace {
 
+using mixxx::rekordbox::dlpAnlzFile;
 using mixxx::rekordbox::dlpAnlzFolder;
 using mixxx::rekordbox::dlpAudioStickPath;
 using mixxx::rekordbox::dlpBitDepth;
@@ -215,48 +216,35 @@ TEST(DeviceLibraryPlusMappingTest, PathKeyIgnoresCase) {
             dlpPathKey(QStringLiteral("/Contents/ZOË/A.mp3")));
 }
 
-TEST(DeviceLibraryPlusMappingTest, AnlzFolderIsStableAndFree) {
-    const QString path = QStringLiteral("/Contents/Artist/Album/Track.mp3");
-    const QString folder = dlpAnlzFolder(path, {});
-    EXPECT_QSTRING_EQ(folder, dlpAnlzFolder(path, {}));
-    EXPECT_QSTRING_EQ(folder, dlpAnlzFolder(QStringLiteral("/CONTENTS/artist/album/track.MP3"), {}));
-    static const QRegularExpression kFormat(
-            QStringLiteral("^/PIONEER/USBANLZ/P[0-9A-F]{3}/[0-9A-F]{8}$"));
-    EXPECT_TRUE(kFormat.match(folder).hasMatch()) << qPrintable(folder);
-
-    const QString other = dlpAnlzFolder(path, {dlpPathKey(folder)});
-    EXPECT_NE(folder, other);
-    EXPECT_TRUE(kFormat.match(other).hasMatch()) << qPrintable(other);
-    // Only the 32-bit part changes, by 1.
-    EXPECT_EQ(folder.left(folder.size() - 8), other.left(other.size() - 8));
-    EXPECT_EQ(folder.right(8).toUInt(nullptr, 16) + 1, other.right(8).toUInt(nullptr, 16));
-
-    // Two folders in use: the third one.
-    const QString third = dlpAnlzFolder(path, {dlpPathKey(folder), dlpPathKey(other)});
-    EXPECT_NE(third, folder);
-    EXPECT_NE(third, other);
+// AI-generated (Claude Code). Start of AI-generated text.
+TEST(DeviceLibraryPlusMappingTest, AnlzFolderIsTheFolderThatPlayersCalculate) {
+    // Folders that rekordbox made for these paths.
+    EXPECT_QSTRING_EQ(QStringLiteral("/PIONEER/USBANLZ/P002/0002583E"),
+            dlpAnlzFolder(QStringLiteral(
+                    "/Contents/Hosanna, Westend/Drum Death - Extended Mix/"
+                    "20130688_drum_death_(extended_mix).mp3")));
+    EXPECT_QSTRING_EQ(QStringLiteral("/PIONEER/USBANLZ/P018/00008F82"),
+            dlpAnlzFolder(QStringLiteral(
+                    "/Contents/Meduza, Aya Anne, GENESI (ITA)/Freak EP/"
+                    "20063130_freak_(feat._aya_anne)_(feat._aya_a.mp3")));
+    EXPECT_QSTRING_EQ(QStringLiteral("/PIONEER/USBANLZ/P03B/0002F797"),
+            dlpAnlzFolder(QStringLiteral("/Contents/A/B/one.mp3")));
+    // The letter case is part of the calculation.
+    EXPECT_NE(dlpAnlzFolder(QStringLiteral("/Contents/A/B/one.mp3")),
+            dlpAnlzFolder(QStringLiteral("/Contents/A/B/ONE.mp3")));
 }
 
-TEST(DeviceLibraryPlusMappingTest, AnlzFolderOnDiskIsUsed) {
-    QTemporaryDir stick;
-    ASSERT_TRUE(stick.isValid());
-    const QString path = QStringLiteral("/Contents/Artist/Album/Track.mp3");
-    const QString folder = dlpAnlzFolder(path, {});
-    // Without a stick root, or with an empty stick, the folder is free.
-    EXPECT_QSTRING_EQ(folder, dlpAnlzFolder(path, {}, stick.path()));
-    // A folder on the stick that no row uses is not free: another program
-    // or an export that did not finish can have files in it.
-    ASSERT_TRUE(QDir().mkpath(stick.path() + folder));
-    const QString next = dlpAnlzFolder(path, {}, stick.path());
-    EXPECT_NE(folder, next);
-    EXPECT_EQ(folder.right(8).toUInt(nullptr, 16) + 1, next.right(8).toUInt(nullptr, 16));
-    // A folder in use and the next one on the disk: the third one.
-    ASSERT_TRUE(QDir().mkpath(stick.path() + next));
-    const QString third = dlpAnlzFolder(path, {dlpPathKey(folder)}, stick.path());
-    EXPECT_NE(third, folder);
-    EXPECT_NE(third, next);
-    EXPECT_FALSE(QFileInfo::exists(stick.path() + third));
+TEST(DeviceLibraryPlusMappingTest, AnlzFileTakesTheNextNumberInTheSameFolder) {
+    const QString path = QStringLiteral("/Contents/A/B/one.mp3");
+    const QString folder = dlpAnlzFolder(path);
+    const QString first = dlpAnlzFile(path, {});
+    EXPECT_QSTRING_EQ(folder + QStringLiteral("/ANLZ0000.DAT"), first);
+    const QString second = dlpAnlzFile(path, {dlpPathKey(first)});
+    EXPECT_QSTRING_EQ(folder + QStringLiteral("/ANLZ0001.DAT"), second);
+    EXPECT_QSTRING_EQ(folder + QStringLiteral("/ANLZ0002.DAT"),
+            dlpAnlzFile(path, {dlpPathKey(first), dlpPathKey(second)}));
 }
+// End of AI-generated text.
 
 TEST(DeviceLibraryPlusMappingTest, SafeStickPaths) {
     for (const char* path : {"/Contents/A/b.mp3",

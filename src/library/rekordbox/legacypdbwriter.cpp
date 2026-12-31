@@ -72,6 +72,16 @@ class Row {
         m_bytes[field] = static_cast<char>(m_bytes.size());
     }
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// A string with a long header starts on a multiple of 4 bytes in its row,
+    /// as rekordbox writes it. Call this before the offset of the string is set.
+    void alignFor(QStringView text) {
+        if (text.size() > 126 || !isAscii(text)) {
+            zeros((4 - m_bytes.size() % 4) % 4);
+        }
+    }
+    // End of AI-generated text.
+
     void raw(const QByteArray& bytes) {
         m_bytes.append(bytes);
     }
@@ -350,11 +360,14 @@ class PdbWriter {
         // and 4 bytes for the flags of each group.
         put16(m_bytes, page + 28, kPageSize - kPageHeader - m_used - (2 * m_count + 4 * groups));
         put16(m_bytes, page + 30, m_used);
-        put16(m_bytes, page + 32, m_count);
-        if (m_count > 255) {
-            // Older readers use the low byte of the count unless this field is larger.
-            put16(m_bytes, page + 34, m_count);
-        }
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // The rows that the last write touched: how many, and the first of
+        // them. As rekordbox does, a page of more than 255 rows names only its
+        // last row. rekordbox follows these fields when it changes the page.
+        const bool lastRowOnly = m_count > 255;
+        put16(m_bytes, page + 32, lastRowOnly ? 1 : m_count);
+        put16(m_bytes, page + 34, lastRowOnly ? m_count - 1 : 0);
+        // End of AI-generated text.
         if (m_options.historyMark) {
             put16(m_bytes, page + 38, 1);
         }
@@ -362,7 +375,13 @@ class PdbWriter {
             const auto groupEnd = page + kPageSize - (start / kRowsPerGroup) * kGroupSize;
             const auto mask = static_cast<quint16>((1u << std::min(kRowsPerGroup, m_count - start)) - 1);
             put16(m_bytes, groupEnd - 4, mask); // Present rows.
-            put16(m_bytes, groupEnd - 2, mask); // Rows touched by the transaction.
+            // Rows touched by the last write.
+            const bool lastGroup = start + kRowsPerGroup >= m_count;
+            put16(m_bytes,
+                    groupEnd - 2,
+                    !lastRowOnly        ? mask
+                            : lastGroup ? static_cast<quint16>(1u << (m_count - 1 - start))
+                                        : 0);
         }
     }
 
@@ -393,8 +412,8 @@ void writeTrack(Row& row, const LegacyTrack& track) {
     row.u32(track.sampleRate);
     row.u32(track.composerId);
     row.u32(track.fileSize);
-    row.u32(0); // Unknown, varies between tracks.
-    row.u32(0x05e7fa80);
+    row.u32(track.masterContentId);
+    row.u32(track.masterDbId);
     row.u32(track.artworkId);
     row.u32(track.keyId);
     row.u32(track.originalArtistId);
@@ -434,6 +453,7 @@ void writeTrack(Row& row, const LegacyTrack& track) {
     row.setOffset(kOffsets);
     row.isrc(track.isrc);
     for (size_t i = 0; i < strings.size(); ++i) {
+        row.alignFor(strings[i]);
         row.setOffset(kOffsets + 2 * (static_cast<int>(i) + 1));
         row.string(strings[i]);
     }
@@ -461,12 +481,15 @@ void writeArtistOrAlbum(Row& row, quint32 id, QStringView name, const LegacyAlbu
         row.u16(album ? 24 : 12);
     } else {
         row.u8(3);
-        row.u8(album ? 22 : 10);
+        const int offsetField = static_cast<int>(row.size());
+        row.u8(0);
+        row.alignFor(name);
+        row.setNearOffset(offsetField);
     }
     row.string(name);
 }
 
-void writeDefaults(PdbWriter& writer) {
+void writeDefaults(PdbWriter& writer, const LegacyLibrary& library) {
     Row row;
     constexpr std::array<QStringView, 8> colors{{
             u"Pink", u"Red", u"Orange", u"Yellow", u"Green", u"Aqua", u"Blue", u"Purple",
@@ -541,17 +564,23 @@ void writeDefaults(PdbWriter& writer) {
     row.clear();
     row.u16(0x280);
     row.u16(0);
-    row.u32(0);
+    row.u32(static_cast<quint32>(library.tracks.size()));
     row.u32(0);
     const auto date = QDate::currentDate().toString(Qt::ISODate);
     row.string(date);
-    row.u8(25);
-    row.u8(30);
-    row.string(u"1000");
-    row.string({});
+    // AI-generated (Claude Code). Start of AI-generated text.
+    const int versionOffset = static_cast<int>(row.size());
     row.u8(0);
-    row.u32(0);
-    row.u32(0);
+    row.u8(0);
+    row.setNearOffset(versionOffset);
+    row.string(u"1000");
+    // A long name is cut: this row must always fit in its page.
+    const QString deviceName = library.deviceName.left(100);
+    row.alignFor(deviceName);
+    row.setNearOffset(versionOffset + 1);
+    row.string(deviceName);
+    row.zeros(9);
+    // End of AI-generated text.
     writer.add(row, true);
     writer.end();
 }
@@ -609,7 +638,7 @@ class LibraryWriter {
             m_writer.begin(type);
             m_writer.end();
         }
-        writeDefaults(m_writer);
+        writeDefaults(m_writer, library);
         return std::move(m_writer).finish();
     }
 
@@ -714,10 +743,10 @@ const char kExtTable7Row[] =
         "00070000000000000000000000000000000000000000000081fae7050322"
         "232425260303030303000000000000000000000000000000000000000000";
 
-void writeTag(Row& row, const LegacyTag& tag, quint16 index) {
+void writeTag(Row& row, const LegacyTag& tag) {
     const bool farOffset = tag.name.size() > 200 || (tag.name.size() > 100 && !isAscii(tag.name));
     row.u16(farOffset ? 0x0684 : 0x0680);
-    row.u16(index);
+    row.u16(0); // Filled with the index in the destination page.
     row.u32(0);
     row.u32(0);
     row.u32(tag.categoryId);
@@ -728,6 +757,7 @@ void writeTag(Row& row, const LegacyTag& tag, quint16 index) {
         row.u16(3);
         row.u16(0);
         row.u16(0);
+        row.alignFor(tag.name);
         row.setOffset(0x1e);
         row.string(tag.name);
         row.setOffset(0x20);
@@ -736,6 +766,7 @@ void writeTag(Row& row, const LegacyTag& tag, quint16 index) {
         row.u8(3);
         row.u8(0);
         row.u8(0);
+        row.alignFor(tag.name);
         row.setNearOffset(0x1d);
         row.string(tag.name);
         row.setNearOffset(0x1e);
@@ -795,14 +826,12 @@ QByteArray legacyExtPdbBytes(const LegacyLibrary& library, QString* pError) {
 
     PdbWriter writer(kExtLayout);
     Row row;
-    // Each category, then its tags; the tag index counts over the whole table.
+    // Each category, then its tags.
     writer.begin(kExtTags);
-    quint16 index = 0;
     const auto addTag = [&](const LegacyTag& tag) {
         row.clear();
-        writeTag(row, tag, index);
-        index += 0x20;
-        return writer.add(row);
+        writeTag(row, tag);
+        return writer.add(row, true);
     };
     for (const LegacyTag& category : std::as_const(categories)) {
         QList<LegacyTag> tags;
@@ -847,7 +876,14 @@ QByteArray legacyExtPdbBytes(const LegacyLibrary& library, QString* pError) {
 
     writer.begin(kExtUnknown7, {1, false});
     row.clear();
-    row.raw(QByteArray::fromHex(kExtTable7Row));
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The owner of the tags is the same number as in Device Library Plus.
+    QByteArray ownerRow = QByteArray::fromHex(kExtTable7Row);
+    if (library.myTagMasterDbId != 0) {
+        put32(ownerRow, 24, library.myTagMasterDbId);
+    }
+    // End of AI-generated text.
+    row.raw(ownerRow);
     writer.add(row);
     writer.end();
     return std::move(writer).finish();

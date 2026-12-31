@@ -72,6 +72,12 @@ struct LegacyTrack {
     /// The rekordbox code of the file type (mp3 1, m4a 4, flac 5, wav 11,
     /// aiff 12), as in the Device Library Plus database.
     quint32 fileType = 0;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// The ID of the track in the library that it comes from, and the ID of
+    /// that library, as in the Device Library Plus database.
+    quint32 masterContentId = 0;
+    quint32 masterDbId = 0;
+    // End of AI-generated text.
     /// The path of the audio file, for example "/Contents/Artist/Album/a.mp3".
     QString filePath;
     /// The file name only, for example "a.mp3".
@@ -149,6 +155,11 @@ struct LegacyTagLink {
 // End of AI-generated text.
 
 struct LegacyLibrary {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    QString deviceName;
+    /// The library that the My Tag rows come from; 0 for not known.
+    quint32 myTagMasterDbId = 0;
+    // End of AI-generated text.
     QList<LegacyTrack> tracks;
     QList<LegacyNamedRow> artists;
     QList<LegacyAlbum> albums;
