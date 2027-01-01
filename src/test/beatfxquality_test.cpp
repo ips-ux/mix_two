@@ -15,6 +15,8 @@
 #include "effects/backends/builtin/beatfxdsp.h"
 #include "effects/backends/builtin/beatfxechoeffect.h"
 #include "effects/backends/builtin/beatfxenigmajeteffect.h"
+#include "effects/backends/builtin/beatfxfilterechoeffect.h"
+#include "effects/backends/builtin/beatfxfiltereffect.h"
 #include "effects/backends/builtin/beatfxflangereffect.h"
 #include "effects/backends/builtin/beatfxmobiuseffect.h"
 #include "effects/backends/builtin/beatfxmtdelayeffect.h"
@@ -75,7 +77,13 @@ using AllBeatFx = ::testing::Types<BeatFxLowCutEcho,
         BeatFxMobiusTri,
         BeatFxDelayEffect,
         BeatFxPingPongEffect,
-        BeatFxVinylBrakeEffect>;
+        BeatFxVinylBrakeEffect,
+        BeatFxFilterEffect,
+        BeatFxHelixEffect,
+        BeatFxHpfEcho,
+        BeatFxLpfEcho,
+        BeatFxBpfEcho,
+        BeatFxCrushEcho>;
 
 class BeatFxNames {
   public:

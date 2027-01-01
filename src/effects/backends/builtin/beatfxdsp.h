@@ -202,5 +202,84 @@ class TapCrossfader {
     bool m_fading = false;
 };
 
+/// A stereo state-variable filter (topology-preserving transform, after
+/// Simper / Zavalishin): low-pass, band-pass and high-pass from one state,
+/// stable when the cutoff moves fast. set() may run every sample.
+class Svf {
+  public:
+    enum class Mode {
+        LowPass,
+        BandPass,
+        HighPass,
+    };
+
+    void clear() {
+        m_ic1[0] = m_ic1[1] = m_ic2[0] = m_ic2[1] = 0;
+    }
+    void set(double hz, double q, double sampleRate) {
+        const double limited = std::clamp(hz, 10.0, 0.45 * sampleRate);
+        const double g = std::tan(M_PI * limited / sampleRate);
+        m_k = 1.0 / std::max(0.05, q);
+        m_a1 = 1.0 / (1.0 + g * (g + m_k));
+        m_a2 = g * m_a1;
+        m_a3 = g * m_a2;
+    }
+    void process(Mode mode, CSAMPLE* pLeft, CSAMPLE* pRight) {
+        *pLeft = static_cast<CSAMPLE>(processOne(mode, *pLeft, 0));
+        *pRight = static_cast<CSAMPLE>(processOne(mode, *pRight, 1));
+    }
+
+  private:
+    double processOne(Mode mode, double v0, int c) {
+        const double v3 = v0 - m_ic2[c];
+        const double v1 = m_a1 * m_ic1[c] + m_a2 * v3;
+        const double v2 = m_ic2[c] + m_a2 * m_ic1[c] + m_a3 * v3;
+        m_ic1[c] = 2 * v1 - m_ic1[c];
+        m_ic2[c] = 2 * v2 - m_ic2[c];
+        switch (mode) {
+        case Mode::LowPass:
+            return v2;
+        case Mode::BandPass:
+            return v1;
+        case Mode::HighPass:
+        default:
+            return v0 - m_k * v1 - v2;
+        }
+    }
+
+    double m_ic1[2] = {0, 0};
+    double m_ic2[2] = {0, 0};
+    double m_k = 1.4142;
+    double m_a1 = 1;
+    double m_a2 = 0;
+    double m_a3 = 0;
+};
+
+/// A bit crusher: holds each sample for 1 / `rate` seconds (sample-rate
+/// reduction) and rounds it to `bits` bits.
+class Crusher {
+  public:
+    void clear() {
+        m_phase = 1.0;
+        m_left = m_right = 0;
+    }
+    void process(double rate, int bits, double sampleRate, CSAMPLE* pLeft, CSAMPLE* pRight) {
+        m_phase += rate / sampleRate;
+        if (m_phase >= 1.0) {
+            m_phase -= std::floor(m_phase);
+            const double steps = std::ldexp(1.0, bits - 1);
+            m_left = static_cast<CSAMPLE>(std::round(*pLeft * steps) / steps);
+            m_right = static_cast<CSAMPLE>(std::round(*pRight * steps) / steps);
+        }
+        *pLeft = m_left;
+        *pRight = m_right;
+    }
+
+  private:
+    double m_phase = 1.0;
+    CSAMPLE m_left = 0;
+    CSAMPLE m_right = 0;
+};
+
 } // namespace beatfx
 // End of AI-generated text.

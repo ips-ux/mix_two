@@ -36,6 +36,8 @@
 #include "effects/backends/builtin/colorfxfiltereffect.h"
 #include "effects/backends/builtin/colorfxsweepeffect.h"
 #include "effects/backends/builtin/beatfxenigmajeteffect.h"
+#include "effects/backends/builtin/beatfxfilterechoeffect.h"
+#include "effects/backends/builtin/beatfxfiltereffect.h"
 #include "effects/backends/builtin/beatfxmobiuseffect.h"
 #include "effects/backends/builtin/beatfxflangereffect.h"
 #include "effects/backends/builtin/beatfxmtdelayeffect.h"
@@ -121,6 +123,15 @@ BuiltInBackend::BuiltInBackend() {
     registerEffect<BeatFxDelayEffect>();
     registerEffect<BeatFxPingPongEffect>();
     registerEffect<BeatFxVinylBrakeEffect>();
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: more BEAT FX of the rekordbox 6 selector.
+    registerEffect<BeatFxFilterEffect>();
+    registerEffect<BeatFxHelixEffect>();
+    registerEffect<BeatFxHpfEcho>();
+    registerEffect<BeatFxLpfEcho>();
+    registerEffect<BeatFxBpfEcho>();
+    registerEffect<BeatFxCrushEcho>();
+    // End of AI-generated text.
     registerEffect<AutoGainControlEffect>();
     registerEffect<GainEffect>();
 }
