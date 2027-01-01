@@ -152,6 +152,58 @@ TEST(BeatFxPitchTest, PitchAtDepthZeroIsTheDrySound) {
     }
     EXPECT_LE(difference, 1e-4);
 }
+
+// PITCH on over a sine, OFF, then ON again over silence: the sound from
+// before OFF that Rubber Band still holds is not heard, at 44.1, 48 and
+// 96 kHz with 64 and 1024 frames per buffer. Then a new sine comes through
+// shifted, so PITCH works again after the old sound is gone.
+void expectNoOldSoundAtTheNextOn(int sampleRate, int bufferFrames) {
+    Rig<BeatFxPitchEffect> rig(kQuarter, 1.0, sampleRate, bufferFrames);
+    Sine sine(440, 0.5, rig.sampleRate());
+    const int n = rig.bufferFrames();
+    const int second = rig.sampleRate() / n;
+    for (int b = 0; b < second; ++b) {
+        const auto in = sine.next(n);
+        rig.run(in.data(), b == 0 ? EffectEnableState::Enabling : EffectEnableState::Enabled);
+    }
+    const auto last = sine.next(n);
+    rig.run(last.data(), EffectEnableState::Disabling);
+    const std::vector<float> silence(rig.samplesPerBuffer(), 0.0f);
+    double oldPeak = 0;
+    int lastOld = -1;
+    for (int b = 0; b < second; ++b) {
+        const auto& out = rig.run(silence.data(),
+                b == 0 ? EffectEnableState::Enabling : EffectEnableState::Enabled);
+        for (int i = 0; i < n * 2; ++i) {
+            oldPeak = std::max(oldPeak, static_cast<double>(std::abs(out[i])));
+            if (std::abs(out[i]) > 1e-6f) {
+                lastOld = b * n + i / 2;
+            }
+        }
+    }
+    EXPECT_LE(oldPeak, 1e-6) << sampleRate << " Hz, " << bufferFrames
+                             << " frames: old sound until frame " << lastOld;
+    // A new sine: after 0.5 s the output differs from the input (shifted).
+    double difference = 0;
+    for (int b = 0; b < second; ++b) {
+        const auto in = sine.next(n);
+        const auto& out = rig.run(in.data());
+        if (b >= second / 2) {
+            for (int i = 0; i < n * 2; ++i) {
+                difference = std::max(difference, static_cast<double>(std::abs(out[i] - in[i])));
+            }
+        }
+    }
+    EXPECT_GT(difference, 0.1) << sampleRate << " Hz, " << bufferFrames << " frames";
+}
+
+TEST(BeatFxPitchTest, PitchHasNoOldSoundAtTheNextOn) {
+    for (const int rate : {44100, 48000, 96000}) {
+        for (const int frames : {64, 1024}) {
+            expectNoOldSoundAtTheNextOn(rate, frames);
+        }
+    }
+}
 #endif
 
 } // namespace

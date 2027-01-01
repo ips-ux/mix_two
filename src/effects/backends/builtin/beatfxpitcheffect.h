@@ -25,6 +25,12 @@ class BeatFxPitchState : public EffectState {
     // AI-generated (Claude Code). Start of AI-generated text.
     // The share of the shifted sound in the output, 0..1.
     double wetShare = 0;
+    // reset() of Rubber Band is not known to be free of allocation, so it
+    // never runs on the audio thread. At OFF the stretcher keeps the old
+    // sound (`stale`); at the next ON its output is thrown away until the
+    // old sound is out (`discardFrames`), and the original sound plays.
+    bool stale = false;
+    SINT discardFrames = 0;
     // End of AI-generated text.
 };
 
