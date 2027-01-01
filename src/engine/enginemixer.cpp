@@ -14,6 +14,7 @@
 #include "engine/effects/engineeffectsmanager.h"
 #include "engine/enginebuffer.h"
 #include "engine/enginedelay.h"
+#include "engine/enginelimiter.h"
 #include "engine/enginetalkoverducking.h"
 #include "engine/enginevumeter.h"
 #include "engine/engineworkerscheduler.h"
@@ -203,6 +204,16 @@ EngineMixer::EngineMixer(UserSettingsPointer pConfig,
     // Legacy: the headphone "headGain" control used to be named "headVolume" in
     // Mixxx 1.11.0 and earlier. See issue #7413.
     m_pHeadGain->addAlias(ConfigKey(group, QStringLiteral("headVolume")));
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: Output Level in dB (0 is NONE), saved. EnginePregain reads it.
+    m_pOutputLevel = std::make_unique<ControlObject>(
+            ConfigKey(QStringLiteral("[App]"), QStringLiteral("output_level")),
+            true,
+            false,
+            true,
+            0.0);
+    // End of AI-generated text.
 
     m_pHeadMix->setDefaultValue(-1.);
     m_pHeadMix->set(-1.);
@@ -792,6 +803,16 @@ void EngineMixer::process(const std::size_t bufferSize) {
         if (m_pVumeter != nullptr) {
             m_pVumeter->process(m_main.data(), bufferSize);
         }
+
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // Mix Two: the peak limiter of the main and booth outputs. It comes
+        // after the copy for record / broadcast (that mix is not limited) and
+        // after the VU meter (the meter shows the level of the mix, with CLIP).
+        m_mainLimiter.process(m_main.data(), bufferSize, m_sampleRate);
+        if (boothEnabled) {
+            m_boothLimiter.process(m_booth.data(), bufferSize, m_sampleRate);
+        }
+        // End of AI-generated text.
 
         // Handle mono mixdown for the main output and booth.
         // Headphone mixdown is handled separately since they have more

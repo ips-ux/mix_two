@@ -13,6 +13,7 @@
 #include "engine/channelhandle.h"
 #include "engine/channels/enginechannel.h"
 #include "engine/effects/groupfeaturestate.h"
+#include "engine/enginelimiter.h"
 #include "engine/engineobject.h"
 #include "preferences/usersettings.h"
 #include "recording/recordingmanager.h"
@@ -333,6 +334,12 @@ class EngineMixer : public QObject, public AudioSource {
     // Mix Two: [App],sync_type and [App],sync_grid, see EngineSync::SyncType.
     std::unique_ptr<ControlObject> m_pSyncType;
     std::unique_ptr<ControlObject> m_pSyncGrid;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: [App],output_level (see EnginePregain) and the output limiters.
+    std::unique_ptr<ControlObject> m_pOutputLevel;
+    EngineLimiter m_mainLimiter;
+    EngineLimiter m_boothLimiter;
+    // End of AI-generated text.
 
     PflGainCalculator m_headphoneGain;
     TalkoverGainCalculator m_talkoverGain;

@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 
 #include <QString>
+#include <algorithm>
 #include <cmath>
 #include <QtDebug>
 #include <memory>
@@ -14,9 +15,12 @@
 #include "effects/effectslot.h"
 #include "effects/effectsmanager.h"
 #include "engine/channels/enginechannel.h"
+#include "engine/enginelimiter.h"
 #include "engine/enginemixer.h"
+#include "engine/enginepregain.h"
 #include "gtest/gtest.h"
 #include "test/signalpathtest.h"
+#include "util/math.h"
 #include "util/sample.h"
 #include "util/types.h"
 
@@ -321,6 +325,143 @@ TEST_F(EngineMixerCueEffectTest, EffectUnitOnTheHeadphonesIsHeardOnCue) {
     processSomeBuffers();
     EXPECT_GT(distance(m_pEngineMixer->getHeadphoneBuffer(), dryCue), 0.01);
     EXPECT_LT(distance(m_pEngineMixer->getMainBuffer(), dryMain), 1e-4);
+}
+// End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// Mix Two: the peak limiter of the main and booth outputs, and Output Level.
+// This mixer has the record / broadcast mix (sidechain) switched on.
+class EngineMixerLimiterTest : public MixxxTest {
+  protected:
+    void SetUp() override {
+        config()->setValue(kOutputLevelKey, -12);
+        m_pNumDecks = std::make_unique<ControlObject>(
+                ConfigKey(QStringLiteral("[App]"), QStringLiteral("num_decks")));
+        m_pNumSamplers = std::make_unique<ControlObject>(
+                ConfigKey(QStringLiteral("[App]"), QStringLiteral("num_samplers")));
+        m_pNumPreviewDecks = std::make_unique<ControlObject>(
+                ConfigKey(QStringLiteral("[App]"), QStringLiteral("num_preview_decks")));
+        m_pChannelHandleFactory = std::make_shared<ChannelHandleFactory>();
+        m_pEffectsManager = std::make_unique<EffectsManager>(config(), m_pChannelHandleFactory);
+        m_pEngineMixer = std::make_unique<TestEngineMixer>(config(),
+                QStringLiteral("[Master]"),
+                m_pEffectsManager.get(),
+                m_pChannelHandleFactory,
+                true);
+    }
+
+    void TearDown() override {
+        m_pEngineMixer.reset();
+        m_pEffectsManager.reset();
+    }
+
+    void processChannelAtLevel(CSAMPLE level) {
+        const QString group = QStringLiteral("[Test1]");
+        auto pOwner = std::make_unique<EngineChannelMock>(
+                group, EngineChannel::CENTER, m_pEngineMixer.get());
+        auto* pChannel = pOwner.get();
+        m_pEngineMixer->addChannel(std::move(pOwner));
+        EXPECT_CALL(*pChannel, updateActiveState())
+                .WillRepeatedly(Return(EngineChannel::ActiveState::Active));
+        EXPECT_CALL(*pChannel, isActive()).WillRepeatedly(Return(true));
+        EXPECT_CALL(*pChannel, isMainMixEnabled()).WillRepeatedly(Return(true));
+        EXPECT_CALL(*pChannel, isPflEnabled()).WillRepeatedly(Return(false));
+        EXPECT_CALL(*pChannel, collectFeatures(_)).Times(testing::AnyNumber());
+        EXPECT_CALL(*pChannel, postProcess(_)).Times(testing::AnyNumber());
+        EXPECT_CALL(*pChannel, process(_, _))
+                .WillRepeatedly([level](CSAMPLE* pInOut, const std::size_t bufferSize) {
+                    SampleUtil::fill(pInOut, level, bufferSize);
+                });
+        m_bufferSize = m_pEngineMixer->getChannelBuffer(group).size();
+        // Several buffers, so the gain ramps have settled.
+        for (int i = 0; i < 4; ++i) {
+            m_pEngineMixer->process(m_bufferSize);
+        }
+    }
+
+    CSAMPLE peakOf(std::span<const CSAMPLE> buffer) const {
+        CSAMPLE peak = 0;
+        for (CSAMPLE v : buffer.subspan(0, m_bufferSize)) {
+            peak = std::max(peak, std::fabs(v));
+        }
+        return peak;
+    }
+
+    const ConfigKey kOutputLevelKey{QStringLiteral("[App]"), QStringLiteral("output_level")};
+    std::unique_ptr<ControlObject> m_pNumDecks;
+    std::unique_ptr<ControlObject> m_pNumSamplers;
+    std::unique_ptr<ControlObject> m_pNumPreviewDecks;
+    ChannelHandleFactoryPointer m_pChannelHandleFactory;
+    std::unique_ptr<EffectsManager> m_pEffectsManager;
+    std::unique_ptr<TestEngineMixer> m_pEngineMixer;
+    std::size_t m_bufferSize = 0;
+};
+
+TEST_F(EngineMixerLimiterTest, LoudMainAndBoothStayUnderTheCeiling) {
+    ControlObject::set(ConfigKey(QStringLiteral("[Master]"), QStringLiteral("gain")), 4.0);
+    ControlObject::set(ConfigKey(QStringLiteral("[Master]"), QStringLiteral("booth_gain")), 4.0);
+    processChannelAtLevel(0.5f);
+    EXPECT_LE(peakOf(m_pEngineMixer->getMainBuffer()), EngineLimiter::kCeiling * 1.000001f);
+    EXPECT_GT(peakOf(m_pEngineMixer->getMainBuffer()), EngineLimiter::kCeiling * 0.9f);
+    EXPECT_LE(peakOf(m_pEngineMixer->getBoothBuffer()), EngineLimiter::kCeiling * 1.000001f);
+    EXPECT_GT(peakOf(m_pEngineMixer->getBoothBuffer()), EngineLimiter::kCeiling * 0.9f);
+}
+
+TEST_F(EngineMixerLimiterTest, RecordMixIsNotLimited) {
+    ControlObject::set(ConfigKey(QStringLiteral("[Master]"), QStringLiteral("gain")), 4.0);
+    processChannelAtLevel(0.5f);
+    EXPECT_NEAR(2.0, peakOf(m_pEngineMixer->getSidechainBuffer()), 1e-3);
+}
+
+TEST_F(EngineMixerLimiterTest, BelowTheCeilingTheMainIsBitExact) {
+    processChannelAtLevel(0.5f);
+    const auto main = m_pEngineMixer->getMainBuffer().subspan(0, m_bufferSize);
+    const auto record = m_pEngineMixer->getSidechainBuffer().subspan(0, m_bufferSize);
+    ASSERT_GT(peakOf(main), 0.1f);
+    EXPECT_TRUE(std::equal(main.begin(), main.end(), record.begin()));
+}
+
+TEST_F(EngineMixerLimiterTest, SavedOutputLevelIsLoaded) {
+    EXPECT_DOUBLE_EQ(-12.0, ControlObject::get(kOutputLevelKey));
+}
+
+TEST(EnginePregainOutputLevelTest, LevelTable) {
+    EXPECT_EQ(1.0f, EnginePregain::outputLevelGain(0));
+    EXPECT_FLOAT_EQ(static_cast<float>(db2ratio(-3.0)), EnginePregain::outputLevelGain(-3));
+    EXPECT_FLOAT_EQ(static_cast<float>(db2ratio(-9.0)), EnginePregain::outputLevelGain(-9));
+    EXPECT_FLOAT_EQ(static_cast<float>(db2ratio(-21.0)), EnginePregain::outputLevelGain(-21));
+    // Any other value is NONE.
+    for (const double invalid : {-24.0, -15.5, -1.0, 3.0, 9.0}) {
+        EXPECT_EQ(1.0f, EnginePregain::outputLevelGain(invalid)) << invalid;
+    }
+}
+
+class EnginePregainDeckTest : public MixxxTest {
+  protected:
+    CSAMPLE levelAfterTwoBuffers(double outputLevelDb) {
+        ControlObject outputLevel(
+                ConfigKey(QStringLiteral("[App]"), QStringLiteral("output_level")));
+        outputLevel.set(outputLevelDb);
+        ControlObject passthrough(
+                ConfigKey(QStringLiteral("[TestDeck]"), QStringLiteral("passthrough")));
+        EnginePregain pregain(QStringLiteral("[TestDeck]"));
+        pregain.setSpeedAndScratching(1.0, false);
+        pregain.setSpeedAndScratching(1.0, false);
+        std::vector<CSAMPLE> buffer(512);
+        for (int i = 0; i < 2; ++i) {
+            std::fill(buffer.begin(), buffer.end(), 0.5f);
+            pregain.process(buffer.data(), buffer.size());
+        }
+        return buffer.back();
+    }
+};
+
+TEST_F(EnginePregainDeckTest, NoneKeepsTheLevel) {
+    EXPECT_FLOAT_EQ(0.5f, levelAfterTwoBuffers(0));
+}
+
+TEST_F(EnginePregainDeckTest, Minus9LowersTheDeck) {
+    EXPECT_NEAR(ratio2db(levelAfterTwoBuffers(-9) / 0.5), -9.0, 0.01);
 }
 // End of AI-generated text.
 

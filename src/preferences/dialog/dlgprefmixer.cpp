@@ -50,6 +50,13 @@ const ConfigKey kXfaderCalibrationKey = ConfigKey(EngineXfader::kXfaderConfigKey
 const ConfigKey kXfaderReverseKey = ConfigKey(EngineXfader::kXfaderConfigKey,
         QStringLiteral("xFaderReverse"));
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// Mix Two: Output Level in dB, the values of rekordbox's internal mixer.
+// 0 is NONE.
+const ConfigKey kOutputLevelKey = ConfigKey(QStringLiteral("[App]"), QStringLiteral("output_level"));
+constexpr int kOutputLevelsDb[] = {-21, -18, -15, -12, -9, -6, -3, 0};
+// End of AI-generated text.
+
 constexpr int kFrequencyUpperLimit = 20050;
 constexpr int kFrequencyLowerLimit = 16;
 
@@ -82,6 +89,7 @@ DlgPrefMixer::DlgPrefMixer(
           m_xFaderReverse(false),
           m_COLoFreq(kLowEqFreqKey),
           m_COHiFreq(kHighEqFreqKey),
+          m_outputLevel(kOutputLevelKey, ControlFlag::AllowMissingOrInvalid),
           m_lowEqFreq(0.0),
           m_highEqFreq(0.0),
           m_pChainPresetManager(pEffectsManager->getChainPresetManager()),
@@ -104,6 +112,13 @@ DlgPrefMixer::DlgPrefMixer(
           m_applyingDeckEQs(false),
           m_applyingQuickEffects(false) {
     setupUi(this);
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    for (const int level : kOutputLevelsDb) {
+        comboBoxOutputLevel->addItem(
+                level == 0 ? tr("NONE") : tr("%1 dB").arg(level), level);
+    }
+    // End of AI-generated text.
 
     // Update the crossfader curve graph and other settings when the
     // crossfader mode is changed or the slider is moved.
@@ -527,6 +542,10 @@ void DlgPrefMixer::slotResetToDefaults() {
 
     setDefaultShelves();
     comboBoxMainEq->setCurrentIndex(0); // '---' no EQ
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: Output Level NONE.
+    comboBoxOutputLevel->setCurrentIndex(comboBoxOutputLevel->findData(0));
+    // End of AI-generated text.
 }
 
 void DlgPrefMixer::slotEQEffectSelectionChanged(int effectIndex) {
@@ -742,6 +761,11 @@ void DlgPrefMixer::slotApply() {
     applyQuickEffects();
 
     storeEqShelves();
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: Output Level. The control saves its value.
+    m_outputLevel.set(comboBoxOutputLevel->currentData().toDouble());
+    // End of AI-generated text.
 }
 
 void DlgPrefMixer::applyXFader() {
@@ -770,6 +794,18 @@ void DlgPrefMixer::storeEqShelves() {
 
 void DlgPrefMixer::slotUpdate() {
     slotUpdateXFader();
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: Output Level. A value that is not in the list shows as NONE,
+    // as the engine uses it.
+    const double outputLevel = m_outputLevel.get();
+    const int outputLevelIndex = outputLevel == std::round(outputLevel)
+            ? comboBoxOutputLevel->findData(static_cast<int>(outputLevel))
+            : -1;
+    comboBoxOutputLevel->setCurrentIndex(outputLevelIndex >= 0
+                    ? outputLevelIndex
+                    : comboBoxOutputLevel->findData(0));
+    // End of AI-generated text.
 
     // EQs & QuickEffects //////////////////////////////////////////////////////
     QString eqsOnly = m_pConfig->getValueString(kEqsOnlyKey);

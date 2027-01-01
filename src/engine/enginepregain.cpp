@@ -28,7 +28,10 @@ EnginePregain::EnginePregain(const QString& group)
           m_dNonScratchSpeed(1.0),
           m_scratching(false),
           m_fPrevGain(1.0),
-          m_bSmoothFade(false) {
+          m_bSmoothFade(false),
+          m_outputLevel(QStringLiteral("[App]"),
+                  QStringLiteral("output_level"),
+                  ControlFlag::AllowMissingOrInvalid) {
     m_pPotmeterPregain = new ControlAudioTaperPot(ConfigKey(group, "pregain"), -12, 12, 0.5);
     //Replay Gain things
     m_pCOReplayGain = new ControlObject(ConfigKey(group, "replaygain"));
@@ -145,6 +148,11 @@ void EnginePregain::process(CSAMPLE* pInOut, const std::size_t bufferSize) {
         speedGain = math_min(kMaxTotalGainBySpeed / totalGain, speedGain);
     }
     totalGain *= static_cast<CSAMPLE_GAIN>(speedGain);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: Output Level, after the speed limit above, so that it always
+    // lowers the deck by the full amount.
+    // End of AI-generated text.
+    totalGain *= outputLevelGain(m_outputLevel.get());
 
     if ((m_dSpeed * m_dOldSpeed < 0) && m_scratching) {
         // direction changed, go though zero if scratching
@@ -161,6 +169,17 @@ void EnginePregain::process(CSAMPLE* pInOut, const std::size_t bufferSize) {
     }
     m_fPrevGain = totalGain;
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// static
+CSAMPLE_GAIN EnginePregain::outputLevelGain(double levelDb) {
+    const int steps = static_cast<int>(std::lround(-levelDb / 3.0));
+    if (levelDb != -3.0 * steps || steps < 1 || steps > 7) {
+        return 1.0f;
+    }
+    return static_cast<CSAMPLE_GAIN>(db2ratio(levelDb));
+}
+// End of AI-generated text.
 
 void EnginePregain::collectFeatures(GroupFeatureState* pGroupFeatures) const {
     pGroupFeatures->gain = m_pPotmeterPregain->get();

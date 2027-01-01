@@ -1,5 +1,6 @@
 #pragma once
 
+#include "control/pollingcontrolproxy.h"
 #include "engine/engineobject.h"
 #include "util/performancetimer.h"
 
@@ -27,6 +28,14 @@ class EnginePregain : public EngineObject {
 
     void collectFeatures(GroupFeatureState* pGroupFeatures) const override;
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: Output Level, as in rekordbox's mixer preferences. It lowers
+    // every deck by the same amount, before EQ and effects, to give headroom.
+    // [App],output_level holds the level in dB: 0 (NONE) or -3 .. -21 in
+    // steps of 3. Any other value counts as NONE.
+    static CSAMPLE_GAIN outputLevelGain(double levelDb);
+    // End of AI-generated text.
+
   private:
     double m_dSpeed;
     double m_dOldSpeed;
@@ -41,5 +50,6 @@ class EnginePregain : public EngineObject {
     static ControlPotmeter* s_pDefaultBoost;
     static ControlObject* s_pEnableReplayGain;
     bool m_bSmoothFade;
+    PollingControlProxy m_outputLevel;
     PerformanceTimer m_timer;
 };
