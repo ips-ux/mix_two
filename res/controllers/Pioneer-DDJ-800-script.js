@@ -106,7 +106,14 @@ PioneerDDJ800.pagePermissionNotes = [0x21, 0x63, 0x6A, 0x6C, 0x6E, 0x74, 0x75, 0
 PioneerDDJ800.numHotCues = 16;
 
 PioneerDDJ800.beatJumpSizes = [1, 1, 2, 2, 4, 4, 8, 8];
-PioneerDDJ800.beatLoopSizes = [0.25, 0.5, 1, 2, 4, 8, 16, 32];
+// AI-generated (Claude Code). Start of AI-generated text.
+// BEAT LOOP pads at the start (manual p.54): 1/64 to 2 beats. PAGE doubles or
+// halves them, from this set up to pads of 4 to 512 beats (beatLoopScale 1
+// to 256; 512 is the engine's largest loop).
+PioneerDDJ800.beatLoopSizes = [1 / 64, 1 / 32, 1 / 16, 1 / 8, 1 / 4, 1 / 2, 1, 2];
+PioneerDDJ800.beatLoopScaleMin = 1;
+PioneerDDJ800.beatLoopScaleMax = 256;
+// End of AI-generated text.
 PioneerDDJ800.rollSizes = [0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8];
 // Keyboard and key shift share the manual's layout (p.53, p.55): top row
 // +4..+7, bottom row 0..+3; PAGE moves it by 8 semitones.
@@ -1454,7 +1461,8 @@ PioneerDDJ800.changePage = function(deck, mode, direction) {
         state.keyboardBase = clamp(state.keyboardBase + direction * 8, -16, 8);
         break;
     case PioneerDDJ800.PAD_MODE.beatLoop:
-        state.beatLoopScale = clamp(state.beatLoopScale * factor, 1 / 8, 8);
+        state.beatLoopScale = clamp(state.beatLoopScale * factor,
+            PioneerDDJ800.beatLoopScaleMin, PioneerDDJ800.beatLoopScaleMax);
         break;
     case PioneerDDJ800.PAD_MODE.keyShift:
         state.keyShiftBase = clamp(state.keyShiftBase + direction * 8, -16, 8);

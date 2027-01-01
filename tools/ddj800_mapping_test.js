@@ -120,10 +120,10 @@ const did = (from, g, k, v) => setsSince(from).some(s => s[0] === g && s[1] === 
 }
 // End of AI-generated text.
 
-// Beat Loop mode: pad 5 (4 beats at scale 1) toggles a 4-beat loop.
+// Beat Loop mode: pad 5 (1/4 beat at scale 1, manual p.54) toggles a loop.
 let n = sets.length;
 send(0x97, 0x64, 0x7F);
-check("beat loop pad 5 -> beatloop_4_toggle", did(n, "[Channel1]", "beatloop_4_toggle", 1));
+check("beat loop pad 5 -> beatloop_0.25_toggle", did(n, "[Channel1]", "beatloop_0.25_toggle", 1));
 check("beat loop never writes beatloop_toggle", !did(n, "[Channel1]", "beatloop_toggle"));
 // AI-generated (Claude Code). Start of AI-generated text.
 // SHIFT + pad in BEAT LOOP mode has no function in rekordbox.
@@ -133,13 +133,38 @@ send(0x98, 0x64, 0x00);
 check("beat loop: SHIFT + pad sets no control", setsSince(n).length === 0);
 n = sets.length;
 send(0x97, 0x64, 0x7F);
-check("beat loop: a plain pad still toggles the loop after SHIFT + pad", did(n, "[Channel1]", "beatloop_4_toggle", 1));
+check("beat loop: a plain pad still toggles the loop after SHIFT + pad", did(n, "[Channel1]", "beatloop_0.25_toggle", 1));
+// End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// The pads are 1/64 to 2 beats at the start (manual p.54). PAGE doubles or
+// halves them: PAGE right up to pads of 4 to 512 beats (the engine maximum),
+// PAGE left never below 1/64.
+{
+    const g = "[Channel1]";
+    const press = pad => { const from = sets.length; send(0x97, 0x60 + pad, 0x7F); send(0x97, 0x60 + pad, 0x00); return from; };
+    P.decks[0].beatLoopScale = 1;
+    check("beat loop: the pads are 1/64, 1/32, 1/16, 1/8, 1/4, 1/2, 1, 2 beats",
+            JSON.stringify(P.beatLoopSizes) === JSON.stringify([1 / 64, 1 / 32, 1 / 16, 1 / 8, 1 / 4, 1 / 2, 1, 2]));
+    check("beat loop pad 1 -> beatloop_0.015625_toggle", did(press(0), g, "beatloop_0.015625_toggle", 1));
+    check("beat loop pad 8 -> beatloop_2_toggle", did(press(7), g, "beatloop_2_toggle", 1));
+    send(0x90, 0x2A, 0x7F); // PAGE left at the start
+    check("beat loop: PAGE left at the start keeps pad 1 at 1/64", did(press(0), g, "beatloop_0.015625_toggle", 1));
+    for (let i = 0; i < 10; i++) {
+        send(0x90, 0x32, 0x7F); // PAGE right
+    }
+    check("beat loop: PAGE right 10 times -> pad 8 is 512 beats, pad 1 is 4 beats",
+            did(press(7), g, "beatloop_512_toggle", 1) && did(press(0), g, "beatloop_4_toggle", 1));
+    send(0x90, 0x2A, 0x7F);
+    check("beat loop: one PAGE left from the top -> pad 8 is 256 beats", did(press(7), g, "beatloop_256_toggle", 1));
+    P.decks[0].beatLoopScale = 1;
+}
 // End of AI-generated text.
 
 // Every size reachable through PAGE scaling exists in the engine.
-const engineSizes = [0.03125, 0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512];
+const engineSizes = [0.015625, 0.03125, 0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512];
 let allExist = true;
-for (let scale = 1 / 8; scale <= 8; scale *= 2) {
+for (let scale = 1; scale <= 256; scale *= 2) {
     for (const s of P.beatLoopSizes) {
         if (!engineSizes.includes(s * scale)) { allExist = false; console.log("  missing size", s * scale); }
     }
