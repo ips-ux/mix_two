@@ -22,6 +22,24 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Mixer: DJM-900NXS2 EQ, limiter, fader curves and talk over
+
+- Preferences > Mixer has two new EQ types: DJM-900NXS2 EQ and DJM-900NXS2
+  Isolator. Each band of the EQ goes from -26 dB to +6 dB.
+- A new profile gets the DJM-900NXS2 EQ. An EQ that you selected before stays.
+- A limiter on the main and booth outputs prevents digital clipping. A
+  recording does not go through the limiter.
+- Output Level in Preferences > Mixer lowers all decks by 3 dB to 21 dB, to
+  give headroom for EQ and effects. The default is NONE.
+- Channel Fader Curve in Preferences > Mixer has the Mixxx curve (default) and
+  three curves like those of the DJM-900NXS2.
+- Talk-over ducking in Preferences > Sound Hardware has two new modes. Normal
+  lowers all the sound, Advanced lowers only the mid range.
+- These two modes start when the microphone signal is -10 dB or more. Set how
+  much they lower the sound with Talk over level.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Cue, loop, quantize and sampler: more rekordbox functions
 
 - A new profile uses the Pioneer cue mode. A cue mode that you saved stays.
