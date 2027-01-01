@@ -40,7 +40,12 @@ class BeatFxVinylBrakeState : public EffectState {
         clear();
     }
     void clear() {
-        buffer.clear();
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // The buffer is not written here (15 MB at 96 kHz, too much for the
+        // audio thread): `valid` counts the frames written since the clear,
+        // and older frames read as silence.
+        valid = 0;
+        // End of AI-generated text.
         writeIndex = 0;
         speed = 1.0;
         lag = 0.0;
@@ -52,6 +57,10 @@ class BeatFxVinylBrakeState : public EffectState {
     double crossfadeFrames = 1;
     // The frame that is written next.
     int writeIndex = 0;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Frames written since the last clear, at most `frames`.
+    int valid = 0;
+    // End of AI-generated text.
     // The playback speed, 0 to 1.
     double speed = 1.0;
     // How far the read position is behind the live input, in frames.

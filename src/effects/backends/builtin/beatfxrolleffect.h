@@ -24,7 +24,11 @@ class BeatFxRollState : public EffectState {
         clear();
     }
     void clear() {
-        buffer.clear();
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // The buffer is not written here (up to 6 MB at 96 kHz, too much for
+        // the audio thread): the roll reads only frames below `recorded`,
+        // which starts again at 0.
+        // End of AI-generated text.
         recorded = 0;
         position = 0;
         loopFrames = 0;

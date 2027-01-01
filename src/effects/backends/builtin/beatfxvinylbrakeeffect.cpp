@@ -55,6 +55,7 @@ void BeatFxVinylBrakeEffect::processChannel(BeatFxVinylBrakeState* pState,
     double lag = pState->lag;
     double crossfade = pState->crossfade;
     int write = pState->writeIndex;
+    int valid = pState->valid;
     CSAMPLE* pBuffer = pState->buffer.data();
 
     for (int f = 0; f < frames; ++f) {
@@ -75,6 +76,11 @@ void BeatFxVinylBrakeEffect::processChannel(BeatFxVinylBrakeState* pState,
 
         pBuffer[write * 2] = inL;
         pBuffer[write * 2 + 1] = inR;
+        // AI-generated (Claude Code). Start of AI-generated text.
+        if (valid < size) {
+            ++valid;
+        }
+        // End of AI-generated text.
 
         if (lag <= 0.0 && speed >= 1.0) {
             // Normal speed, no lag: the input goes through unchanged.
@@ -88,8 +94,15 @@ void BeatFxVinylBrakeEffect::processChannel(BeatFxVinylBrakeState* pState,
                 a += size;
             }
             const int b = a == 0 ? size - 1 : a - 1;
-            const CSAMPLE lagL = pBuffer[a * 2] * (1 - frac) + pBuffer[b * 2] * frac;
-            const CSAMPLE lagR = pBuffer[a * 2 + 1] * (1 - frac) + pBuffer[b * 2 + 1] * frac;
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // A frame from before the last clear reads as silence.
+            const CSAMPLE gainA = whole < valid ? 1 - frac : 0;
+            const CSAMPLE gainB = whole + 1 < valid ? frac : 0;
+            const CSAMPLE lagL = (gainA != 0 ? pBuffer[a * 2] * gainA : 0) +
+                    (gainB != 0 ? pBuffer[b * 2] * gainB : 0);
+            const CSAMPLE lagR = (gainA != 0 ? pBuffer[a * 2 + 1] * gainA : 0) +
+                    (gainB != 0 ? pBuffer[b * 2 + 1] * gainB : 0);
+            // End of AI-generated text.
             // Silence at speed 0, with a short fade before it.
             const auto gain = static_cast<CSAMPLE>(std::min(
                     1.0, speed / BeatFxVinylBrakeState::kStopFadeSpeed));
@@ -129,6 +142,7 @@ void BeatFxVinylBrakeEffect::processChannel(BeatFxVinylBrakeState* pState,
         pState->lag = lag;
         pState->crossfade = crossfade;
         pState->writeIndex = write;
+        pState->valid = valid;
     }
 }
 // End of AI-generated text.

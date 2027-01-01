@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <vector>
 
@@ -255,6 +256,93 @@ TYPED_TEST(BeatFxQualityTest, SilenceInGivesSilenceOut) {
         }
     }
     EXPECT_LE(peak, 1e-7);
+}
+
+// Sound in, OFF, then silence in with the effect ON again: no old sound
+// comes back. The memory of an effect is cleared without a large write on
+// the audio thread (a count of valid frames), so this proves that the count
+// hides all old sound.
+TYPED_TEST(BeatFxQualityTest, NoOldSoundAfterOffAndOn) {
+    if (TypeParam::getId().startsWith(QStringLiteral("org.mixtwo.beatfx.mobius")) ||
+            TypeParam::getId() == QStringLiteral("org.mixtwo.beatfx.noise")) {
+        GTEST_SKIP() << "sounds with no input by design";
+    }
+    Rig<TypeParam> rig(kOne, 1.0);
+    rig.setGrid(kBeatSeconds);
+    Noise noise(0.8);
+    const int n = rig.bufferFrames();
+    const int soundBuffers = 3 * kRate / n;
+    for (int b = 0; b < soundBuffers; ++b) {
+        const auto in = noise.next(n);
+        rig.run(in.data(), b == 0 ? EffectEnableState::Enabling : EffectEnableState::Enabled);
+    }
+    const auto last = noise.next(n);
+    rig.run(last.data(), EffectEnableState::Disabling);
+    // While the effect is off the engine does not run it.
+    const std::vector<float> silence(rig.samplesPerBuffer(), 0.0f);
+    double peak = 0;
+    for (int b = 0; b < 6 * kRate / n; ++b) {
+        const auto& out = rig.run(silence.data(),
+                b == 0 ? EffectEnableState::Enabling : EffectEnableState::Enabled);
+        for (float v : out) {
+            peak = std::max(peak, static_cast<double>(std::abs(v)));
+        }
+    }
+    EXPECT_LE(peak, 1e-7);
+}
+
+// A clear at OFF or ON runs on the audio thread. It must not write the
+// whole memory (up to 15 MB for VINYL BRAKE at 96 kHz): 100 clears take
+// far less than one full write of the memory.
+template<class State>
+double hundredClearsMs(State* pState) {
+    const auto start = std::chrono::steady_clock::now();
+    for (int i = 0; i < 100; ++i) {
+        pState->clear();
+    }
+    const auto end = std::chrono::steady_clock::now();
+    return std::chrono::duration<double, std::milli>(end - start).count();
+}
+
+TEST(BeatFxDspTest, ClearDoesNotWriteTheWholeMemory) {
+    const mixxx::EngineParameters parameters(mixxx::audio::SampleRate(96000), 1024);
+    beatfx::DelayLine line;
+    line.resize(parameters, 20.0);
+    BeatFxRollState roll(parameters);
+    BeatFxVinylBrakeState vinyl(parameters);
+    BeatFxEchoState echo(parameters);
+    // One full write of 20 s at 96 kHz (15 MB) took 0.09 to 0.22 ms here,
+    // so 100 of them took 9 to 22 ms. 100 lazy clears take microseconds.
+    EXPECT_LT(hundredClearsMs(&line), 1.0);
+    EXPECT_LT(hundredClearsMs(&roll), 1.0);
+    EXPECT_LT(hundredClearsMs(&vinyl), 1.0);
+    EXPECT_LT(hundredClearsMs(&echo), 1.0);
+}
+
+TEST(BeatFxDspTest, DelayLineReadsSilenceBeforeWhatWasWrittenAfterAClear) {
+    const mixxx::EngineParameters parameters(mixxx::audio::SampleRate(48000), 256);
+    beatfx::DelayLine line;
+    line.resize(parameters, 0.01);
+    for (int i = 0; i < 1000; ++i) {
+        line.write(1.0f, -1.0f);
+    }
+    line.clear();
+    CSAMPLE l = 1, r = 1;
+    line.read(100, &l, &r);
+    EXPECT_FLOAT_EQ(0.0f, l);
+    EXPECT_FLOAT_EQ(0.0f, r);
+    for (int i = 0; i < 10; ++i) {
+        line.write(0.5f, 0.25f);
+    }
+    line.read(10, &l, &r);
+    EXPECT_FLOAT_EQ(0.5f, l);
+    EXPECT_FLOAT_EQ(0.25f, r);
+    // Half of frame 10 (new) and half of frame 11 (old, hidden).
+    line.read(10.5, &l, &r);
+    EXPECT_FLOAT_EQ(0.25f, l);
+    line.read(11, &l, &r);
+    EXPECT_FLOAT_EQ(0.0f, l);
+    EXPECT_FLOAT_EQ(0.0f, r);
 }
 
 // ---- The shared parts ----

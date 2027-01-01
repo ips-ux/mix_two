@@ -207,12 +207,17 @@ class DelayLine {
     void resize(const mixxx::EngineParameters& engineParameters, double seconds) {
         m_frames = static_cast<int>(seconds * engineParameters.sampleRate());
         m_buffer = mixxx::SampleBuffer(m_frames * 2);
+        m_write = 0;
         clear();
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// Forgets all sound. It does not write the memory (that can be several
+    /// MB, too much for the audio thread): read() gives silence for every
+    /// frame that was not written after the clear.
     void clear() {
-        m_buffer.clear();
-        m_write = 0;
+        m_valid = 0;
     }
+    // End of AI-generated text.
     int frames() const {
         return m_frames;
     }
@@ -220,6 +225,11 @@ class DelayLine {
         m_buffer[m_write * 2] = left;
         m_buffer[m_write * 2 + 1] = right;
         m_write = (m_write + 1) % m_frames;
+        // AI-generated (Claude Code). Start of AI-generated text.
+        if (m_valid < m_frames) {
+            ++m_valid;
+        }
+        // End of AI-generated text.
     }
     /// Reads `delayFrames` (fractional, >= 1) frames back from the frame
     /// written last.
@@ -233,14 +243,25 @@ class DelayLine {
         const CSAMPLE frac = static_cast<CSAMPLE>(delayFrames - whole);
         const int a = (m_write - whole + m_frames * 2) % m_frames;
         const int b = (a - 1 + m_frames) % m_frames;
-        *pLeft = m_buffer[a * 2] * (1 - frac) + m_buffer[b * 2] * frac;
-        *pRight = m_buffer[a * 2 + 1] * (1 - frac) + m_buffer[b * 2 + 1] * frac;
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // Frame `whole` back is valid when it was written after the clear.
+        const CSAMPLE gainA = whole <= m_valid ? 1 - frac : 0;
+        const CSAMPLE gainB = whole + 1 <= m_valid ? frac : 0;
+        *pLeft = (gainA != 0 ? m_buffer[a * 2] * gainA : 0) +
+                (gainB != 0 ? m_buffer[b * 2] * gainB : 0);
+        *pRight = (gainA != 0 ? m_buffer[a * 2 + 1] * gainA : 0) +
+                (gainB != 0 ? m_buffer[b * 2 + 1] * gainB : 0);
+        // End of AI-generated text.
     }
 
   private:
     mixxx::SampleBuffer m_buffer;
     int m_frames = 0;
     int m_write = 0;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Frames written since the last clear, at most m_frames.
+    int m_valid = 0;
+    // End of AI-generated text.
 };
 
 inline CSAMPLE clampSample(CSAMPLE value) {
