@@ -3453,3 +3453,16 @@ HotcueControl::Status HotcueControl::getStatus() const {
     // throw a hissy fit otherwise.
     return static_cast<Status>(static_cast<int>(m_pHotcueStatus->get()));
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+CueMode cueModeFromConfig(const UserSettingsPointer& pConfig) {
+    const ConfigKey key(QStringLiteral("[Controls]"), QStringLiteral("CueDefault"));
+    bool ok = false;
+    const int value = pConfig->getValueString(key).toInt(&ok);
+    if (!ok || value < static_cast<int>(CueMode::Mixxx) ||
+            value > static_cast<int>(CueMode::CueAndPlay)) {
+        return kDefaultCueMode;
+    }
+    return static_cast<CueMode>(value);
+}
+// End of AI-generated text.

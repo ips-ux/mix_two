@@ -845,7 +845,10 @@ PROPERTY_IMPL(kLibraryGroup, kSeratoEnabled, bool, librarySeratoEnabled, false);
 
 PROPERTY_IMPL(kControlGroup, kHotcueDefaultColorIndexKey, int, controlHotcueDefaultColorIndex, -1);
 PROPERTY_IMPL(kControlGroup, kLoopDefaultColorIndexKey, double, controlLoopDefaultColorIndex, -1);
-PROPERTY_IMPL(kControlGroup, kCueDefaultKey, CueMode, controlCueDefault, CueMode::Mixxx);
+// AI-generated (Claude Code). Start of AI-generated text.
+// Mix Two: Pioneer cue mode when nothing is saved.
+// End of AI-generated text.
+PROPERTY_IMPL(kControlGroup, kCueDefaultKey, CueMode, controlCueDefault, kDefaultCueMode);
 PROPERTY_IMPL(kControlGroup, kSetIntroStartAtMainCueKey, bool, controlSetIntroStartAtMainCue, true);
 PROPERTY_IMPL(kControlGroup,
         kCloneDeckOnLoadDoubleTapKey,

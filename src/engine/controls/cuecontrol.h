@@ -33,6 +33,16 @@ enum class CueMode {
     CueAndPlay
 };
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// Mix Two: the cue mode when nothing is saved is Pioneer mode, as rekordbox
+// and the DJ players work. A saved cue mode is always kept.
+constexpr CueMode kDefaultCueMode = CueMode::Pioneer;
+
+/// The cue mode saved in [Controls],CueDefault. Gives kDefaultCueMode when
+/// no value, an empty value or an unknown value is saved.
+CueMode cueModeFromConfig(const UserSettingsPointer& pConfig);
+// End of AI-generated text.
+
 enum class SeekOnLoadMode {
     MainCue = 0,    // Use main cue point
     Beginning = 1,  // Use 0:00.000
