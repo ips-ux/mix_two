@@ -1307,6 +1307,39 @@ check("instant double checks leave both sides at 0", values["[Skin],left_deck_al
 }
 // End of AI-generated text.
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// Mixer Mode message 9F 46 00: stops the deck's copy of the TRIM and EQ
+// messages of channels 1 / 2 onto channels 3 / 4. Sent one time when there
+// are 3 or more decks, at init or when num_decks changes. 7F is never sent.
+{
+    const modeMsgs = from => leds.slice(from).filter(m => m[0] === 0x9F && m[1] === 0x46);
+    check("mixer mode: 9F 46 is only ever sent with value 00", modeMsgs(0).length > 0 && modeMsgs(0).every(m => m[2] === 0x00));
+    let l = leds.length;
+    values["[App],num_decks"] = 4;
+    for (const k of Object.keys(handlers)) delete handlers[k];
+    P.init("DDJ-800", false);
+    check("mixer mode: init with 4 decks sends 9F 46 00 one time", modeMsgs(l).length === 1 && modeMsgs(l)[0][2] === 0x00);
+    l = leds.length;
+    values["[App],num_decks"] = 2;
+    for (const k of Object.keys(handlers)) delete handlers[k];
+    P.init("DDJ-800", false);
+    check("mixer mode: init with 2 decks sends no 9F 46", modeMsgs(l).length === 0);
+    l = leds.length;
+    engine.setValue("[App]", "num_decks", 4);
+    check("mixer mode: num_decks 2 -> 4 sends 9F 46 00 one time", modeMsgs(l).length === 1 && modeMsgs(l)[0][2] === 0x00);
+    l = leds.length;
+    engine.setValue("[App]", "num_decks", 2);
+    engine.setValue("[App]", "num_decks", 4);
+    check("mixer mode: later changes of num_decks send it no more", modeMsgs(l).length === 0);
+    check("mixer mode: 9F 46 7F is never sent", !leds.some(m => m[0] === 0x9F && m[1] === 0x46 && m[2] !== 0x00));
+    const modeAt = leds.findIndex(m => m[0] === 0x9F && m[1] === 0x46);
+    check("mixer mode: the message is not an LED (shutdown does not send it again)", !P.usedLeds[0x9F * 0x80 + 0x46] && modeAt >= 0);
+    values["[App],num_decks"] = 4;
+    for (const k of Object.keys(handlers)) delete handlers[k];
+    P.init("DDJ-800", false);
+}
+// End of AI-generated text.
+
 // Every bound handler runs without throwing (press and release).
 let thrown = 0;
 for (const k of Object.keys(handlers)) {

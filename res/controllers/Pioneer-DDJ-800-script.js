@@ -549,6 +549,22 @@ PioneerDDJ800.init = function() {
         PioneerDDJ800.selectPadMode(deck, PioneerDDJ800.PAD_MODE.hotCue);
     }
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Note 46 on the state channel (9F 46) is the Mixer Mode setting in
+    // rekordbox's MIDI table for the DDJ-800. After power-on the deck also
+    // sends each TRIM and EQ message of channel 1 / 2 on channel 3 / 4. With 3
+    // or 4 decks that copy moves deck 3 / 4, so the value 00, which stops the
+    // copy, goes out one time. 7F is never sent: its full effect is not known.
+    // It goes out before the position request, so the reply has no copies.
+    PioneerDDJ800.mixerModeSent = false;
+    PioneerDDJ800.connect("[App]", "num_decks", function(value) {
+        if (value >= 3 && !PioneerDDJ800.mixerModeSent) {
+            PioneerDDJ800.mixerModeSent = true;
+            midi.sendShortMsg(PioneerDDJ800.STATUS.stateNote, PioneerDDJ800.MIXER_MODE_NOTE, 0x00);
+        }
+    });
+    // End of AI-generated text.
+
     // Ask the deck for the positions of its knobs and faders, as rekordbox
     // does at connect. It never sends them by itself, and the reply leaves
     // out MASTER, BOOTH and the headphone knobs.
@@ -558,6 +574,10 @@ PioneerDDJ800.init = function() {
 // DDJ-800 host command 0x03 (seen in a USB capture of rekordbox):
 // resend every knob, fader and switch position.
 PioneerDDJ800.SYSEX_SEND_ALL = [0xF0, 0x00, 0x40, 0x05, 0x00, 0x00, 0x02, 0x09, 0x00, 0x03, 0x01, 0xF7];
+// AI-generated (Claude Code). Start of AI-generated text.
+// Mixer Mode setting, on the state channel (STATUS.stateNote).
+PioneerDDJ800.MIXER_MODE_NOTE = 0x46;
+// End of AI-generated text.
 
 PioneerDDJ800.shutdown = function() {
     PioneerDDJ800.stopBeatFxFlash();
