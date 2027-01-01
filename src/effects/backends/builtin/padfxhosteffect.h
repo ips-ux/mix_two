@@ -27,7 +27,8 @@
 // sound (ECHO, SPIRAL, ...) keeps ringing after the release until its tail
 // is silent or 16 beats have passed. To fit the memory limit, the delay
 // memory of ROLL, SLIP ROLL, ECHO, PING PONG and SPIRAL is sized for
-// kPadDelaySizingRate (choice): their 8 s become 2 s at 48 kHz.
+// kPadDelaySizingRate (choice): their 8 s become 2 s at 48 kHz. A longer
+// beat is halved until it fits.
 
 #include <QList>
 #include <QString>
@@ -101,6 +102,11 @@ class PadFxHostState {
         bool first = true;
         int quietBuffers = 0;
         double tailFrames = 0;
+        // The preset that plays, and how often its beat is halved to fit
+        // the delay memory.
+        int preset = -1;
+        int beatOffset = 0;
+        int beatHalvings = 0;
     };
     std::array<Voice, padfx::kNumTypes> voices;
     mixxx::SampleBuffer padOut;

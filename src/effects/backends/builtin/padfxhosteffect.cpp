@@ -21,8 +21,12 @@ namespace {
 // Choice: the delay memory of the PAD FX ROLL, SLIP ROLL, ECHO, PING PONG
 // and SPIRAL is sized for this rate (their 8 s hold 96000 frames: 2 s at
 // 48 kHz, 1 s at 96 kHz), so all types of both banks fit in 25 MB per
-// deck. A longer beat is cut to what fits.
+// deck. A longer beat is halved until it fits, so it stays on the beat.
 constexpr int kPadDelaySizingRate = 12000;
+constexpr double kPadDelaySeconds = 8.0;
+static_assert(kPadDelaySeconds == BeatFxRollState::kMaxSeconds);
+// Room for the seam and the read point of the effects.
+constexpr int kPadDelayMarginFrames = 512;
 // Choice: a wet PAD FX rings at most 16 beats after its release.
 constexpr double kPadTailBeats = 16.0;
 // Choice: every switch of the sound (on, off, release) takes 5 ms.
@@ -279,6 +283,10 @@ const CSAMPLE* PadFxHostEffect::padStage(PadFxHostState* pState,
         if (!inner.pEffect || (!on && !voice.running)) {
             continue;
         }
+        if (on && activePreset[type] != voice.preset) {
+            voice.preset = activePreset[type];
+            voice.beatHalvings = 0;
+        }
         if (on && !voice.running) {
             voice.running = true;
             voice.first = true;
@@ -289,8 +297,26 @@ const CSAMPLE* PadFxHostEffect::padStage(PadFxHostState* pState,
             const int p = activePreset[type];
             voice.tailFrames = 0;
             if (inner.pBeat) {
-                const double beat = std::round(m_table[p][1]->get()) + offset;
-                inner.pBeat->setValue(std::clamp(beat, 0.0, inner.beatMax));
+                const double beat = std::clamp(
+                        std::round(m_table[p][1]->get()) + offset, 0.0, inner.beatMax);
+                if (offset != voice.beatOffset) {
+                    voice.beatOffset = offset;
+                    voice.beatHalvings = 0;
+                }
+                if (hasLongDelay(type)) {
+                    // Each step down is half the length. The halvings only
+                    // go up while the pad is held, so a tempo change does
+                    // not switch the length to and fro.
+                    const double maxFrames =
+                            kPadDelaySeconds * kPadDelaySizingRate - kPadDelayMarginFrames;
+                    while (beat - voice.beatHalvings > 0 &&
+                            beatfx::beatFraction(beat - voice.beatHalvings) *
+                                            beatfx::beatSeconds(groupFeatures) * sampleRate >
+                                    maxFrames) {
+                        ++voice.beatHalvings;
+                    }
+                }
+                inner.pBeat->setValue(std::max(0.0, beat - voice.beatHalvings));
             }
             const double level = std::clamp(m_table[p][2]->get(), 0.0, 1.0);
             if (inner.pLevel) {
@@ -458,7 +484,11 @@ void PadFxHostEffect::startEcho(PadFxHostState* pState, double lengthFrames, dou
     auto& voice = pState->echo[next];
     const int maxFrames = std::min(static_cast<int>(voice.buffer.size() / 2),
             pState->history.frames() - 2);
-    const int n = std::clamp(static_cast<int>(lengthFrames), 1, maxFrames);
+    // A length that does not fit is halved, so the repeats stay on the beat.
+    while (lengthFrames > maxFrames) {
+        lengthFrames *= 0.5;
+    }
+    const int n = std::max(static_cast<int>(lengthFrames), 1);
     pState->history.copyLast(voice.buffer.data(), n);
     voice.frames = n;
     voice.pos = 0;

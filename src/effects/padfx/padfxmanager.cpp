@@ -303,9 +303,13 @@ void PadFxManager::updateDeck(Deck* pDeck) {
     } else if (m_pHold->get() > 0) {
         // The effect units are made after the first decks, so the control
         // may be missing here.
+        // With the Beat FX on MASTER, every deck plays the Release FX.
         const ControlObject* pRoute =
                 ControlObject::getControl(pDeck->routeKey, ControlFlag::AllowMissingOrInvalid);
-        if (pRoute && pRoute->get() > 0) {
+        const ControlObject* pMainRoute = ControlObject::getControl(
+                ConfigKey(kBeatFxUnit, QStringLiteral("group_[Master]_enable")),
+                ControlFlag::AllowMissingOrInvalid);
+        if ((pRoute && pRoute->get() > 0) || (pMainRoute && pMainRoute->get() > 0)) {
             const int type = std::clamp(static_cast<int>(std::lround(m_pType->get())),
                     0,
                     kNumReleaseTypes - 1);

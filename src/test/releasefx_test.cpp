@@ -88,6 +88,9 @@ class HostRig {
         }
         frame += kFrames;
     }
+    void setBeatSeconds(double seconds) {
+        m_features.beat_length = GroupFeatureBeatLength{seconds, 1.0};
+    }
     void runSilence(int buffers) {
         for (int b = 0; b < buffers; ++b) {
             run([](int) { return 0.0f; });
@@ -311,6 +314,25 @@ TEST_F(ReleaseFxManagerTest, ADeckNotRoutedToUnitOneStaysDry) {
     set(kRelease, QStringLiteral("hold"), 1);
     EXPECT_EQ(0.0, get(kHostGroup, QStringLiteral("release")));
     EXPECT_EQ(1.0, get(kRelease, QStringLiteral("active")));
+}
+
+// BEAT FX CH SELECT on MASTER: no deck is routed to the unit, but the
+// Release FX must still play.
+TEST_F(ReleaseFxManagerTest, MasterPlaysOnEveryDeck) {
+    const ConfigKey mainKey(kUnit, QStringLiteral("group_[Master]_enable"));
+    std::unique_ptr<ControlObject> pMainRoute;
+    if (!ControlObject::getControl(mainKey, ControlFlag::AllowMissingOrInvalid)) {
+        pMainRoute = std::make_unique<ControlObject>(mainKey);
+    }
+    addDeck(QStringLiteral("[Channel2]"));
+    set(kUnit, QStringLiteral("group_[Channel1]_enable"), 0);
+    set(kUnit, QStringLiteral("group_[Channel2]_enable"), 0);
+    set(kUnit, QStringLiteral("group_[Master]_enable"), 1);
+    set(kRelease, QStringLiteral("hold"), 1);
+    EXPECT_EQ(1.0, get(kHostGroup, QStringLiteral("release")));
+    EXPECT_EQ(1.0, get(QStringLiteral("[PadFX_[Channel2]]"), QStringLiteral("release")));
+    set(kRelease, QStringLiteral("hold"), 0);
+    EXPECT_EQ(0.0, get(kHostGroup, QStringLiteral("release")));
 }
 
 TEST_F(ReleaseFxManagerTest, ApplyOnCfxTurnsTheCfxOff) {
@@ -624,6 +646,37 @@ TEST_F(PadFxTest, AnEchoTailIsNotCutAtTheRelease) {
     const std::size_t from = rig.out.size();
     rig.runSilence(8);
     EXPECT_GT(rms(rig.out, from, rig.out.size()), 1e-3);
+}
+
+// ROLL 8 beats at 128 BPM (3.75 s) does not fit in the 2 s of the Pad FX:
+// it repeats 4 beats (1.875 s = 90000 frames), not 2 s, which is off the beat.
+TEST_F(PadFxTest, ARollThatDoesNotFitStaysOnTheBeat) {
+    constexpr int kFourBeats = 90000;
+    choose(1, 1);
+    HostRig rig;
+    rig.setBeatSeconds(60.0 / 128.0);
+    const auto noise = [](int frame) {
+        const double x = std::sin(frame * 12.9898) * 43758.5453;
+        return static_cast<float>(x - std::floor(x) - 0.5);
+    };
+    rig.run(noise);
+    const int start = rig.frame;
+    pad(8, 1); // ROLL 8 beats
+    while (rig.frame < start + kFourBeats + 8 * kFrames) {
+        rig.run(noise);
+    }
+    // The repeat is where the beat is, within 2 frames. Noise matches itself
+    // at one shift only.
+    float smallest = 1;
+    for (int shift = -2; shift <= 2; ++shift) {
+        float largest = 0;
+        for (int f = 2 * kFrames; f < 7 * kFrames; ++f) {
+            largest = std::max(largest,
+                    std::abs(noise(start + f) - rig.left(start + kFourBeats + shift + f)));
+        }
+        smallest = std::min(smallest, largest);
+    }
+    EXPECT_LT(smallest, 1e-4f);
 }
 
 TEST_F(PadFxTest, TwoPadsPlayAtOnce) {
