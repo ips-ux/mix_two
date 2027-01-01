@@ -1370,13 +1370,13 @@ check("instant double checks leave both sides at 0", values["[Skin],left_deck_al
     check("pad LEDs: beat loop pad 1 off on notes 0x60 and 0x68",
             leds.slice(l).some(x => x[0] === 0x97 && x[1] === 0x68 && x[2] === P.LED_OFF));
     engine.setValue("[Channel1]", "loop_enabled", 0);
-    send(0x90, 0x1E, 0x7F); // deck 1 to PAD FX1 (roll) mode
+    send(0x90, 0x1E, 0x7F); // deck 1 to PAD FX1 mode
     l = leds.length;
-    send(0x97, 0x12, 0x7F);
-    check("pad LEDs: roll pad 3 held -> notes 0x12 and 0x1A on", both(l, 0x12));
+    engine.setValue("[PadFX_[Channel1]]", "pad3_active", 1);
+    check("pad LEDs: Pad FX pad 3 active -> notes 0x12 and 0x1A on", both(l, 0x12));
     l = leds.length;
-    send(0x97, 0x12, 0x00);
-    check("pad LEDs: roll pad 3 released -> notes 0x12 and 0x1A off",
+    engine.setValue("[PadFX_[Channel1]]", "pad3_active", 0);
+    check("pad LEDs: Pad FX pad 3 not active -> notes 0x12 and 0x1A off",
             [0x12, 0x1A].every(no => leds.slice(l).some(x => x[0] === 0x97 && x[1] === no && x[2] === P.LED_OFF)));
     l = leds.length;
     send(0x90, 0x20, 0x7F); // deck 1 to BEAT JUMP mode
@@ -1529,6 +1529,84 @@ check("instant double checks leave both sides at 0", values["[Skin],left_deck_al
 }
 // End of AI-generated text.
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// PAD FX 1 / 2: bank 1 / 2 of [PadFX_[ChannelN]]; PAGE < > set page 1 / 2; a
+// pad pushes padK while held; the lights follow padK_active. BEAT < > while
+// a pad is held step the pad's beat, not the Beat FX.
+{
+    const fx = "[PadFX_[Channel1]]";
+    const lastLed = (status, midino) => { const m = leds.filter(x => x[0] === status && x[1] === midino).pop(); return m ? m[2] : null; };
+    send(0x90, 0x1B, 0x7F); // start in HOT CUE mode
+    values[fx + ",bank"] = 2; // as after SHIFT + PAD FX1 before
+    n = sets.length;
+    send(0x90, 0x1E, 0x7F); // PAD FX1
+    check("pad fx: PAD FX1 -> bank 1", values[fx + ",bank"] === 1 && did(n, fx, "bank", 1));
+    send(0x90, 0x2D, 0x7F); // PAGE right in PAD FX1 mode
+    check("pad fx: PAGE right -> page 2", values[fx + ",page"] === 2);
+    send(0x90, 0x25, 0x7F); // PAGE left
+    check("pad fx: PAGE left -> page 1", values[fx + ",page"] === 1);
+    n = sets.length;
+    send(0x97, 0x12, 0x7F);
+    check("pad fx: pad 3 press -> pad3 1", did(n, fx, "pad3", 1));
+    check("pad fx: no roll and no effect unit 2 / 3 any more",
+            !setsSince(n).some(s => s[1].indexOf("beatlooproll_") === 0 || s[0].indexOf("[EffectRack1_EffectUnit2") === 0 || s[0].indexOf("[EffectRack1_EffectUnit3") === 0));
+    n = sets.length;
+    send(0x94, 0x4B, 0x7F);
+    send(0x94, 0x4B, 0x00);
+    check("pad fx: BEAT > while a pad is held -> beat_up 1 then 0, Beat FX beat untouched",
+            did(n, fx, "beat_up", 1) && values[fx + ",beat_up"] === 0 && !did(n, fxSlot, "parameter1"));
+    n = sets.length;
+    send(0x94, 0x4A, 0x7F);
+    check("pad fx: BEAT < while a pad is held -> beat_down", did(n, fx, "beat_down", 1) && !did(n, fxSlot, "parameter1"));
+    n = sets.length;
+    send(0x97, 0x12, 0x00);
+    check("pad fx: pad 3 release -> pad3 0", did(n, fx, "pad3", 0));
+    n = sets.length;
+    send(0x94, 0x4B, 0x7F);
+    check("pad fx: BEAT > with no pad held steps the Beat FX again", did(n, fxSlot, "parameter1") && !did(n, fx, "beat_up"));
+    n = sets.length;
+    send(0x97, 0x1A, 0x7F); // page 2 note of pad 3
+    send(0x97, 0x1A, 0x00);
+    check("pad fx: the page 2 note of pad 3 -> pad3 press and release", did(n, fx, "pad3", 1) && did(n, fx, "pad3", 0));
+    // A held pad always gets its release.
+    send(0x97, 0x10, 0x7F);
+    n = sets.length;
+    send(0x90, 0x2D, 0x7F); // PAGE right while pad 1 is held
+    send(0x97, 0x10, 0x00);
+    check("pad fx: page change while held -> the release goes to pad1", did(n, fx, "page", 2) && did(n, fx, "pad1", 0));
+    send(0x97, 0x10, 0x7F);
+    n = sets.length;
+    send(0x90, 0x1B, 0x7F); // HOT CUE while pad 1 is held
+    check("pad fx: pad mode change while held -> pad1 0", did(n, fx, "pad1", 0));
+    send(0x90, 0x1E, 0x7F);
+    send(0x97, 0x10, 0x7F);
+    n = sets.length;
+    send(0x92, 0x0B, 0x7F); // deck 3 takes the left side
+    check("pad fx: side change while held -> pad1 0", did(n, fx, "pad1", 0));
+    send(0x90, 0x0B, 0x7F);
+    send(0x90, 0x1E, 0x7F);
+    // Bank 2: SHIFT + PAD FX1 (pad mode notes 0x50-0x57).
+    n = sets.length;
+    send(0x90, 0x6B, 0x7F);
+    check("pad fx: SHIFT + PAD FX1 -> bank 2", did(n, fx, "bank", 2));
+    n = sets.length;
+    send(0x97, 0x52, 0x7F);
+    check("pad fx: bank 2 pad 3 press -> pad3 1", did(n, fx, "pad3", 1));
+    send(0x97, 0x52, 0x00);
+    send(0x90, 0x31, 0x7F); // PAGE right in PAD FX2 mode
+    check("pad fx: PAGE right in bank 2 -> page 2", values[fx + ",page"] === 2);
+    engine.setValue(fx, "pad3_active", 1);
+    check("pad fx: bank 2 pad 3 active -> LED 0x52 on", lastLed(0x97, 0x52) === P.LED_ON);
+    engine.setValue(fx, "pad3_active", 0);
+    n = sets.length;
+    send(0x99, 0x10, 0x7F); // deck 2 pad 1
+    check("pad fx: deck 2 pad 1 -> [PadFX_[Channel2]] pad1", did(n, "[PadFX_[Channel2]]", "pad1", 1) && !did(n, fx, "pad1"));
+    send(0x99, 0x10, 0x00);
+    send(0x90, 0x1B, 0x7F);
+    send(0x91, 0x1B, 0x7F);
+}
+// End of AI-generated text.
+
 // Every bound handler runs without throwing (press and release).
 let thrown = 0;
 for (const k of Object.keys(handlers)) {
@@ -1548,10 +1626,13 @@ engine.setValue("[Channel1]", "slip_enabled", 1);
 engine.setValue("[Channel1]", "loop_enabled", 1);
 const blinkBefore = P.blinkTimer;
 send(0x94, 0x43, 0x7F); // the Release FX is held at shutdown
+send(0x90, 0x1E, 0x7F); // PAD FX1 on deck 1, pad 2 held at shutdown
+send(0x97, 0x11, 0x7F);
 // End of AI-generated text.
 try { P.shutdown(); check("shutdown runs", true); } catch (e) { check("shutdown runs: " + e.message, false); }
 // AI-generated (Claude Code). Start of AI-generated text.
 check("release fx: shutdown with SHIFT + ON held -> hold 0", values["[ReleaseFX],hold"] === 0);
+check("pad fx: shutdown with a pad held -> pad2 0", values["[PadFX_[Channel1]],pad2"] === 0);
 // End of AI-generated text.
 check("beat fx flash: shutdown with the effect on stops the timer", flashBefore === 1 && flashLive() === 0);
 check("blink timer: shutdown with a flashing LED stops the timer", !!blinkBefore && !(blinkBefore in timers) && P.blinkTimer === 0);

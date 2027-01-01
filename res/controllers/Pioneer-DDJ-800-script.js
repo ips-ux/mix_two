@@ -44,8 +44,8 @@
 //      * Sound Color FX: CFX buttons set [SoundColorFX],cfx1..4 (the engine
 //        loads each button's preset), COLOR knobs drive the super knob
 //      * Beat FX: effect selector, channel assign, depth, on/off
-//      * Pad modes: Hot Cue, Pad FX1 (rolls), Beat Jump, Sampler,
-//        Keyboard, Pad FX2 (momentary effect units), Beat Loop, Key Shift
+//      * Pad modes: Hot Cue, Pad FX1 / Pad FX2 (banks 1 and 2 of the engine's
+//        Pad FX), Beat Jump, Sampler, Keyboard, Beat Loop, Key Shift
 //
 //  Needs hardware verification:
 //      * Jog wheel resolution: 6480 ticks per turn, measured from a USB
@@ -114,7 +114,6 @@ PioneerDDJ800.beatLoopSizes = [1 / 64, 1 / 32, 1 / 16, 1 / 8, 1 / 4, 1 / 2, 1, 2
 PioneerDDJ800.beatLoopScaleMin = 1;
 PioneerDDJ800.beatLoopScaleMax = 256;
 // End of AI-generated text.
-PioneerDDJ800.rollSizes = [0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8];
 // Keyboard and key shift share the manual's layout (p.53, p.55): top row
 // +4..+7, bottom row 0..+3; PAGE moves it by 8 semitones.
 PioneerDDJ800.keyboardSemitones = [4, 5, 6, 7, 0, 1, 2, 3];
@@ -143,7 +142,6 @@ PioneerDDJ800.beatFxSlot = "[EffectRack1_EffectUnit1_Effect1]";
 // SELECT position 1-14 of the DDJ-800.
 PioneerDDJ800.beatFxSelectTable = [24, 2, 15, 4, 5, 6, 21, 8, 9, 10, 11, 12, 22, 23];
 // End of AI-generated text.
-PioneerDDJ800.padFx2Units = ["[EffectRack1_EffectUnit2]", "[EffectRack1_EffectUnit3]"];
 
 PioneerDDJ800.instantDoubleWindowMs = 300;
 // [Library],focused_widget value of the track table (FocusWidget::TracksTable).
@@ -524,7 +522,6 @@ PioneerDDJ800.init = function() {
             padMode: PioneerDDJ800.PAD_MODE.hotCue,
             beatJumpScale: 1,
             beatLoopScale: 1,
-            rollScale: 1,
             keyboardBase: 0,
             keyShiftBase: 0,
             // Hot cue keyboard mode plays; 0 until the DJ picks one with a pad.
@@ -540,7 +537,6 @@ PioneerDDJ800.init = function() {
             scratching: false,
             // Pad index -> [group, key] of a momentary pad control that is held.
             heldPads: {},
-            padFx2Held: {},
         });
     }
 
@@ -961,6 +957,12 @@ PioneerDDJ800.initBeatFx = function() {
     // tap (fx_bpm_tap, fx_bpm_mode).
     // End of AI-generated text.
     const stepBeat = function(delta) {
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // While a Pad FX pad is held, BEAT < > change the beat of that pad.
+        if (PioneerDDJ800.padFxBeat(delta)) {
+            return;
+        }
+        // End of AI-generated text.
         engine.setValue(slot, "parameter1", engine.getValue(slot, "parameter1") + delta);
     };
     PioneerDDJ800.bindButton(S.fxNote, 0x4A, function() { stepBeat(-1); });
@@ -1484,12 +1486,68 @@ PioneerDDJ800.initPads = function(deck) {
         PioneerDDJ800.connect("[Sampler" + i + "]", "track_loaded", refreshSampler);
         PioneerDDJ800.connect("[Sampler" + i + "]", "play", refreshSampler);
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Pad FX lights follow the engine's padK_active of the bank and page shown.
+    const padFx = PioneerDDJ800.padFxGroup(deck);
+    const refreshPadFx = function() {
+        PioneerDDJ800.refreshPads(deck, PioneerDDJ800.PAD_MODE.padFx1);
+        PioneerDDJ800.refreshPads(deck, PioneerDDJ800.PAD_MODE.padFx2);
+    };
+    for (let k = 1; k <= 8; k++) {
+        PioneerDDJ800.connect(padFx, "pad" + k + "_active", refreshPadFx);
+    }
+    PioneerDDJ800.connect(padFx, "bank", refreshPadFx);
+    PioneerDDJ800.connect(padFx, "page", refreshPadFx);
+    // End of AI-generated text.
 };
+
+// AI-generated (Claude Code). Start of AI-generated text.
+PioneerDDJ800.padFxGroup = function(deck) {
+    return "[PadFX_" + PioneerDDJ800.deckGroup(deck) + "]";
+};
+
+PioneerDDJ800.setIfChanged = function(group, key, value) {
+    if (engine.getValue(group, key) !== value) {
+        engine.setValue(group, key, value);
+    }
+};
+
+// Decks with a Pad FX pad held now.
+PioneerDDJ800.padFxHeldDecks = function() {
+    const held = [];
+    for (let deck = 0; deck < PioneerDDJ800.numDecks; deck++) {
+        const pads = PioneerDDJ800.decks[deck].heldPads;
+        if (Object.keys(pads).some(function(pad) { return pads[pad][0] === PioneerDDJ800.padFxGroup(deck); })) {
+            held.push(deck);
+        }
+    }
+    return held;
+};
+
+// BEAT < / > (direction -1 / 1): while a Pad FX pad is held, step the beat
+// of the held pads of those decks. Returns false when no pad is held.
+PioneerDDJ800.padFxBeat = function(direction) {
+    const decks = PioneerDDJ800.padFxHeldDecks();
+    const key = direction > 0 ? "beat_up" : "beat_down";
+    for (const deck of decks) {
+        engine.setValue(PioneerDDJ800.padFxGroup(deck), key, 1);
+        engine.setValue(PioneerDDJ800.padFxGroup(deck), key, 0);
+    }
+    return decks.length > 0;
+};
+// End of AI-generated text.
 
 PioneerDDJ800.selectPadMode = function(deck, mode) {
     const note = PioneerDDJ800.STATUS.deckNote + deck;
     PioneerDDJ800.releaseHeldPads(deck);
     PioneerDDJ800.decks[deck].padMode = mode;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // PAD FX1 shows bank 1, SHIFT + PAD FX1 bank 2 (manual p.48-49).
+    if (mode === PioneerDDJ800.PAD_MODE.padFx1 || mode === PioneerDDJ800.PAD_MODE.padFx2) {
+        PioneerDDJ800.setIfChanged(PioneerDDJ800.padFxGroup(deck), "bank",
+            mode === PioneerDDJ800.PAD_MODE.padFx1 ? 1 : 2);
+    }
+    // End of AI-generated text.
     PioneerDDJ800.stopPadBlinks(deck);
     PioneerDDJ800.padModeButtons.forEach(function(midino, buttonMode) {
         PioneerDDJ800.setLed(note, midino, buttonMode === mode);
@@ -1508,7 +1566,11 @@ PioneerDDJ800.changePage = function(deck, mode, direction) {
         // A-H and I-P by itself and sends the other pad notes.
         break;
     case PioneerDDJ800.PAD_MODE.padFx1:
-        state.rollScale = clamp(state.rollScale * factor, 0.5, 4);
+    case PioneerDDJ800.PAD_MODE.padFx2:
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // PAGE < shows effects A-H (Q-X), PAGE > effects I-P (Y-AF) (manual p.49).
+        PioneerDDJ800.setIfChanged(PioneerDDJ800.padFxGroup(deck), "page", direction > 0 ? 2 : 1);
+        // End of AI-generated text.
         break;
     case PioneerDDJ800.PAD_MODE.beatJump:
         state.beatJumpScale = clamp(state.beatJumpScale * factor, 1 / 16, 16);
@@ -1581,12 +1643,18 @@ PioneerDDJ800.padPressed = function(deck, mode, pad, pressed, shift) {
     case M.hotCue:
         engine.setValue(group, "hotcue_" + (pad + 1) + (shift ? "_clear" : "_activate"), pressed ? 1 : 0);
         break;
-    case M.padFx1: {
-        const size = PioneerDDJ800.rollSizes[pad] * state.rollScale;
-        engine.setValue(group, "beatlooproll_" + size + "_activate", pressed ? 1 : 0);
-        PioneerDDJ800.setPadLed(deck, mode, pad, pressed);
+    case M.padFx1:
+    case M.padFx2:
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // Pad FX (manual p.48-50): the pad's effect plays while it is held.
+        // The engine latches the effect of the bank and page at the press.
+        // SHIFT + pad acts as the pad (rekordbox is not known). The release
+        // comes through releasePad.
+        if (pressed) {
+            PioneerDDJ800.holdPad(deck, pad, PioneerDDJ800.padFxGroup(deck), "pad" + (pad + 1));
+        }
+        // End of AI-generated text.
         break;
-    }
     case M.beatJump:
         if (pressed) {
             const size = PioneerDDJ800.beatJumpSizes[pad] * state.beatJumpScale;
@@ -1655,10 +1723,6 @@ PioneerDDJ800.padPressed = function(deck, mode, pad, pressed, shift) {
             engine.setValue(group, "hotcue_" + state.keyboardCue + "_activate", 0);
         }
         break;
-    case M.padFx2:
-        PioneerDDJ800.padFx2(deck, pad, pressed);
-        PioneerDDJ800.setPadLed(deck, mode, pad, pressed);
-        break;
     case M.beatLoop:
         // AI-generated (Claude Code). Start of AI-generated text.
         // SHIFT + pad has no function (rekordbox 6).
@@ -1678,28 +1742,6 @@ PioneerDDJ800.padPressed = function(deck, mode, pad, pressed, shift) {
             }
         }
         break;
-    }
-};
-
-// Pads 1-3 / 5-7 hold effect 1-3 of effect unit 2 / 3 on this deck; pads 4
-// and 8 hold the whole unit.
-PioneerDDJ800.padFx2 = function(deck, pad, pressed) {
-    const state = PioneerDDJ800.decks[deck];
-    const unit = PioneerDDJ800.padFx2Units[pad < 4 ? 0 : 1];
-    const routeKey = "group_" + PioneerDDJ800.deckGroup(deck) + "_enable";
-    const slotIndex = pad % 4;
-    const slots = slotIndex === 3 ? [1, 2, 3] : [slotIndex + 1];
-
-    if (pressed) {
-        state.padFx2Held[pad] = engine.getValue(unit, routeKey);
-        engine.setValue(unit, routeKey, 1);
-    } else if (state.padFx2Held[pad] !== undefined) {
-        engine.setValue(unit, routeKey, state.padFx2Held[pad]);
-        delete state.padFx2Held[pad];
-    }
-    for (const slot of slots) {
-        const slotGroup = unit.slice(0, -1) + "_Effect" + slot + "]";
-        engine.setValue(slotGroup, "enabled", pressed ? 1 : 0);
     }
 };
 
@@ -1771,6 +1813,12 @@ PioneerDDJ800.refreshPads = function(deck, mode) {
         case M.beatJump:
             on = true;
             break;
+        // AI-generated (Claude Code). Start of AI-generated text.
+        case M.padFx1:
+        case M.padFx2:
+            on = engine.getValue(PioneerDDJ800.padFxGroup(deck), "pad" + (pad + 1) + "_active") > 0;
+            break;
+        // End of AI-generated text.
         case M.sampler: {
             // AI-generated (Claude Code). Start of AI-generated text.
             // Empty: off. Loaded: lit. Playing: flashing (Mix Two's choice).
