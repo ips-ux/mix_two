@@ -3130,6 +3130,7 @@ if(BUILD_TESTING)
     src/test/platter_test.cpp
     src/test/enginebufferslip_test.cpp
     src/test/enginebuffercontinuity_test.cpp
+    src/test/enginesyncplatterbend_test.cpp
     src/test/platterrender_test.cpp
     src/test/queuedlist_test.cpp
     src/test/legacyextpdb_test.cpp
