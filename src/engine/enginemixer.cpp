@@ -16,6 +16,7 @@
 #include "engine/enginedelay.h"
 #include "engine/enginelimiter.h"
 #include "engine/enginetalkoverducking.h"
+#include "util/math.h"
 #include "engine/enginevumeter.h"
 #include "engine/engineworkerscheduler.h"
 #include "engine/enginexfader.h"
@@ -209,6 +210,13 @@ EngineMixer::EngineMixer(UserSettingsPointer pConfig,
     // Mix Two: Output Level in dB (0 is NONE), saved. EnginePregain reads it.
     m_pOutputLevel = std::make_unique<ControlObject>(
             ConfigKey(QStringLiteral("[App]"), QStringLiteral("output_level")),
+            true,
+            false,
+            true,
+            0.0);
+    // Mix Two: Channel Fader Curve (0 is the Mixxx curve), saved.
+    m_pChannelFaderCurve = std::make_unique<ControlObject>(
+            ConfigKey(QStringLiteral("[App]"), QStringLiteral("channel_fader_curve")),
             true,
             false,
             true,
@@ -524,6 +532,9 @@ void EngineMixer::process(const std::size_t bufferSize) {
     // m_mainGain takes care of applying the attenuation from
     // channel volume faders and crossfader.
     m_mainGain.setGains(crossfaderLeftGain, 1.0f, crossfaderRightGain);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    m_mainGain.setFaderCurve(validChannelFaderCurve(m_pChannelFaderCurve->get()));
+    // End of AI-generated text.
 
     for (int o = EngineChannel::LEFT; o <= EngineChannel::RIGHT; o++) {
         ChannelMixer::applyEffectsInPlaceAndMixChannels(m_mainGain,
@@ -1118,6 +1129,36 @@ void EngineMixer::registerNonEngineChannelSoundIO(gsl::not_null<SoundManager*> p
                                           mixxx::audio::ChannelCount::stereo()),
             this);
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// static
+CSAMPLE_GAIN EngineMixer::channelFaderCurveGain(double position, int curve) {
+    const double x = math_clamp(position, 0.0, 1.0);
+    switch (curve) {
+    case 1:
+        return static_cast<CSAMPLE_GAIN>(x * x * x);
+    case 3: {
+        const double rest = 1.0 - x;
+        return static_cast<CSAMPLE_GAIN>(1.0 - rest * rest * rest);
+    }
+    case 2:
+    default:
+        return static_cast<CSAMPLE_GAIN>(x);
+    }
+}
+
+// static
+int EngineMixer::validChannelFaderCurve(double value) {
+    if (!(value >= 0.0 && value <= 3.0)) {
+        return 0;
+    }
+    const int curve = static_cast<int>(value);
+    if (curve != value) {
+        return 0;
+    }
+    return curve;
+}
+// End of AI-generated text.
 
 bool EngineMixer::sidechainMixRequired() const {
     return m_pEngineSideChain && !m_bExternalRecordBroadcastInputConnected;

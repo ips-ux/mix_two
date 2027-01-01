@@ -116,6 +116,20 @@ class EngineMixer : public QObject, public AudioSource {
 
     CSAMPLE_GAIN getMainGain(int channelIndex) const;
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: the Channel Fader Curve, [App],channel_fader_curve. The three
+    // curves of the DJM-900NXS2 CH FADER switch; the exact Pioneer shapes are
+    // not published. position is the fader position 0..1.
+    // 1: rises suddenly at the back (gain = x^3).
+    // 2: rises gradually (gain = x).
+    // 3: rises steeply in front (gain = 1 - (1 - x)^3).
+    // 0 keeps the Mixxx curve: the gain is the fader value, and this
+    // function is not used. validChannelFaderCurve() makes any other saved
+    // value 0.
+    static CSAMPLE_GAIN channelFaderCurveGain(double position, int curve);
+    static int validChannelFaderCurve(double value);
+    // End of AI-generated text.
+
     struct ChannelInfo {
         ChannelInfo(int index)
                 : m_index(index) {
@@ -167,14 +181,24 @@ class EngineMixer : public QObject, public AudioSource {
         }
 
         inline CSAMPLE_GAIN getGain(ChannelInfo* pChannelInfo) const override {
-            const CSAMPLE_GAIN channelVolume = static_cast<CSAMPLE_GAIN>(
-                    pChannelInfo->m_pVolumeControl->get());
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // Mix Two: the Channel Fader Curve (0 is the Mixxx curve).
+            // End of AI-generated text.
+            const CSAMPLE_GAIN channelVolume = m_faderCurve == 0
+                    ? static_cast<CSAMPLE_GAIN>(pChannelInfo->m_pVolumeControl->get())
+                    : EngineMixer::channelFaderCurveGain(
+                              pChannelInfo->m_pVolumeControl->getParameter(),
+                              m_faderCurve);
             const CSAMPLE_GAIN orientationGain = EngineMixer::gainForOrientation(
                     pChannelInfo->m_pChannel->getOrientation(),
                     m_dLeftGain,
                     m_dCenterGain,
                     m_dRightGain);
             return channelVolume * orientationGain;
+        }
+
+        inline void setFaderCurve(int faderCurve) {
+            m_faderCurve = faderCurve;
         }
 
         inline void setGains(CSAMPLE_GAIN leftGain,
@@ -189,6 +213,7 @@ class EngineMixer : public QObject, public AudioSource {
         CSAMPLE_GAIN m_dLeftGain;
         CSAMPLE_GAIN m_dCenterGain;
         CSAMPLE_GAIN m_dRightGain;
+        int m_faderCurve = 0;
     };
 
     enum class MicMonitorMode {
@@ -337,6 +362,7 @@ class EngineMixer : public QObject, public AudioSource {
     // AI-generated (Claude Code). Start of AI-generated text.
     // Mix Two: [App],output_level (see EnginePregain) and the output limiters.
     std::unique_ptr<ControlObject> m_pOutputLevel;
+    std::unique_ptr<ControlObject> m_pChannelFaderCurve;
     EngineLimiter m_mainLimiter;
     EngineLimiter m_boothLimiter;
     // End of AI-generated text.

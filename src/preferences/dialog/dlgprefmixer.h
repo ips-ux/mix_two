@@ -108,9 +108,11 @@ class DlgPrefMixer : public DlgPreferencePage, public Ui::DlgPrefMixerDlg {
     PollingControlProxy m_COLoFreq;
     PollingControlProxy m_COHiFreq;
     // AI-generated (Claude Code). Start of AI-generated text.
-    // Mix Two: [App],output_level (Output Level).
+    // Mix Two: [App],output_level (Output Level) and
+    // [App],channel_fader_curve (Channel Fader Curve).
     // End of AI-generated text.
     PollingControlProxy m_outputLevel;
+    PollingControlProxy m_channelFaderCurve;
     double m_lowEqFreq, m_highEqFreq;
 
     EffectChainPresetManagerPointer m_pChainPresetManager;

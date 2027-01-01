@@ -355,7 +355,7 @@ class EngineMixerLimiterTest : public MixxxTest {
         m_pEffectsManager.reset();
     }
 
-    void processChannelAtLevel(CSAMPLE level) {
+    void processChannelAtLevel(CSAMPLE level, bool pfl = false, double faderPosition = 1.0) {
         const QString group = QStringLiteral("[Test1]");
         auto pOwner = std::make_unique<EngineChannelMock>(
                 group, EngineChannel::CENTER, m_pEngineMixer.get());
@@ -365,13 +365,15 @@ class EngineMixerLimiterTest : public MixxxTest {
                 .WillRepeatedly(Return(EngineChannel::ActiveState::Active));
         EXPECT_CALL(*pChannel, isActive()).WillRepeatedly(Return(true));
         EXPECT_CALL(*pChannel, isMainMixEnabled()).WillRepeatedly(Return(true));
-        EXPECT_CALL(*pChannel, isPflEnabled()).WillRepeatedly(Return(false));
+        EXPECT_CALL(*pChannel, isPflEnabled()).WillRepeatedly(Return(pfl));
         EXPECT_CALL(*pChannel, collectFeatures(_)).Times(testing::AnyNumber());
         EXPECT_CALL(*pChannel, postProcess(_)).Times(testing::AnyNumber());
         EXPECT_CALL(*pChannel, process(_, _))
                 .WillRepeatedly([level](CSAMPLE* pInOut, const std::size_t bufferSize) {
                     SampleUtil::fill(pInOut, level, bufferSize);
                 });
+        ControlObject::getControl(ConfigKey(group, QStringLiteral("volume")))
+                ->setParameter(faderPosition);
         m_bufferSize = m_pEngineMixer->getChannelBuffer(group).size();
         // Several buffers, so the gain ramps have settled.
         for (int i = 0; i < 4; ++i) {
@@ -462,6 +464,96 @@ TEST_F(EnginePregainDeckTest, NoneKeepsTheLevel) {
 
 TEST_F(EnginePregainDeckTest, Minus9LowersTheDeck) {
     EXPECT_NEAR(ratio2db(levelAfterTwoBuffers(-9) / 0.5), -9.0, 0.01);
+}
+// End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// Mix Two: the Channel Fader Curve, [App],channel_fader_curve.
+const ConfigKey kFaderCurveKey{QStringLiteral("[App]"), QStringLiteral("channel_fader_curve")};
+
+CSAMPLE meanOf(std::span<const CSAMPLE> buffer) {
+    double sum = 0;
+    for (CSAMPLE v : buffer) {
+        sum += v;
+    }
+    return static_cast<CSAMPLE>(sum / buffer.size());
+}
+
+TEST(EngineMixerChannelFaderCurveTest, CurveTable) {
+    // Curve 1: rises at the back.
+    EXPECT_FLOAT_EQ(0.015625f, EngineMixer::channelFaderCurveGain(0.25, 1));
+    EXPECT_FLOAT_EQ(0.125f, EngineMixer::channelFaderCurveGain(0.5, 1));
+    EXPECT_FLOAT_EQ(0.421875f, EngineMixer::channelFaderCurveGain(0.75, 1));
+    // Curve 2: gradual.
+    EXPECT_FLOAT_EQ(0.25f, EngineMixer::channelFaderCurveGain(0.25, 2));
+    EXPECT_FLOAT_EQ(0.5f, EngineMixer::channelFaderCurveGain(0.5, 2));
+    EXPECT_FLOAT_EQ(0.75f, EngineMixer::channelFaderCurveGain(0.75, 2));
+    // Curve 3: rises in front.
+    EXPECT_FLOAT_EQ(0.578125f, EngineMixer::channelFaderCurveGain(0.25, 3));
+    EXPECT_FLOAT_EQ(0.875f, EngineMixer::channelFaderCurveGain(0.5, 3));
+    EXPECT_FLOAT_EQ(0.984375f, EngineMixer::channelFaderCurveGain(0.75, 3));
+}
+
+TEST(EngineMixerChannelFaderCurveTest, EndsAreSilentAndUnity) {
+    for (int curve = 1; curve <= 3; ++curve) {
+        EXPECT_EQ(0.0f, EngineMixer::channelFaderCurveGain(0.0, curve)) << curve;
+        EXPECT_EQ(1.0f, EngineMixer::channelFaderCurveGain(1.0, curve)) << curve;
+    }
+}
+
+TEST(EngineMixerChannelFaderCurveTest, InvalidSavedCurveIsTheMixxxCurve) {
+    EXPECT_EQ(0, EngineMixer::validChannelFaderCurve(0));
+    EXPECT_EQ(3, EngineMixer::validChannelFaderCurve(3));
+    for (const double invalid : {-1.0, 4.0, 1.5, std::nan("")}) {
+        EXPECT_EQ(0, EngineMixer::validChannelFaderCurve(invalid)) << invalid;
+    }
+}
+
+TEST_F(EngineMixerLimiterTest, MixxxCurveKeepsTodaysGain) {
+    // Default 0: the gain is the value of the volume control.
+    EXPECT_DOUBLE_EQ(0.0, ControlObject::get(kFaderCurveKey));
+    processChannelAtLevel(0.5f, false, 0.5);
+    const double volume = ControlObject::get(ConfigKey(QStringLiteral("[Test1]"), QStringLiteral("volume")));
+    ASSERT_LT(volume, 0.5);
+    EXPECT_NEAR(0.5 * volume, meanOf(m_pEngineMixer->getMainBuffer().subspan(0, m_bufferSize)), 1e-6);
+}
+
+TEST_F(EngineMixerLimiterTest, GradualCurveSetsTheMainGain) {
+    ControlObject::set(kFaderCurveKey, 2);
+    processChannelAtLevel(0.5f, false, 0.5);
+    EXPECT_NEAR(0.25, meanOf(m_pEngineMixer->getMainBuffer().subspan(0, m_bufferSize)), 1e-6);
+    ControlObject::set(kFaderCurveKey, 1);
+    for (int i = 0; i < 4; ++i) {
+        m_pEngineMixer->process(m_bufferSize);
+    }
+    EXPECT_NEAR(0.0625, meanOf(m_pEngineMixer->getMainBuffer().subspan(0, m_bufferSize)), 1e-6);
+}
+
+TEST_F(EngineMixerLimiterTest, CurveDoesNotChangeTheCue) {
+    ControlObject::set(ConfigKey(QStringLiteral("[Master]"), QStringLiteral("headMix")), -1.0);
+    ControlObject::set(kFaderCurveKey, 0);
+    processChannelAtLevel(0.5f, true, 0.5);
+    const CSAMPLE cueMixxx = meanOf(m_pEngineMixer->getHeadphoneBuffer().subspan(0, m_bufferSize));
+    ASSERT_GT(cueMixxx, 0.01f);
+    ControlObject::set(kFaderCurveKey, 1);
+    for (int i = 0; i < 4; ++i) {
+        m_pEngineMixer->process(m_bufferSize);
+    }
+    EXPECT_FLOAT_EQ(cueMixxx, meanOf(m_pEngineMixer->getHeadphoneBuffer().subspan(0, m_bufferSize)));
+}
+
+class EngineMixerSavedCurveTest : public EngineMixerLimiterTest {
+  protected:
+    void SetUp() override {
+        config()->setValue(kFaderCurveKey, 3);
+        EngineMixerLimiterTest::SetUp();
+    }
+};
+
+TEST_F(EngineMixerSavedCurveTest, SavedCurveIsLoaded) {
+    EXPECT_DOUBLE_EQ(3.0, ControlObject::get(kFaderCurveKey));
+    processChannelAtLevel(0.5f, false, 0.5);
+    EXPECT_NEAR(0.4375, meanOf(m_pEngineMixer->getMainBuffer().subspan(0, m_bufferSize)), 1e-6);
 }
 // End of AI-generated text.
 

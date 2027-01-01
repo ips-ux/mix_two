@@ -13,6 +13,7 @@
 #include "effects/effectslot.h"
 #include "effects/effectsmanager.h"
 #include "effects/presets/effectchainpreset.h"
+#include "engine/enginemixer.h"
 #include "engine/enginexfader.h"
 #include "mixer/playermanager.h"
 #include "moc_dlgprefmixer.cpp"
@@ -55,6 +56,8 @@ const ConfigKey kXfaderReverseKey = ConfigKey(EngineXfader::kXfaderConfigKey,
 // 0 is NONE.
 const ConfigKey kOutputLevelKey = ConfigKey(QStringLiteral("[App]"), QStringLiteral("output_level"));
 constexpr int kOutputLevelsDb[] = {-21, -18, -15, -12, -9, -6, -3, 0};
+const ConfigKey kChannelFaderCurveKey =
+        ConfigKey(QStringLiteral("[App]"), QStringLiteral("channel_fader_curve"));
 // End of AI-generated text.
 
 constexpr int kFrequencyUpperLimit = 20050;
@@ -90,6 +93,7 @@ DlgPrefMixer::DlgPrefMixer(
           m_COLoFreq(kLowEqFreqKey),
           m_COHiFreq(kHighEqFreqKey),
           m_outputLevel(kOutputLevelKey, ControlFlag::AllowMissingOrInvalid),
+          m_channelFaderCurve(kChannelFaderCurveKey, ControlFlag::AllowMissingOrInvalid),
           m_lowEqFreq(0.0),
           m_highEqFreq(0.0),
           m_pChainPresetManager(pEffectsManager->getChainPresetManager()),
@@ -118,6 +122,12 @@ DlgPrefMixer::DlgPrefMixer(
         comboBoxOutputLevel->addItem(
                 level == 0 ? tr("NONE") : tr("%1 dB").arg(level), level);
     }
+    // The three curves of the DJM-900NXS2 CH FADER switch, after the curve of
+    // Mixxx (0, the default).
+    comboBoxChannelFaderCurve->addItem(tr("Mixxx"), 0);
+    comboBoxChannelFaderCurve->addItem(tr("Steep at the back"), 1);
+    comboBoxChannelFaderCurve->addItem(tr("Gradual"), 2);
+    comboBoxChannelFaderCurve->addItem(tr("Steep at the front"), 3);
     // End of AI-generated text.
 
     // Update the crossfader curve graph and other settings when the
@@ -545,6 +555,7 @@ void DlgPrefMixer::slotResetToDefaults() {
     // AI-generated (Claude Code). Start of AI-generated text.
     // Mix Two: Output Level NONE.
     comboBoxOutputLevel->setCurrentIndex(comboBoxOutputLevel->findData(0));
+    comboBoxChannelFaderCurve->setCurrentIndex(comboBoxChannelFaderCurve->findData(0));
     // End of AI-generated text.
 }
 
@@ -765,6 +776,7 @@ void DlgPrefMixer::slotApply() {
     // AI-generated (Claude Code). Start of AI-generated text.
     // Mix Two: Output Level. The control saves its value.
     m_outputLevel.set(comboBoxOutputLevel->currentData().toDouble());
+    m_channelFaderCurve.set(comboBoxChannelFaderCurve->currentData().toDouble());
     // End of AI-generated text.
 }
 
@@ -805,6 +817,9 @@ void DlgPrefMixer::slotUpdate() {
     comboBoxOutputLevel->setCurrentIndex(outputLevelIndex >= 0
                     ? outputLevelIndex
                     : comboBoxOutputLevel->findData(0));
+    const int curveIndex = comboBoxChannelFaderCurve->findData(
+            EngineMixer::validChannelFaderCurve(m_channelFaderCurve.get()));
+    comboBoxChannelFaderCurve->setCurrentIndex(curveIndex >= 0 ? curveIndex : 0);
     // End of AI-generated text.
 
     // EQs & QuickEffects //////////////////////////////////////////////////////
