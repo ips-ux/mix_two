@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <QFocusEvent>
 #include <QMimeData>
+#include <QVBoxLayout>
 
 #include "effects/backends/effectmanifest.h"
 #include "effects/backends/effectsbackend.h"
@@ -11,6 +12,7 @@
 #include "effects/presets/effectpreset.h"
 #include "effects/visibleeffectslist.h"
 #include "moc_dlgprefeffects.cpp"
+#include "preferences/dialog/padfxpreferences.h"
 #include "preferences/effectchainpresetlistmodel.h"
 #include "preferences/effectmanifesttablemodel.h"
 
@@ -27,6 +29,19 @@ DlgPrefEffects::DlgPrefEffects(QWidget* pParent,
           m_pChainPresetManager(pEffectsManager->getChainPresetManager()),
           m_pBackendManager(pEffectsManager->getBackendManager()) {
     setupUi(this);
+
+    // Mix Two: a tab for the RELEASE FX and the PAD FX.
+    // AI-generated (Claude Code). Start of AI-generated text.
+    {
+        auto* pTab = new QWidget(effectsTabs);
+        pTab->setObjectName(QStringLiteral("padFxTab"));
+        auto* pLayout = new QVBoxLayout(pTab);
+        m_pReleaseFxGroup = new ReleaseFxPrefGroup(pTab);
+        pLayout->addWidget(m_pReleaseFxGroup);
+        pLayout->addStretch(1);
+        effectsTabs->addTab(pTab, tr("Release FX and Pad FX"));
+    }
+    // End of AI-generated text.
 
     m_pVisibleEffectsModel = make_parented<EffectManifestTableModel>(
             visibleEffectsTableView, m_pBackendManager);
@@ -135,6 +150,8 @@ void DlgPrefEffects::slotUpdate() {
     // No chain preset is selected when the preferences are opened
     clearChainInfo();
     updateChainPresetButtons(0);
+    // Mix Two: the saved RELEASE FX and PAD FX settings.
+    m_pReleaseFxGroup->update();
 
     loadChainPresetLists();
 
@@ -150,6 +167,8 @@ void DlgPrefEffects::slotApply() {
 
     m_pConfig->set(ConfigKey("[Effects]", "AdoptMetaknobValue"),
             ConfigValue(radioButtonKeepMetaknobPosition->isChecked()));
+    // Mix Two: the RELEASE FX and PAD FX settings.
+    m_pReleaseFxGroup->apply();
 }
 
 void DlgPrefEffects::saveChainPresetLists() {
@@ -165,6 +184,8 @@ void DlgPrefEffects::slotResetToDefaults() {
     m_pChainPresetManager->resetToDefaults();
 
     slotUpdate();
+    // Mix Two: after slotUpdate(), which shows the saved values.
+    m_pReleaseFxGroup->resetToDefaults();
 }
 
 void DlgPrefEffects::clearEffectInfo() {

@@ -1686,6 +1686,7 @@ add_library(
   src/preferences/dialog/dlgprefdeckdlg.ui
   src/preferences/dialog/dlgprefeffects.cpp
   src/preferences/dialog/dlgprefeffectsdlg.ui
+  src/preferences/dialog/padfxpreferences.cpp
   src/preferences/dialog/dlgpreferencepage.cpp
   src/preferences/dialog/dlgpreferences.cpp
   src/preferences/dialog/dlgpreferencesdlg.ui
@@ -3255,6 +3256,7 @@ if(BUILD_TESTING)
     src/test/engineeffectfade_test.cpp
     src/test/colorfx_test.cpp
     src/test/releasefx_test.cpp
+    src/test/padfxpreferences_test.cpp
     src/test/micinputassignments_test.cpp
     src/test/skincontext_test.cpp
     src/test/softtakeover_test.cpp
