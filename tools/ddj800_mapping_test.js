@@ -1340,6 +1340,58 @@ check("instant double checks leave both sides at 0", values["[Skin],left_deck_al
 }
 // End of AI-generated text.
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// A jog release always ends a scratch that the script started, also while
+// GRID ADJUST, GRID SLIDE or a loop point adjust is on. A touch in those
+// states does not start a scratch.
+{
+    const g = "[Channel1]";
+    const realEnable = engine.scratchEnable, realDisable = engine.scratchDisable;
+    let scratchOn = false;
+    engine.scratchEnable = () => { scratchOn = true; };
+    engine.scratchDisable = () => { scratchOn = false; };
+    const held = [
+        ["GRID ADJUST", () => send(0x90, 0x79, 0x7F), () => send(0x90, 0x79, 0x00)],
+        ["GRID SLIDE", () => send(0x90, 0x0A, 0x7F), () => send(0x90, 0x0A, 0x00)],
+        ["loop in adjust", () => { P.decks[0].loopAdjustIn = true; }, () => { P.decks[0].loopAdjustIn = false; }],
+        ["loop out adjust", () => { P.decks[0].loopAdjustOut = true; }, () => { P.decks[0].loopAdjustOut = false; }],
+    ];
+    P.decks[0].vinylMode = true;
+    for (const algorithm of [1, 0]) {
+        values["[App],scratch_algorithm"] = algorithm;
+        const label = algorithm === 1 ? "platter: " : "Mixxx scratch: ";
+        const scratching = () => (algorithm === 1 ? values[g + ",platter_touch"] === 1 : scratchOn);
+        for (const [name, on, off] of held) {
+            send(0x90, 0x36, 0x7F);
+            const started = scratching();
+            on();
+            send(0x90, 0x36, 0x00);
+            check(label + "touch, " + name + " on, release -> the scratch ends",
+                    started && !scratching() && values[g + ",platter_touch"] === 0 && !P.decks[0].scratching);
+            send(0x90, 0x36, 0x7F);
+            check(label + "a touch while " + name + " is on starts no scratch", !scratching() && !P.decks[0].scratching);
+            send(0x90, 0x36, 0x00);
+            off();
+        }
+    }
+    // The SLIP LED follows: it flashes while scratching and is steady after
+    // the release, also when GRID ADJUST went on during the touch.
+    values["[App],scratch_algorithm"] = 1;
+    engine.setValue(g, "slip_enabled", 1);
+    send(0x90, 0x36, 0x7F);
+    const flashing = !!P.blinkingLeds[0x90 * 0x80 + 0x40];
+    send(0x90, 0x79, 0x7F);
+    send(0x90, 0x36, 0x00);
+    check("slip LED: touch, GRID ADJUST on, release -> steady again",
+            flashing && !P.blinkingLeds[0x90 * 0x80 + 0x40] && P.blinkTimer === 0);
+    send(0x90, 0x79, 0x00);
+    engine.setValue(g, "slip_enabled", 0);
+    values["[App],scratch_algorithm"] = 0;
+    engine.scratchEnable = realEnable;
+    engine.scratchDisable = realDisable;
+}
+// End of AI-generated text.
+
 // Every bound handler runs without throwing (press and release).
 let thrown = 0;
 for (const k of Object.keys(handlers)) {

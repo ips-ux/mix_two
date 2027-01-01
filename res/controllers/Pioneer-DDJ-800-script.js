@@ -1276,9 +1276,13 @@ PioneerDDJ800.usesPlatter = function() {
 PioneerDDJ800.jogTouch = function(deck, touched) {
     const group = PioneerDDJ800.deckGroup(deck);
     const state = PioneerDDJ800.decks[deck];
-    if (state.loopAdjustIn || state.loopAdjustOut || state.gridAdjust || state.gridSlide) {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // A touch while a loop point or the grid is adjusted starts no scratch.
+    // A release always goes on, so it ends a scratch that started before.
+    if (touched && (state.loopAdjustIn || state.loopAdjustOut || state.gridAdjust || state.gridSlide)) {
         return;
     }
+    // End of AI-generated text.
     const scratch = touched && state.vinylMode;
     // AI-generated (Claude Code). Start of AI-generated text.
     if (state.scratching !== scratch) {
