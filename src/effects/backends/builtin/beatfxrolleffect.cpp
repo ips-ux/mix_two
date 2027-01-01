@@ -6,8 +6,9 @@
 
 namespace {
 // AI-generated (Claude Code). Start of AI-generated text.
-// Short fade at the loop seam so the repeats do not click: 64 frames at
-// 48 kHz, given in seconds so that it is the same at every sample rate.
+// The crossfade at the start of each pass, so the repeats do not click: 64
+// frames at 48 kHz, given in seconds so that it is the same at every sample
+// rate.
 constexpr double kSeamSeconds = 64.0 / 48000.0;
 // End of AI-generated text.
 } // namespace
@@ -54,9 +55,12 @@ void BeatFxRollEffect<Slip>::processChannel(BeatFxRollState* pState,
     const int seamFrames = beatfx::framesFor(kSeamSeconds, sampleRate);
     const double seconds = beatfx::beatFraction(m_pBeat->value()) * beatfx::beatSeconds(groupFeatures);
     int wantFrames = static_cast<int>(seconds * sampleRate);
-    if (wantFrames > pState->maxFrames) {
-        wantFrames = pState->maxFrames;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Room after the loop end for the crossfade at the start of a pass.
+    if (wantFrames > pState->maxFrames - seamFrames) {
+        wantFrames = pState->maxFrames - seamFrames;
     }
+    // End of AI-generated text.
     if (wantFrames < seamFrames * 2) {
         wantFrames = seamFrames * 2;
     }
@@ -65,10 +69,11 @@ void BeatFxRollEffect<Slip>::processChannel(BeatFxRollState* pState,
         pState->clear();
     }
     // AI-generated (Claude Code). Start of AI-generated text.
-    // A new BEAT step records again (SLIP ROLL) or restarts a loop that is
-    // now too short (ROLL). A tempo change (the same step, a new frame
-    // count) only scales the loop, so sync nudges and the tempo fader do
-    // not restart the roll.
+    // A new BEAT step records again (SLIP ROLL) or ends a pass that is now
+    // too long (ROLL). A tempo change (the same step, a new frame count)
+    // only scales the loop, and only when the next pass starts, so sync
+    // nudges and the tempo fader neither restart the roll nor move the
+    // crossfade inside a pass.
     const int beatIndex = static_cast<int>(std::lround(m_pBeat->value()));
     if (pState->loopFrames == 0) {
         pState->loopFrames = wantFrames;
@@ -78,19 +83,19 @@ void BeatFxRollEffect<Slip>::processChannel(BeatFxRollState* pState,
             // SLIP ROLL: a new beat fraction records again.
             pState->recorded = 0;
             pState->position = 0;
+            pState->looping = false;
             pState->jumped = true;
         } else if (pState->position >= wantFrames) {
-            pState->position = 0;
-            pState->jumped = true;
+            // ROLL: the next frame starts a new pass, with the crossfade.
+            pState->position = wantFrames;
         }
         pState->loopFrames = wantFrames;
         pState->beatIndex = beatIndex;
+        pState->pendingLoopFrames = 0;
     } else if (wantFrames != pState->loopFrames) {
-        pState->loopFrames = wantFrames;
-        if (pState->position >= wantFrames) {
-            pState->position = 0;
-            pState->jumped = true;
-        }
+        pState->pendingLoopFrames = wantFrames;
+    } else {
+        pState->pendingLoopFrames = 0;
     }
     // End of AI-generated text.
 
@@ -108,29 +113,41 @@ void BeatFxRollEffect<Slip>::processChannel(BeatFxRollState* pState,
             pState->buffer[pState->recorded * 2 + 1] = inR;
             ++pState->recorded;
         }
-        const int loop = std::min(pState->loopFrames, std::max(pState->recorded, 1));
-        if (pState->recorded < pState->loopFrames) {
+        // AI-generated (Claude Code). Start of AI-generated text.
+        if (!pState->looping && pState->recorded < pState->loopFrames) {
             // The first pass through plays the input while it is recorded.
             rollL = inL;
             rollR = inR;
+            pState->lastIndex = pState->recorded - 1;
         } else {
-            if (pState->position >= loop) {
+            if (!pState->looping || pState->position >= pState->loopFrames) {
+                // A pass starts: take a new length after a tempo change,
+                // and crossfade from the sound that would have followed.
+                pState->looping = true;
+                if (pState->pendingLoopFrames > 0) {
+                    pState->loopFrames = pState->pendingLoopFrames;
+                    pState->pendingLoopFrames = 0;
+                }
+                pState->fadeFrom = pState->lastIndex + 1;
+                pState->fadeCount = 0;
                 pState->position = 0;
             }
             const int p = pState->position;
             rollL = pState->buffer[p * 2];
             rollR = pState->buffer[p * 2 + 1];
-            // Fade the seam: the end of the loop crossfades into its start.
-            if (p >= loop - seamFrames) {
-                const CSAMPLE t = static_cast<CSAMPLE>(loop - p) / seamFrames;
-                const int q = p - (loop - seamFrames);
-                rollL = rollL * t + pState->buffer[q * 2] * (1 - t);
-                rollR = rollR * t + pState->buffer[q * 2 + 1] * (1 - t);
+            if (pState->fadeCount < seamFrames) {
+                const int source = pState->fadeFrom + pState->fadeCount;
+                if (source >= 0 && source < pState->recorded) {
+                    const CSAMPLE t = static_cast<CSAMPLE>(pState->fadeCount + 1) / seamFrames;
+                    rollL = rollL * t + pState->buffer[source * 2] * (1 - t);
+                    rollR = rollR * t + pState->buffer[source * 2 + 1] * (1 - t);
+                }
+                ++pState->fadeCount;
             }
+            pState->lastIndex = p;
             ++pState->position;
         }
-        // AI-generated (Claude Code). Start of AI-generated text.
-        // A new recording or an early restart of the loop: no step.
+        // A new recording: no step.
         if (pState->jumped) {
             pState->declicker.jump(pState->lastRollLeft, pState->lastRollRight, rollL, rollR);
             pState->jumped = false;

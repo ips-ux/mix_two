@@ -68,6 +68,50 @@ TEST(BeatFxRollTest, SlipRollRecordsAgainOnABeatStep) {
     EXPECT_LT(slipRollTailRms(true), 1e-3);
 }
 
+// ROLL or SLIP ROLL at 1/2 beat on a 440 Hz sine for 4 s. With `jitter` the
+// tempo moves by +-0.5 % at every buffer. Returns the largest step of the
+// output after the first buffer.
+template<class Effect>
+double rollLargestStep(bool jitter) {
+    Rig<Effect> rig(kHalf, 1.0);
+    rig.setBeatLength(kBeatSeconds);
+    Sine sine(440, 0.5, rig.sampleRate());
+    const int n = rig.bufferFrames();
+    const int buffers = 4 * rig.sampleRate() / n;
+    std::vector<float> previous = {0, 0};
+    double step = 0;
+    for (int b = 0; b < buffers; ++b) {
+        if (jitter) {
+            rig.setBeatLength(kBeatSeconds * (b % 2 == 0 ? 1.005 : 0.995));
+        }
+        const auto in = sine.next(n);
+        const auto& out = rig.run(in.data(),
+                b == 0 ? EffectEnableState::Enabling : EffectEnableState::Enabled);
+        if (b > 0) {
+            step = std::max(step, beatfxtest::maxStep(out, previous.data()));
+        }
+        previous = {out[out.size() - 2], out[out.size() - 1]};
+    }
+    return step;
+}
+
+// A tempo change with the same BEAT step takes effect when the loop starts
+// again, so it does not move the seam crossfade in the middle of a pass.
+template<class Effect>
+void expectNoStepWhenTheTempoMoves() {
+    const double sineStep = 0.5 * 2 * M_PI * 440 / 48000;
+    const double steady = rollLargestStep<Effect>(false);
+    EXPECT_LE(rollLargestStep<Effect>(true), 1.5 * std::max(steady, sineStep));
+}
+
+TEST(BeatFxRollTest, RollHasNoStepWhenTheTempoMoves) {
+    expectNoStepWhenTheTempoMoves<BeatFxRoll>();
+}
+
+TEST(BeatFxRollTest, SlipRollHasNoStepWhenTheTempoMoves) {
+    expectNoStepWhenTheTempoMoves<BeatFxSlipRoll>();
+}
+
 #ifdef __RUBBERBAND__
 TEST(BeatFxPitchTest, PitchHasNoSilentGapAtOn) {
     Rig<BeatFxPitchEffect> rig(kQuarter, 1.0);

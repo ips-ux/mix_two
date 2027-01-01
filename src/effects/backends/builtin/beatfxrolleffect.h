@@ -34,6 +34,11 @@ class BeatFxRollState : public EffectState {
         lastRollLeft = lastRollRight = 0;
         jumped = false;
         beatIndex = -1;
+        pendingLoopFrames = 0;
+        looping = false;
+        fadeFrom = 0;
+        fadeCount = 1 << 30;
+        lastIndex = -1;
         // End of AI-generated text.
     }
 
@@ -53,6 +58,19 @@ class BeatFxRollState : public EffectState {
     // The BEAT step in use. Only a new step records again (SLIP ROLL); a
     // tempo change only scales the loop.
     int beatIndex;
+    // A new loop length after a tempo change, taken when the loop starts
+    // again (position 0), so the seam crossfade does not move inside a pass.
+    // 0 = none.
+    int pendingLoopFrames;
+    // True once the first pass (the live sound while it records) is over.
+    bool looping;
+    // Each pass starts with a crossfade from the sound that would have
+    // followed (buffer index fadeFrom on) into the start of the loop, so
+    // the join is continuous. fadeCount counts its frames.
+    int fadeFrom;
+    int fadeCount;
+    // The buffer index heard last.
+    int lastIndex;
     // End of AI-generated text.
 };
 
