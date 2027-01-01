@@ -22,6 +22,18 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Pad FX and Release FX settings
+
+- Preferences > Effects has a new tab: Release FX and Pad FX.
+- Set the type and the beat of the Release FX. You can also let it turn the
+  Sound Color FX off.
+- Set the effect, beat and level of each of the 32 Pad FX. A change starts at
+  the next push of the pad.
+- A Pad FX roll of 8 beats plays all 8 beats, at 80 BPM or faster. At a sample
+  rate of 96 kHz, Mix Two halves a roll that is too long.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Beat FX: 33 of the 34 rekordbox effects
 
 - New: REV ROLL, REV DELAY and STRETCH. Their sound is the choice of Mix Two.
@@ -56,8 +68,8 @@ Writing rules for this file (ASD-STE100):
   rolls and echoes. These are not the presets of rekordbox.
 - Several pads can play at the same time. Push BEAT < or > to change the beat
   while you hold a pad.
-- A Pad FX roll or echo is 2 seconds at most. Mix Two halves a longer beat, so
-  it stays on the beat.
+- A Pad FX echo is 2 seconds at most. Mix Two halves a longer beat, so it
+  stays on the beat.
 - Hold SHIFT and the BEAT FX ON/OFF button to play the Release FX. It starts
   as ECHO. VINYL BRAKE and BACKSPIN are on two Pad FX pads.
 - SPACE, CRUSH, PITCH, JET and GATE COMP are new Sound Color FX. You can
