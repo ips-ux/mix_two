@@ -48,6 +48,8 @@ Writing rules for this file (ASD-STE100):
 - SHIFT + headphones CUE taps the tempo of the deck. The BPM of the track
   does not change.
 - A BEAT JUMP pad sets the beat jump size on the screen.
+- The track plays on when you release the jog wheel during GRID ADJUST, GRID
+  SLIDE or a loop point adjust. Before, the track stayed held.
 - With 4 decks, SHIFT + crossfader starts only the deck that each side of the
   DDJ-800 controls.
 - With 4 decks, the TRIM and EQ knobs of deck 1 and 2 no longer move those
