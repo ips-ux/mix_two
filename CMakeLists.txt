@@ -1299,6 +1299,7 @@ add_library(
   src/effects/backends/builtin/bitcrushereffect.cpp
   src/effects/backends/builtin/builtinbackend.cpp
   src/effects/backends/builtin/distortioneffect.cpp
+  src/effects/backends/builtin/djmeqeffect.cpp
   src/effects/backends/builtin/beatfxdelayeffect.cpp
   src/effects/backends/builtin/beatfxechoeffect.cpp
   src/effects/backends/builtin/colorfxdubechoeffect.cpp
@@ -3107,6 +3108,7 @@ if(BUILD_TESTING)
     src/test/directorydaotest.cpp
     src/test/duration_test.cpp
     src/test/durationutiltest.cpp
+    src/test/djmeqeffect_test.cpp
     #TODO: write useful tests for refactored effects system
     #src/test/effectchainslottest.cpp
     src/test/enginebufferscalehalfbandlagrange_test.cpp

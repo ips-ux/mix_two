@@ -7,7 +7,7 @@
 #include <QMessageBox>
 #include <QSet>
 
-#include "effects/backends/builtin/biquadfullkilleqeffect.h"
+#include "effects/backends/builtin/djmeqeffect.h"
 #include "effects/backends/builtin/filtereffect.h"
 #include "effects/backends/effectmanifest.h"
 #include "effects/effectchain.h"
@@ -777,8 +777,11 @@ EffectChainPresetPointer EffectChainPresetManager::createEmptyNamelessChainPrese
 }
 
 EffectManifestPointer EffectChainPresetManager::getDefaultEqEffect() {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: a new profile gets the DJM-900NXS2 EQ. A saved EQ stays.
+    // End of AI-generated text.
     EffectManifestPointer pDefaultEqEffect = m_pBackendManager->getManifest(
-            BiquadFullKillEQEffect::getId(), EffectBackendType::BuiltIn);
+            DjmEqEffect::getId(), EffectBackendType::BuiltIn);
     DEBUG_ASSERT(!pDefaultEqEffect.isNull());
     return pDefaultEqEffect;
 }

@@ -68,6 +68,50 @@ class EqualizerUtil {
         killHigh->setRange(0, 0, 1);
     }
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: the parameters of the DJM-900NXS2 EQ and ISOLATOR. The ids and
+    // their order are the same as above, so that parameter1..3 stay low, mid
+    // and high. The value is the knob position (0..1, 0.5 is 0 dB); the
+    // effect makes the gain from it.
+    static void createDjmParameters(EffectManifest* pManifest) {
+        const auto addBand = [pManifest](const QString& id,
+                                     const QString& name,
+                                     const QString& description) {
+            EffectManifestParameterPointer band = pManifest->addParameter();
+            band->setId(id);
+            band->setName(name);
+            band->setDescription(description);
+            band->setValueScaler(EffectManifestParameter::ValueScaler::Linear);
+            band->setUnitsHint(EffectManifestParameter::UnitsHint::Unknown);
+            band->setNeutralPointOnScale(0.5);
+            band->setRange(0, 0.5, 1.0);
+        };
+        const auto addKill = [pManifest](const QString& id,
+                                     const QString& name,
+                                     const QString& description) {
+            EffectManifestParameterPointer kill = pManifest->addParameter();
+            kill->setId(id);
+            kill->setName(name);
+            kill->setDescription(description);
+            kill->setValueScaler(EffectManifestParameter::ValueScaler::Toggle);
+            kill->setUnitsHint(EffectManifestParameter::UnitsHint::Unknown);
+            kill->setRange(0, 0, 1);
+        };
+        addBand(QStringLiteral("low"), QObject::tr("Low"), QObject::tr("Gain for Low Filter"));
+        addKill(QStringLiteral("killLow"),
+                QObject::tr("Kill Low"),
+                QObject::tr("Kill the Low Filter"));
+        addBand(QStringLiteral("mid"), QObject::tr("Mid"), QObject::tr("Gain for Mid Filter"));
+        addKill(QStringLiteral("killMid"),
+                QObject::tr("Kill Mid"),
+                QObject::tr("Kill the Mid Filter"));
+        addBand(QStringLiteral("high"), QObject::tr("High"), QObject::tr("Gain for High Filter"));
+        addKill(QStringLiteral("killHigh"),
+                QObject::tr("Kill High"),
+                QObject::tr("Kill the High Filter"));
+    }
+    // End of AI-generated text.
+
     static QString adjustFrequencyShelvesTip() {
         return QObject::tr(
                 "To adjust frequency shelves, go to Preferences -> Mixer.");

@@ -11,6 +11,7 @@
 #include <QStringList>
 #include <QTemporaryDir>
 
+#include "effects/backends/effectmanifest.h"
 #include "effects/backends/effectsbackendmanager.h"
 #include "effects/presets/effectchainpreset.h"
 #include "effects/presets/effectxmlelements.h"
@@ -231,6 +232,44 @@ TEST_F(EffectChainPresetManagerTest, EachPresetHasItsOwnFile) {
         ASSERT_TRUE(presetXml.setContent(&file));
         EXPECT_EQ(name, EffectChainPreset(presetXml.documentElement()).name());
     }
+}
+
+// A new profile (nothing saved) gets the DJM-900NXS2 EQ.
+TEST_F(EffectChainPresetManagerTest, NewProfileGetsTheDjmEq) {
+    EffectChainPresetManager manager(m_pProfileConfig, m_pBackendManager);
+    const EffectsXmlData data = manager.readEffectsXml(QDomDocument(), kDecks);
+    const auto pEq = data.eqEffectManifests.value(kDecks.first());
+    ASSERT_FALSE(pEq.isNull());
+    EXPECT_EQ(QStringLiteral("org.mixtwo.eq.djm900nxs2"), pEq->id());
+}
+
+// An EQ that the DJ chose stays, also "no EQ".
+TEST_F(EffectChainPresetManagerTest, SavedEqStays) {
+    const auto pSaved = m_pBackendManager->getManifest(
+            QStringLiteral("org.mixxx.effects.bessel8lvmixeq"), EffectBackendType::BuiltIn);
+    ASSERT_FALSE(pSaved.isNull());
+    const QStringList decks = {QStringLiteral("[Channel1]"), QStringLiteral("[Channel2]")};
+    QDomDocument doc;
+    QDomElement root = doc.createElement(QStringLiteral("MixxxEffects"));
+    doc.appendChild(root);
+    QDomElement eqs = doc.createElement(EffectXml::kEqualizerEffects);
+    root.appendChild(eqs);
+    QDomElement first = doc.createElement(EffectXml::kEffectId);
+    first.setAttribute(QStringLiteral("group"), decks.at(0));
+    first.appendChild(doc.createTextNode(pSaved->uniqueId()));
+    eqs.appendChild(first);
+    QDomElement second = doc.createElement(EffectXml::kEffectId);
+    second.setAttribute(QStringLiteral("group"), decks.at(1));
+    second.appendChild(doc.createTextNode(QStringLiteral("---")));
+    eqs.appendChild(second);
+
+    EffectChainPresetManager manager(m_pProfileConfig, m_pBackendManager);
+    const EffectsXmlData data = manager.readEffectsXml(doc, decks);
+    const auto pFirst = data.eqEffectManifests.value(decks.at(0));
+    ASSERT_FALSE(pFirst.isNull());
+    EXPECT_EQ(pSaved->id(), pFirst->id());
+    ASSERT_TRUE(data.eqEffectManifests.contains(decks.at(1)));
+    EXPECT_TRUE(data.eqEffectManifests.value(decks.at(1)).isNull());
 }
 
 } // namespace

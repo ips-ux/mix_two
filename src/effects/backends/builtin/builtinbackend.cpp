@@ -5,6 +5,7 @@
 #include "effects/backends/builtin/bessel4lvmixeqeffect.h"
 #include "effects/backends/builtin/bessel8lvmixeqeffect.h"
 #include "effects/backends/builtin/biquadfullkilleqeffect.h"
+#include "effects/backends/builtin/djmeqeffect.h"
 #include "effects/backends/builtin/bitcrushereffect.h"
 #include "effects/backends/builtin/filtereffect.h"
 #include "effects/backends/builtin/flangereffect.h"
@@ -60,6 +61,11 @@ BuiltInBackend::BuiltInBackend() {
     registerEffect<LinkwitzRiley8EQEffect>();
     registerEffect<ThreeBandBiquadEQEffect>();
     registerEffect<BiquadFullKillEQEffect>();
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: the DJM-900NXS2 EQ and ISOLATOR.
+    // End of AI-generated text.
+    registerEffect<DjmEqEffect>();
+    registerEffect<DjmIsolatorEffect>();
     // Compensations EQs
     registerEffect<GraphicEQEffect>();
     registerEffect<ParametricEQEffect>();
