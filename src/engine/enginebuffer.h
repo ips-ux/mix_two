@@ -497,6 +497,9 @@ class EngineBuffer : public EngineObject {
     double m_vinylRampFactor = 1.0;
     bool m_vinylPlayOld = false;
     bool m_vinylRampOld = false;
+    // Mix Two: the previous buffer ran a start ramp (a synced follower does
+    // not report it as a scratch, so sync does not jump it into phase after).
+    bool m_vinylStartOld = false;
     // End of AI-generated text.
 
     // Track samples are always given assuming a stereo track

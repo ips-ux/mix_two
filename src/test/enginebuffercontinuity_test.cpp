@@ -219,6 +219,91 @@ TEST_F(EngineBufferContinuityTest, KeylockOnAndOffHaveNoStep) {
     EXPECT_LT(maxStep(3), bound);
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// Mix Two: the vinyl brake and start ([ChannelN],vinyl_brake_time and
+// vinyl_start_time). A ramp only lowers the speed, so the steady bound at
+// full speed holds for every buffer of it.
+TEST_F(EngineBufferContinuityTest, ABrakeAndItsEndHaveNoStep) {
+    set("vinyl_brake_time", 0.3);
+    const double bound = playAndCalibrate();
+    set("play", 0.0);
+    EXPECT_LT(maxStep(40), bound); // 26 buffers of brake, then the stop
+    EXPECT_LT(maxStep(5), bound);
+}
+
+TEST_F(EngineBufferContinuityTest, AStartRampHasNoStep) {
+    set("vinyl_start_time", 0.3);
+    const double bound = playAndCalibrate();
+    set("play", 0.0);
+    maxStep(10);
+    set("play", 1.0);
+    EXPECT_LT(maxStep(40), bound);
+}
+
+TEST_F(EngineBufferContinuityTest, RampsWithKeylockHaveNoStep) {
+    // A ramp runs on the vinyl scaler; key lock takes over after a start
+    // ramp and hands over at the start of a brake.
+    set("rate", 0.5);
+    set("keylock", 1.0);
+    set("vinyl_brake_time", 0.3);
+    set("vinyl_start_time", 0.3);
+    const double bound = playAndCalibrate();
+    set("play", 0.0);
+    EXPECT_LT(maxStep(40), bound);
+    set("play", 1.0);
+    EXPECT_LT(maxStep(40), bound);
+}
+
+TEST_F(EngineBufferContinuityTest, CueDuringABrakeHasNoStep) {
+    set("vinyl_brake_time", 2.0);
+    const double bound = playAndCalibrate();
+    set("play", 0.0);
+    maxStep(10);
+    m_pChannel1->getEngineBuffer()->queueNewPlaypos(
+            mixxx::audio::FramePos(1037.0), EngineBuffer::SEEK_EXACT);
+    EXPECT_LT(maxStep(5), bound);
+    EXPECT_DOUBLE_EQ(1037.0, pos());
+}
+
+TEST_F(EngineBufferContinuityTest, HotCueDuringABrakeHasNoStep) {
+    set("vinyl_brake_time", 2.0);
+    const double bound = playAndCalibrate();
+    set("play", 0.0);
+    maxStep(10);
+    m_pChannel1->getEngineBuffer()->queueNewPlaypos(
+            mixxx::audio::FramePos(1037.0), EngineBuffer::SEEK_EXACT);
+    set("play", 1.0);
+    EXPECT_LT(maxStep(5), bound);
+}
+
+TEST_F(EngineBufferContinuityTest, PlayDuringABrakeHasNoStep) {
+    set("vinyl_brake_time", 2.0);
+    const double bound = playAndCalibrate();
+    set("play", 0.0);
+    maxStep(30);
+    set("play", 1.0);
+    EXPECT_LT(maxStep(5), bound);
+}
+
+TEST_F(EngineBufferContinuityTest, ABrakeInsideALoopStaysInTheLoop) {
+    set("vinyl_brake_time", 1.0);
+    const double bound = playAndCalibrate();
+    const double start = std::floor(pos()) - 100.0;
+    const double length = 10007.0;
+    set("loop_start_position", start * 2.0);
+    set("loop_end_position", (start + length) * 2.0);
+    set("reloop_toggle", 1.0);
+    set("reloop_toggle", 0.0);
+    maxStep(2);
+    set("play", 0.0);
+    for (int i = 0; i < 100; ++i) {
+        EXPECT_LT(processStep(), bound) << "buffer " << i;
+        EXPECT_GE(pos(), start - 1.0);
+        EXPECT_LT(pos(), start + length + 1.0);
+    }
+}
+// End of AI-generated text.
+
 TEST_F(EngineBufferContinuityTest, ScratchAlgorithmChangeHasNoStep) {
     const ConfigKey algorithm(QStringLiteral("[App]"), QStringLiteral("scratch_algorithm"));
     const double bound = playAndCalibrate();

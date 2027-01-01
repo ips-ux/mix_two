@@ -1052,6 +1052,7 @@ void EngineBuffer::processTrackLocked(
     }
     const bool vinylRamp = m_vinylRamp != VinylRamp::None;
     m_vinylRampOld = vinylRamp;
+    m_vinylStartOld = m_vinylRamp == VinylRamp::Start;
     // End of AI-generated text.
 
     // AI-generated (Claude Code). Start of AI-generated text.
@@ -1710,8 +1711,13 @@ void EngineBuffer::postProcess(const std::size_t bufferSize) {
     if (localBpm.isValid()) {
         m_pSyncControl->setLocalBpm(localBpm);
         // Mix Two: a deck in a vinyl brake or start reports like a
-        // scratching one, so that followers keep their tempo.
-        m_pSyncControl->reportPlayerSpeed(m_speed_old, m_scratching_old || m_vinylRampOld);
+        // scratching one, so that followers keep their tempo. A synced
+        // follower's start ramp is not reported: the end of a reported
+        // scratch jumps the follower into phase, and the start ramp should
+        // catch up smoothly instead.
+        const bool vinylRampAsScratch =
+                m_vinylRampOld && !(m_vinylStartOld && isFollower(mode));
+        m_pSyncControl->reportPlayerSpeed(m_speed_old, m_scratching_old || vinylRampAsScratch);
         if (isLeader(mode)) {
             m_pEngineSync->notifyBeatDistanceChanged(m_pSyncControl, beatDistance);
         } else if (isFollower(mode)) {

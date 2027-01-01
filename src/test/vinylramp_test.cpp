@@ -4,15 +4,19 @@
 #include <QFile>
 #include <QTemporaryDir>
 #include <QTest>
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <vector>
 
 #include "control/controlobject.h"
 #include "engine/channels/enginedeck.h"
 #include "engine/enginebuffer.h"
 #include "engine/sync/enginesync.h"
+#include "engine/sync/syncable.h"
 #include "mixer/basetrackplayer.h"
 #include "test/mockedenginebackendtest.h"
 #include "test/signalpathtest.h"
@@ -243,6 +247,165 @@ TEST_F(VinylRampTest, ABrakingLeaderDoesNotSlowItsFollower) {
     }
     EXPECT_NEAR(128.0, ControlObject::get(ConfigKey(m_sGroup2, "bpm")), 1e-6);
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+TEST_F(VinylRampTest, ABrakeStopsAtTheTrackEnd) {
+    set("vinyl_brake_time", 3.0);
+    const double end = get("track_samples") / 2.0;
+    m_pChannel1->getEngineBuffer()->queueNewPlaypos(
+            mixxx::audio::FramePos(end - 0.2 * 44100.0), EngineBuffer::SEEK_EXACT);
+    set("play", 1.0);
+    process(5);
+    set("play", 0.0);
+    process(300); // longer than the brake
+    EXPECT_LE(pos(), end + kFrames);
+    EXPECT_DOUBLE_EQ(0.0, step());
+    EXPECT_DOUBLE_EQ(0.0, get("play"));
+    // A new PLAY and PAUSE at the end act as without a brake.
+    m_pChannel1->getEngineBuffer()->queueNewPlaypos(
+            mixxx::audio::FramePos(1000.0), EngineBuffer::SEEK_EXACT);
+    process(1);
+    set("play", 1.0);
+    EXPECT_DOUBLE_EQ(kFrames, step());
+}
+
+TEST_F(VinylRampTest, ABrakeInReverseSlowsTheReversePlay) {
+    set("vinyl_brake_time", 0.5);
+    m_pChannel1->getEngineBuffer()->queueNewPlaypos(
+            mixxx::audio::FramePos(200000.0), EngineBuffer::SEEK_EXACT);
+    set("reverse", 1.0);
+    set("play", 1.0);
+    process(10);
+    EXPECT_DOUBLE_EQ(-kFrames, step());
+    const double start = pos();
+    set("play", 0.0);
+    double last = -kFrames;
+    for (int i = 0; i < 60; ++i) {
+        const double moved = step();
+        EXPECT_LE(moved, 0.0);
+        EXPECT_GE(moved, last - 1e-9) << "the reverse brake only slows down";
+        last = moved;
+    }
+    // A linear stop over 0.5 s covers a quarter second of track, backwards.
+    EXPECT_NEAR(-0.25 * 44100.0, pos() - start, 0.01 * 44100.0);
+}
+
+/// Sync with a brake or start: which deck leads, and the followers' tempo.
+class VinylRampSyncTest : public VinylRampTest {
+  protected:
+    void SetUp() override {
+        VinylRampTest::SetUp();
+        for (const auto& pTrack : {m_pTrack1, m_pTrack2, m_pTrack3}) {
+            pTrack->trySetBeats(mixxx::Beats::fromConstTempo(pTrack->getSampleRate(),
+                    mixxx::audio::kStartFramePos,
+                    mixxx::Bpm(128)));
+        }
+    }
+    QString leader() const {
+        for (const QString& group : {m_sGroup1, m_sGroup2, m_sGroup3, m_sInternalClockGroup}) {
+            if (ControlObject::get(ConfigKey(group, "sync_leader")) > 0.0) {
+                return group;
+            }
+        }
+        return QStringLiteral("none");
+    }
+    double advance(EngineDeck* pChannel, double* pLast) const {
+        const double now = pChannel->getEngineBuffer()->getPlayPos().value();
+        const double moved = now - *pLast;
+        *pLast = now;
+        return moved;
+    }
+    /// The follower's beat distance minus the leader's, in -0.5 .. 0.5.
+    double phaseOffset(const QString& follower, const QString& leaderGroup) const {
+        double d = ControlObject::get(ConfigKey(follower, "beat_distance")) -
+                ControlObject::get(ConfigKey(leaderGroup, "beat_distance"));
+        d -= std::round(d);
+        return d;
+    }
+    /// Deck 1 leads by itself (sync on all playing decks, no explicit
+    /// leader), then brakes. Checks the other decks hold their tempo.
+    void brakeTheLeader(const std::vector<QString>& others) {
+        ControlObject::set(ConfigKey(m_sGroup1, "vinyl_brake_time"), 1.0);
+        ControlObject::set(ConfigKey(m_sGroup1, "sync_enabled"), 1.0);
+        ControlObject::set(ConfigKey(m_sGroup1, "play"), 1.0);
+        process(5);
+        for (const QString& group : others) {
+            ControlObject::set(ConfigKey(group, "sync_enabled"), 1.0);
+            ControlObject::set(ConfigKey(group, "play"), 1.0);
+        }
+        process(20);
+        const QString before = leader();
+        ControlObject::set(ConfigKey(m_sGroup1, "play"), 0.0);
+        std::vector<double> last;
+        for (const QString& group : others) {
+            last.push_back(group == m_sGroup2
+                            ? m_pChannel2->getEngineBuffer()->getPlayPos().value()
+                            : m_pChannel3->getEngineBuffer()->getPlayPos().value());
+        }
+        QString during;
+        for (int i = 0; i < 120; ++i) { // the brake lasts 86 buffers
+            ProcessBuffer();
+            if (i == 10) {
+                during = leader();
+            }
+            for (std::size_t k = 0; k < others.size(); ++k) {
+                EngineDeck* pChannel = others[k] == m_sGroup2 ? m_pChannel2 : m_pChannel3;
+                EXPECT_NEAR(kFrames, advance(pChannel, &last[k]), 1.0)
+                        << others[k].toStdString() << " buffer " << i;
+            }
+        }
+        for (const QString& group : others) {
+            EXPECT_NEAR(128.0, ControlObject::get(ConfigKey(group, "bpm")), 1e-6);
+        }
+        std::printf("VINYLSYNC others %d: leader before %s, during %s, after %s\n",
+                static_cast<int>(others.size()),
+                qPrintable(before),
+                qPrintable(during),
+                qPrintable(leader()));
+        std::fflush(stdout);
+        // The leader changes with PLAY, at once, as without a brake.
+        EXPECT_NE(m_sGroup1, during);
+        EXPECT_EQ(during, leader());
+    }
+};
+
+TEST_F(VinylRampSyncTest, ABrakingLeaderHandsOverAtOnceToOneDeck) {
+    brakeTheLeader({m_sGroup2});
+}
+
+TEST_F(VinylRampSyncTest, ABrakingLeaderHandsOverAtOnceWithTwoDecks) {
+    brakeTheLeader({m_sGroup2, m_sGroup3});
+}
+
+TEST_F(VinylRampSyncTest, AFollowerStartRampCatchesUpWithoutAJump) {
+    ControlObject::set(ConfigKey(m_sGroup2, "sync_leader"), 1.0);
+    ControlObject::set(ConfigKey(m_sGroup2, "play"), 1.0);
+    ControlObject::set(ConfigKey(m_sGroup1, "vinyl_start_time"), 0.5);
+    ControlObject::set(ConfigKey(m_sGroup1, "sync_enabled"), 1.0);
+    process(20);
+    ControlObject::set(ConfigKey(m_sGroup1, "play"), 1.0);
+    ProcessBuffer(); // PLAY: the phase seek of sync, then the ramp
+    double last = pos();
+    double maxMove = 0.0;
+    for (int i = 0; i < 700; ++i) { // 8 s
+        const double moved = step();
+        EXPECT_GE(moved, 0.0) << "buffer " << i;
+        maxMove = std::max(maxMove, moved);
+        last = pos();
+    }
+    Q_UNUSED(last);
+    std::printf("VINYLSYNC follower start ramp: largest buffer move %.1f frames, "
+                "final phase offset %.4f beat\n",
+            maxMove,
+            phaseOffset(m_sGroup1, m_sGroup2));
+    std::fflush(stdout);
+    // No jump: the catch-up never plays more than 10 % fast.
+    EXPECT_LT(maxMove, 1.1 * kFrames);
+    // And it ends in phase.
+    EXPECT_NEAR(0.0, phaseOffset(m_sGroup1, m_sGroup2), 0.01);
+    EXPECT_NEAR(128.0, ControlObject::get(ConfigKey(m_sGroup1, "bpm")), 1e-6);
+}
+// End of AI-generated text.
 
 /// Times 0 must render exactly what Mix Two rendered before the vinyl ramp
 /// existed: the hash of a play, pause, play sequence through the real engine.
