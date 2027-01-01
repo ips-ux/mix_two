@@ -1056,7 +1056,11 @@ PioneerDDJ800.initDeck = function(deck) {
     PioneerDDJ800.bindHiRes(cc, 0x13, function(value) { PioneerDDJ800.setStrip(deck, "fader", value); });
     toggleButton(0x54, "pfl");
     PioneerDDJ800.connectLed(group, "pfl", note, 0x54);
-    pushButton(0x68, "bpm_tap");
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // SHIFT + CUE: tap the tempo of this deck (manual p.29). The BPM of the
+    // track stays as analysed.
+    pushButton(0x68, "tempo_tap");
+    // End of AI-generated text.
     PioneerDDJ800.connect(group, "vu_meter", function(value) {
         midi.sendShortMsg(cc, 0x02, Math.round(value * 0x7F));
     });

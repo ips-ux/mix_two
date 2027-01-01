@@ -1214,6 +1214,23 @@ check("instant double checks leave both sides at 0", values["[Skin],left_deck_al
 }
 // End of AI-generated text.
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// SHIFT + headphones CUE taps the tempo of the deck (manual p.29). It must
+// not change the BPM of the track (bpm_tap).
+{
+    n = sets.length;
+    send(0x90, 0x68, 0x7F);
+    send(0x90, 0x68, 0x00);
+    check("SHIFT + CUE (0x68) -> tempo_tap 1 then 0",
+            did(n, "[Channel1]", "tempo_tap", 1) && values["[Channel1],tempo_tap"] === 0);
+    check("SHIFT + CUE never writes bpm_tap", !did(n, "[Channel1]", "bpm_tap"));
+    n = sets.length;
+    send(0x91, 0x68, 0x7F);
+    check("SHIFT + CUE on deck 2 -> [Channel2] tempo_tap", did(n, "[Channel2]", "tempo_tap", 1) && !did(n, "[Channel1]", "tempo_tap"));
+    send(0x91, 0x68, 0x00);
+}
+// End of AI-generated text.
+
 // Every bound handler runs without throwing (press and release).
 let thrown = 0;
 for (const k of Object.keys(handlers)) {
