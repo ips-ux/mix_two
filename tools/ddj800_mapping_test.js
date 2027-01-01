@@ -86,6 +86,40 @@ const near = (a, b) => Math.abs(a - b) < 0.001;
 const setsSince = n => sets.slice(n);
 const did = (from, g, k, v) => setsSince(from).some(s => s[0] === g && s[1] === k && (v === undefined || s[2] === v));
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// Mixer strip of decks 1 and 2 with 4 decks: each knob drives its control
+// at once (no side change yet, so no pickup). The crossfader is global.
+{
+    const eq = d => "[EqualizerRack1_[Channel" + d + "]_Effect1]";
+    const cfx = d => "[QuickEffectRack1_[Channel" + d + "]]";
+    const from = sets.length;
+    cc14(0xB0, 0x04, 0.25);
+    check("mixer: deck 1 TRIM -> [Channel1] pregain", near(params["[Channel1],pregain"], 0.25));
+    cc14(0xB0, 0x07, 0.6);
+    check("mixer: deck 1 EQ HI -> parameter3", near(params[eq(1) + ",parameter3"], 0.6));
+    cc14(0xB0, 0x0B, 0.4);
+    check("mixer: deck 1 EQ MID -> parameter2", near(params[eq(1) + ",parameter2"], 0.4));
+    cc14(0xB1, 0x0F, 0.75);
+    check("mixer: deck 2 EQ LOW -> parameter1", near(params[eq(2) + ",parameter1"], 0.75));
+    cc14(0xB0, 0x13, 0.8);
+    check("mixer: deck 1 fader -> [Channel1] volume", near(params["[Channel1],volume"], 0.8));
+    cc14(0xB1, 0x13, 0.3);
+    check("mixer: deck 2 fader -> [Channel2] volume", near(params["[Channel2],volume"], 0.3));
+    cc14(0xB6, 0x17, 0.3);
+    check("mixer: COLOR 1 -> [QuickEffectRack1_[Channel1]] super1", near(params[cfx(1) + ",super1"], 0.3));
+    cc14(0xB6, 0x18, 0.7);
+    check("mixer: COLOR 2 -> [QuickEffectRack1_[Channel2]] super1", near(params[cfx(2) + ",super1"], 0.7));
+    cc14(0xB6, 0x1F, 0.9);
+    check("mixer: crossfader -> [Master] crossfader", near(params["[Master],crossfader"], 0.9));
+    check("mixer: strip messages of decks 1 and 2 do not move a side", !did(from, "[Skin]", "left_deck_alt") && !did(from, "[Skin]", "right_deck_alt"));
+    // With 4 decks channel 3 is deck 3. A copy of deck 1's TRIM on channel 3
+    // moves deck 3 only.
+    cc14(0xB2, 0x04, 0.55);
+    check("mixer: 4 decks, channel 3 TRIM moves [Channel3], not [Channel1]",
+            near(params["[Channel3],pregain"], 0.55) && near(params["[Channel1],pregain"], 0.25));
+}
+// End of AI-generated text.
+
 // Beat Loop mode: pad 5 (4 beats at scale 1) toggles a 4-beat loop.
 let n = sets.length;
 send(0x97, 0x64, 0x7F);
@@ -428,6 +462,18 @@ params["[Channel2],volume"] = 0.2;
 send(0x91, 0x0B, 0x7F);
 cc14(0xB1, 0x13, 0.98);
 check("2 decks: fader acts at once, no pickup", near(params["[Channel2],volume"], 0.98));
+// AI-generated (Claude Code). Start of AI-generated text.
+cc14(0xB0, 0x04, 0.35);
+check("2 decks: deck 1 TRIM -> [Channel1] pregain", near(params["[Channel1],pregain"], 0.35));
+cc14(0xB1, 0x0B, 0.45);
+check("2 decks: deck 2 EQ MID -> parameter2", near(params["[EqualizerRack1_[Channel2]_Effect1],parameter2"], 0.45));
+cc14(0xB6, 0x18, 0.65);
+check("2 decks: COLOR 2 -> super1", near(params["[QuickEffectRack1_[Channel2]],super1"], 0.65));
+cc14(0xB6, 0x1F, 0.1);
+check("2 decks: crossfader -> [Master] crossfader", near(params["[Master],crossfader"], 0.1));
+check("2 decks: channel 3 TRIM has no handler, so a copy of deck 1 does nothing",
+        !(handlers[0xB2 * 0x80 + 0x04] || []).length && !(handlers[0xB2 * 0x80 + 0x24] || []).length);
+// End of AI-generated text.
 values["[App],num_decks"] = 4;
 for (const k of Object.keys(handlers)) delete handlers[k];
 P.init("DDJ-800", false);
