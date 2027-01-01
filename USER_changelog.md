@@ -22,6 +22,22 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Beat FX: no clicks, no hard clip, steady rolls
+
+- The Beat FX do not click when you switch them on or off, or when you push
+  BEAT < or BEAT >.
+- ECHO, LOW CUT ECHO, DELAY, PING PONG and MT DELAY crossfade to the new beat
+  time. FLANGER and PHASER glide to the new sweep position.
+- Loud echoes bend softly and do not distort. MOBIUS does not clip loud music.
+- FLANGER, PHASER and ENIGMA JET at full LEVEL/DEPTH are as loud as the
+  original sound. Before, they were quieter.
+- SLIP ROLL keeps its loop when the tempo changes a little, for example with
+  SYNC on. It records again only when you push a BEAT button.
+- PITCH has no silent gap when it comes on. At LEVEL/DEPTH MIN it is the
+  original sound.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### DDJ-800: SLIP and pad lights, tempo tap, fader start with 4 decks
 
 - The SLIP button flashes while the track plays on in the background. This
