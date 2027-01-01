@@ -986,7 +986,9 @@ check("instant double checks leave both sides at 0", values["[Skin],left_deck_al
 // BEAT FX ON/OFF flashes while the effect is on (manual p.65).
 {
     const fxLeds = from => leds.slice(from).filter(l => l[0] === 0x94 && l[1] === 0x47).map(l => l[2]);
-    const live = () => Object.values(timers).filter(tm => !tm.oneShot && tm.ms === P.beatFxFlashMs);
+    const live = () => Object.entries(timers)
+        .filter(([id, tm]) => Number(id) !== P.blinkTimer && !tm.oneShot && tm.ms === P.beatFxFlashMs)
+        .map(entry => entry[1]);
     check("beat fx flash: half period is 250 ms", P.beatFxFlashMs === 250);
     engine.setValue(fxSlot, "enabled", 0);
     let l = leds.length;
@@ -1083,6 +1085,57 @@ check("instant double checks leave both sides at 0", values["[Skin],left_deck_al
 }
 // End of AI-generated text.
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// SLIP LED (manual p.58): lit while slip is on, flashing while the track
+// plays on in the background (loop or roll, reverse, scratch).
+{
+    const g = "[Channel1]";
+    const slipLeds = from => leds.slice(from).filter(m => m[0] === 0x90 && m[1] === 0x40).map(m => m[2]);
+    const lastSlip = () => { const a = slipLeds(0); return a[a.length - 1]; };
+    const slipBlinks = () => !!(P.blinkingLeds || {})[0x90 * 0x80 + 0x40];
+    for (const k of ["loop_enabled", "reverseroll", "reverse", "slip_enabled"]) {
+        engine.setValue(g, k, 0);
+    }
+    P.decks[0].vinylMode = true;
+    check("blink timer: none when nothing flashes", P.blinkCount === 0 && P.blinkTimer === 0);
+    engine.setValue(g, "slip_enabled", 1);
+    check("slip LED: steady with slip on and no loop", lastSlip() === P.LED_ON && !slipBlinks());
+    engine.setValue(g, "loop_enabled", 1);
+    check("slip LED: flashes in a loop with slip on",
+            slipBlinks() && lastSlip() === P.LED_ON && !!timers[P.blinkTimer] && timers[P.blinkTimer].ms === P.blinkMs);
+    const l = leds.length;
+    if (timers[P.blinkTimer]) {
+        timers[P.blinkTimer].cb();
+        timers[P.blinkTimer].cb();
+    }
+    check("slip LED: the blink timer sends off, then on", JSON.stringify(slipLeds(l)) === JSON.stringify([P.LED_OFF, P.LED_ON]));
+    engine.setValue(g, "loop_enabled", 0);
+    check("slip LED: steady again when the loop ends", lastSlip() === P.LED_ON && !slipBlinks());
+    check("blink timer: stopped when nothing flashes", P.blinkTimer === 0 && P.blinkCount === 0);
+    engine.setValue(g, "reverseroll", 1);
+    check("slip LED: flashes in reverse roll", slipBlinks());
+    engine.setValue(g, "reverseroll", 0);
+    engine.setValue(g, "reverse", 1);
+    check("slip LED: flashes in reverse", slipBlinks());
+    engine.setValue(g, "reverse", 0);
+    send(0x90, 0x36, 0x7F);
+    check("slip LED: flashes while the jog is touched in vinyl mode", slipBlinks());
+    send(0x90, 0x36, 0x00);
+    check("slip LED: steady after the jog is released", !slipBlinks() && lastSlip() === P.LED_ON);
+    P.decks[0].vinylMode = false;
+    send(0x90, 0x36, 0x7F);
+    check("slip LED: a jog touch in CDJ mode does not flash", !slipBlinks());
+    send(0x90, 0x36, 0x00);
+    P.decks[0].vinylMode = true;
+    engine.setValue(g, "loop_enabled", 1);
+    engine.setValue(g, "slip_enabled", 0);
+    check("slip LED: off with slip off, also in a loop", lastSlip() === P.LED_OFF && !slipBlinks() && P.blinkTimer === 0);
+    const state = leds.filter(m => m[0] === 0x9F && m[1] === 0x24).pop();
+    check("slip: the slip state note 9F 24 still follows slip_enabled", !!state && state[2] === P.LED_OFF);
+    engine.setValue(g, "loop_enabled", 0);
+}
+// End of AI-generated text.
+
 // Every bound handler runs without throwing (press and release).
 let thrown = 0;
 for (const k of Object.keys(handlers)) {
@@ -1094,10 +1147,17 @@ for (const k of Object.keys(handlers)) {
 check("no handler throws (" + Object.keys(handlers).length + " bindings)", thrown === 0);
 engine.setValue(fxSlot, "enabled", 0);
 engine.setValue(fxSlot, "enabled", 1);
-const flashLive = () => Object.values(timers).filter(tm => !tm.oneShot && tm.ms === P.beatFxFlashMs).length;
+const flashLive = () => Object.entries(timers)
+    .filter(([id, tm]) => Number(id) !== P.blinkTimer && !tm.oneShot && tm.ms === P.beatFxFlashMs).length;
 const flashBefore = flashLive();
+// AI-generated (Claude Code). Start of AI-generated text.
+engine.setValue("[Channel1]", "slip_enabled", 1);
+engine.setValue("[Channel1]", "loop_enabled", 1);
+const blinkBefore = P.blinkTimer;
+// End of AI-generated text.
 try { P.shutdown(); check("shutdown runs", true); } catch (e) { check("shutdown runs: " + e.message, false); }
 check("beat fx flash: shutdown with the effect on stops the timer", flashBefore === 1 && flashLive() === 0);
+check("blink timer: shutdown with a flashing LED stops the timer", !!blinkBefore && !(blinkBefore in timers) && P.blinkTimer === 0);
 
 console.log(failures ? failures + " FAILED" : "ALL PASSED");
 process.exit(failures ? 1 : 0);

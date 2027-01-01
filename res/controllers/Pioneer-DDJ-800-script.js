@@ -300,10 +300,89 @@ PioneerDDJ800.bindHiRes = function(status, midinoMSB, onValue) {
     });
 };
 
-PioneerDDJ800.setLed = function(status, midino, on) {
+// AI-generated (Claude Code). Start of AI-generated text.
+// An LED state for setLed: the LED flashes. All flashing LEDs share one
+// timer, so they flash together. The timer runs only while an LED flashes.
+PioneerDDJ800.BLINK = "blink";
+// Half period of a flashing LED, in ms. The manual gives no rate; the same
+// as the BEAT FX ON/OFF button.
+PioneerDDJ800.blinkMs = 250;
+PioneerDDJ800.blinkTimer = 0;
+PioneerDDJ800.blinkPhase = true;
+PioneerDDJ800.blinkingLeds = {};
+PioneerDDJ800.blinkCount = 0;
+
+PioneerDDJ800.sendLed = function(status, midino, on) {
     midi.sendShortMsg(status, midino, on ? PioneerDDJ800.LED_ON : PioneerDDJ800.LED_OFF);
     PioneerDDJ800.usedLeds[status * 0x80 + midino] = true;
 };
+
+// on: true, false or PioneerDDJ800.BLINK.
+PioneerDDJ800.setLed = function(status, midino, on) {
+    const id = status * 0x80 + midino;
+    if (on === PioneerDDJ800.BLINK) {
+        if (PioneerDDJ800.blinkingLeds[id]) {
+            return;
+        }
+        if (!PioneerDDJ800.blinkCount) {
+            PioneerDDJ800.blinkPhase = true;
+        }
+        PioneerDDJ800.blinkingLeds[id] = true;
+        PioneerDDJ800.blinkCount++;
+        PioneerDDJ800.sendLed(status, midino, PioneerDDJ800.blinkPhase);
+    } else {
+        if (PioneerDDJ800.blinkingLeds[id]) {
+            delete PioneerDDJ800.blinkingLeds[id];
+            PioneerDDJ800.blinkCount--;
+        }
+        PioneerDDJ800.sendLed(status, midino, on);
+    }
+    PioneerDDJ800.updateBlinkTimer();
+};
+
+PioneerDDJ800.stopBlinkTimer = function() {
+    if (PioneerDDJ800.blinkTimer) {
+        engine.stopTimer(PioneerDDJ800.blinkTimer);
+        PioneerDDJ800.blinkTimer = 0;
+    }
+};
+
+PioneerDDJ800.updateBlinkTimer = function() {
+    if (!PioneerDDJ800.blinkCount) {
+        PioneerDDJ800.stopBlinkTimer();
+    } else if (!PioneerDDJ800.blinkTimer) {
+        PioneerDDJ800.blinkTimer = engine.beginTimer(PioneerDDJ800.blinkMs, PioneerDDJ800.blinkTick);
+    }
+};
+
+PioneerDDJ800.blinkTick = function() {
+    PioneerDDJ800.blinkPhase = !PioneerDDJ800.blinkPhase;
+    for (const id in PioneerDDJ800.blinkingLeds) {
+        PioneerDDJ800.sendLed(Math.floor(id / 0x80), id % 0x80, PioneerDDJ800.blinkPhase);
+    }
+};
+
+// The SLIP button (manual p.58) is lit while slip mode is on and flashes
+// while the track plays on in the background: slip is on and a loop or roll,
+// a reverse or a scratch moves the sound away from the background position.
+PioneerDDJ800.isSlipping = function(deck) {
+    const group = PioneerDDJ800.deckGroup(deck);
+    return engine.getValue(group, "loop_enabled") > 0
+        || engine.getValue(group, "reverseroll") > 0
+        || engine.getValue(group, "reverse") > 0
+        || PioneerDDJ800.decks[deck].scratching;
+};
+
+PioneerDDJ800.updateSlipLed = function(deck) {
+    const group = PioneerDDJ800.deckGroup(deck);
+    const note = PioneerDDJ800.STATUS.deckNote + deck;
+    let on = false;
+    if (engine.getValue(group, "slip_enabled") > 0) {
+        on = PioneerDDJ800.isSlipping(deck) ? PioneerDDJ800.BLINK : true;
+    }
+    PioneerDDJ800.setLed(note, 0x40, on);
+};
+// End of AI-generated text.
 
 PioneerDDJ800.connect = function(group, key, callback) {
     const connection = engine.makeConnection(group, key, callback);
@@ -368,6 +447,9 @@ PioneerDDJ800.init = function() {
     PioneerDDJ800.inputHandlers = [];
     PioneerDDJ800.connections = [];
     PioneerDDJ800.usedLeds = {};
+    PioneerDDJ800.stopBlinkTimer();
+    PioneerDDJ800.blinkingLeds = {};
+    PioneerDDJ800.blinkCount = 0;
 
     PioneerDDJ800.vinylModeDefault = PioneerDDJ800.getSetting("vinylModeDefault", true);
     PioneerDDJ800.jogResolution = PioneerDDJ800.getSetting("jogResolution", 6480);
@@ -409,6 +491,8 @@ PioneerDDJ800.init = function() {
             gridTicks: 0,
             lastLoadPress: 0,
             slipReverseTimer: 0,
+            // A touch on the jog top scratches the track (vinyl mode).
+            scratching: false,
             padFx2Held: {},
         });
     }
@@ -450,6 +534,7 @@ PioneerDDJ800.SYSEX_SEND_ALL = [0xF0, 0x00, 0x40, 0x05, 0x00, 0x00, 0x02, 0x09, 
 
 PioneerDDJ800.shutdown = function() {
     PioneerDDJ800.stopBeatFxFlash();
+    PioneerDDJ800.stopBlinkTimer();
     if (PioneerDDJ800.startReportTimer) {
         engine.stopTimer(PioneerDDJ800.startReportTimer);
         PioneerDDJ800.startReportTimer = 0;
@@ -902,10 +987,14 @@ PioneerDDJ800.initDeck = function(deck) {
 
     // Slip, reverse, vinyl
     toggleButton(0x40, "slip_enabled");
-    PioneerDDJ800.connectLed(group, "slip_enabled", note, 0x40);
     PioneerDDJ800.connect(group, "slip_enabled", function(value) {
         PioneerDDJ800.setLed(S.stateNote, 0x24 + deck, value > 0);
     });
+    // AI-generated (Claude Code). Start of AI-generated text.
+    for (const slipKey of ["slip_enabled", "loop_enabled", "reverseroll", "reverse"]) {
+        PioneerDDJ800.connect(group, slipKey, function() { PioneerDDJ800.updateSlipLed(deck); });
+    }
+    // End of AI-generated text.
     PioneerDDJ800.bind(note, 0x15, function(_channel, _control, value) {
         PioneerDDJ800.slipReverse(deck, value > 0);
     });
@@ -1112,6 +1201,12 @@ PioneerDDJ800.initJog = function(deck) {
         if (value === 0) {
             engine.scratchDisable(deck + 1);
             engine.setValue(group, "platter_touch", 0);
+            // AI-generated (Claude Code). Start of AI-generated text.
+            if (PioneerDDJ800.decks[deck].scratching) {
+                PioneerDDJ800.decks[deck].scratching = false;
+                PioneerDDJ800.updateSlipLed(deck);
+            }
+            // End of AI-generated text.
         }
     });
 };
@@ -1130,6 +1225,12 @@ PioneerDDJ800.jogTouch = function(deck, touched) {
         return;
     }
     const scratch = touched && state.vinylMode;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    if (state.scratching !== scratch) {
+        state.scratching = scratch;
+        PioneerDDJ800.updateSlipLed(deck);
+    }
+    // End of AI-generated text.
     if (PioneerDDJ800.usesPlatter()) {
         engine.scratchDisable(deck + 1);
         engine.setValue(group, "platter_touch", scratch ? 1 : 0);
