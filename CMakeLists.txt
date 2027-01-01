@@ -3300,6 +3300,7 @@ if(BUILD_TESTING)
     src/test/beatfxtiming_test.cpp
     src/test/beatfxselectslot_test.cpp
     src/test/beatfxloop_test.cpp
+    src/test/beatfxrender_test.cpp
     src/test/fxbpmtap_test.cpp
     src/test/beatfxvinylbrake_test.cpp
     src/test/visibleeffectslist_test.cpp
