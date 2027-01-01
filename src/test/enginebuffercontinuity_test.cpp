@@ -8,6 +8,7 @@
 #include <cmath>
 
 #include "control/controlobject.h"
+#include "engine/cachingreader/cachingreaderchunk.h"
 #include "engine/channels/enginedeck.h"
 #include "engine/enginebuffer.h"
 #include "test/signalpathtest.h"
@@ -114,22 +115,36 @@ class EngineBufferContinuityTest : public BaseSignalPathTest {
         return step;
     }
 
-    /// Plays and measures the steady tone; returns the bound for an event.
-    double playAndCalibrate() {
+    /// Starts the deck at the start of the track, with the track in the cache.
+    void playFromStart() {
         set("play", 1.0);
-        // The reader thread can be slower than this loop on a busy computer:
-        // wait for the first sound.
-        for (int i = 0; i < 500; ++i) {
-            double firstPeak = 0.0;
-            processStep(&firstPeak);
-            if (firstPeak > 0.01) {
-                break;
+        // The reader thread can be slower than this loop, which does not wait
+        // for a sound card: load the part of the track that the tests play.
+        constexpr int kPreloadChunks = 24; // 4.4 s
+        for (int chunk = 0; chunk < kPreloadChunks; ++chunk) {
+            bool loaded = false;
+            for (int i = 0; i < 2000 && !loaded; ++i) {
+                m_pChannel1->getEngineBuffer()->queueNewPlaypos(
+                        mixxx::audio::FramePos(chunk * CachingReaderChunk::kFrames + 1024.0),
+                        EngineBuffer::SEEK_EXACT);
+                processStep(); // has the end of the sound before the jump
+                double soundPeak = 0.0;
+                processStep(&soundPeak);
+                loaded = soundPeak > 0.01;
+                if (!loaded) {
+                    QThread::msleep(1);
+                }
             }
-            QThread::msleep(1);
+            EXPECT_TRUE(loaded) << "chunk " << chunk;
         }
         // The same track position on each computer.
         m_pChannel1->getEngineBuffer()->queueNewPlaypos(
                 mixxx::audio::kStartFramePos, EngineBuffer::SEEK_EXACT);
+    }
+
+    /// Plays and measures the steady tone; returns the bound for an event.
+    double playAndCalibrate() {
+        playFromStart();
         for (int i = 0; i < 20; ++i) {
             processStep();
         }
@@ -345,7 +360,7 @@ TEST_F(EngineBufferContinuityTest, SlowTempoLowersTheLevelByTheVinylSpeedGain) {
     };
     ControlObject::set(ConfigKey(QStringLiteral("[App]"), QStringLiteral("keylock_engine")), 0.0);
     set("keylock", 1.0);
-    set("play", 1.0);
+    playFromStart();
     rms(20);
     const double reference = rms(100); // 100 buffers: 512 whole periods
     const double rateRange = ControlObject::get(ConfigKey(m_sGroup1, "rateRange"));
