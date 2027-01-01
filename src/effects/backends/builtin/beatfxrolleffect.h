@@ -33,6 +33,7 @@ class BeatFxRollState : public EffectState {
         declicker.clear();
         lastRollLeft = lastRollRight = 0;
         jumped = false;
+        beatIndex = -1;
         // End of AI-generated text.
     }
 
@@ -49,6 +50,9 @@ class BeatFxRollState : public EffectState {
     CSAMPLE lastRollLeft;
     CSAMPLE lastRollRight;
     bool jumped;
+    // The BEAT step in use. Only a new step records again (SLIP ROLL); a
+    // tempo change only scales the loop.
+    int beatIndex;
     // End of AI-generated text.
 };
 

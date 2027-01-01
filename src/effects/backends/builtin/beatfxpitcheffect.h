@@ -22,6 +22,10 @@ class BeatFxPitchState : public EffectState {
 
     std::unique_ptr<RubberBand::RubberBandStretcher> pStretcher;
     mixxx::SampleBuffer planar[2];
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The share of the shifted sound in the output, 0..1.
+    double wetShare = 0;
+    // End of AI-generated text.
 };
 
 class BeatFxPitchEffect : public EffectProcessorImpl<BeatFxPitchState> {

@@ -64,9 +64,16 @@ void BeatFxRollEffect<Slip>::processChannel(BeatFxRollState* pState,
     if (enableState == EffectEnableState::Enabling) {
         pState->clear();
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // A new BEAT step records again (SLIP ROLL) or restarts a loop that is
+    // now too short (ROLL). A tempo change (the same step, a new frame
+    // count) only scales the loop, so sync nudges and the tempo fader do
+    // not restart the roll.
+    const int beatIndex = static_cast<int>(std::lround(m_pBeat->value()));
     if (pState->loopFrames == 0) {
         pState->loopFrames = wantFrames;
-    } else if (wantFrames != pState->loopFrames) {
+        pState->beatIndex = beatIndex;
+    } else if (beatIndex != pState->beatIndex) {
         if (Slip) {
             // SLIP ROLL: a new beat fraction records again.
             pState->recorded = 0;
@@ -77,7 +84,15 @@ void BeatFxRollEffect<Slip>::processChannel(BeatFxRollState* pState,
             pState->jumped = true;
         }
         pState->loopFrames = wantFrames;
+        pState->beatIndex = beatIndex;
+    } else if (wantFrames != pState->loopFrames) {
+        pState->loopFrames = wantFrames;
+        if (pState->position >= wantFrames) {
+            pState->position = 0;
+            pState->jumped = true;
+        }
     }
+    // End of AI-generated text.
 
     const auto depth = static_cast<CSAMPLE_GAIN>(m_pDepth->value());
     const RampingValue<CSAMPLE_GAIN> mix(pState->prevDepth, depth, engineParameters.framesPerBuffer());

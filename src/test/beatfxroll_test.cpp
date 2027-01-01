@@ -1,0 +1,114 @@
+// AI-generated (Claude Code). Start of AI-generated text.
+// Tests of the Mix Two BEAT FX SLIP ROLL and PITCH behaviour: SLIP ROLL
+// records again only on a new BEAT value, not when the tempo moves a
+// little (sync nudges, the tempo fader); PITCH has no silent gap when it
+// comes on, and at LEVEL/DEPTH 0 it is the original sound.
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+#include "effects/backends/builtin/beatfxrolleffect.h"
+#ifdef __RUBBERBAND__
+#include "effects/backends/builtin/beatfxpitcheffect.h"
+#endif
+#include "test/beatfxtestrig.h"
+
+namespace {
+
+using beatfxtest::Rig;
+using beatfxtest::Sine;
+
+constexpr double kBeatSeconds = 0.5;
+constexpr double kQuarter = 2;
+constexpr double kHalf = 3;
+
+double rms(const std::vector<float>& v) {
+    double sum = 0;
+    for (float s : v) {
+        sum += static_cast<double>(s) * s;
+    }
+    return std::sqrt(sum / std::max<std::size_t>(1, v.size()));
+}
+
+// SLIP ROLL at 1/2 beat records a sine, then the input goes silent. The
+// tempo moves by +-0.1 % at every buffer. Returns the RMS of the last 0.25 s.
+double slipRollTailRms(bool stepTheBeat) {
+    Rig<BeatFxSlipRoll> rig(kHalf, 1.0);
+    rig.setBeatLength(kBeatSeconds);
+    Sine sine(440, 0.5, rig.sampleRate());
+    const int n = rig.bufferFrames();
+    const std::vector<float> silence(rig.samplesPerBuffer(), 0.0f);
+    const int soundBuffers = static_cast<int>(0.3 * rig.sampleRate() / n);
+    const int silentBuffers = rig.sampleRate() / n;
+    const int tailBuffers = static_cast<int>(0.25 * rig.sampleRate() / n);
+    std::vector<float> tail;
+    for (int b = 0; b < soundBuffers + silentBuffers; ++b) {
+        rig.setBeatLength(kBeatSeconds * (b % 2 == 0 ? 1.001 : 0.999));
+        if (stepTheBeat && b == soundBuffers + 10) {
+            rig.setBeat(kQuarter);
+        }
+        const auto in = b < soundBuffers ? sine.next(n) : silence;
+        const auto& out = rig.run(in.data(),
+                b == 0 ? EffectEnableState::Enabling : EffectEnableState::Enabled);
+        if (b >= soundBuffers + silentBuffers - tailBuffers) {
+            tail.insert(tail.end(), out.begin(), out.end());
+        }
+    }
+    return rms(tail);
+}
+
+TEST(BeatFxRollTest, SlipRollKeepsItsLoopWhenTheTempoMovesSlightly) {
+    EXPECT_GT(slipRollTailRms(false), 0.1);
+}
+
+TEST(BeatFxRollTest, SlipRollRecordsAgainOnABeatStep) {
+    // The new recording is of the silence.
+    EXPECT_LT(slipRollTailRms(true), 1e-3);
+}
+
+#ifdef __RUBBERBAND__
+TEST(BeatFxPitchTest, PitchHasNoSilentGapAtOn) {
+    Rig<BeatFxPitchEffect> rig(kQuarter, 1.0);
+    Sine sine(440, 0.5, rig.sampleRate());
+    const int n = rig.bufferFrames();
+    const int buffers = static_cast<int>(0.2 * rig.sampleRate() / n);
+    int run = 0;
+    int longest = 0;
+    for (int b = 0; b < buffers; ++b) {
+        const auto in = sine.next(n);
+        const auto& out = rig.run(in.data(),
+                b == 0 ? EffectEnableState::Enabling : EffectEnableState::Enabled);
+        for (int f = 0; f < n; ++f) {
+            run = std::abs(out[f * 2]) < 1e-4f ? run + 1 : 0;
+            longest = std::max(longest, run);
+        }
+    }
+    // A 440 Hz sine is below 1e-4 for less than one sample at each zero
+    // crossing; 32 samples of silence is a gap.
+    EXPECT_LE(longest, 32);
+}
+
+TEST(BeatFxPitchTest, PitchAtDepthZeroIsTheDrySound) {
+    Rig<BeatFxPitchEffect> rig(kQuarter, 0.0);
+    Sine sine(440, 0.5, rig.sampleRate());
+    const int n = rig.bufferFrames();
+    const int buffers = static_cast<int>(0.5 * rig.sampleRate() / n);
+    double difference = 0;
+    for (int b = 0; b < buffers; ++b) {
+        const auto in = sine.next(n);
+        const auto& out = rig.run(in.data(),
+                b == 0 ? EffectEnableState::Enabling : EffectEnableState::Enabled);
+        if (b >= buffers - 4) {
+            for (int i = 0; i < n * 2; ++i) {
+                difference = std::max(difference, static_cast<double>(std::abs(out[i] - in[i])));
+            }
+        }
+    }
+    EXPECT_LE(difference, 1e-4);
+}
+#endif
+
+} // namespace
+// End of AI-generated text.

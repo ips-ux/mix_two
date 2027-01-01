@@ -10,6 +10,10 @@ namespace {
 // The nine BEAT steps, as percent of the original pitch (manual: -50 to
 // +100 %; 1 beat = the centre = no change).
 constexpr std::array<double, 9> kPercent = {-50, -37.5, -25, -12.5, 0, 25, 50, 75, 100};
+// AI-generated (Claude Code). Start of AI-generated text.
+// The crossfade between the original sound and the shifted sound.
+constexpr double kFadeSeconds = 0.010;
+// End of AI-generated text.
 } // namespace
 
 BeatFxPitchState::BeatFxPitchState(const mixxx::EngineParameters& engineParameters)
@@ -78,6 +82,26 @@ void BeatFxPitchEffect::processChannel(BeatFxPitchState* pState,
     if (received < frames) {
         SampleUtil::clear(pOutput + received * 2, (frames - received) * 2);
     }
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Rubber Band needs some input before it gives output. Until a whole
+    // buffer of shifted sound is there, the original sound plays, then a
+    // 10 ms crossfade goes to the shifted sound, so there is no silent gap
+    // at on. At LEVEL/DEPTH 0 (no shift) it fades back to the original sound,
+    // which has no extra delay.
+    const bool ready = received == frames;
+    const bool shifted = std::abs(ratio - 1.0) > 1e-4;
+    const double fadeStep = 1.0 / (kFadeSeconds * engineParameters.sampleRate());
+    double wet = pState->wetShare;
+    for (SINT f = 0; f < frames; ++f) {
+        const double target = ready && shifted ? 1.0 : 0.0;
+        wet += std::clamp(target - wet, -fadeStep, fadeStep);
+        const auto w = static_cast<CSAMPLE>(wet);
+        pOutput[f * 2] = pInput[f * 2] * (1 - w) + pOutput[f * 2] * w;
+        pOutput[f * 2 + 1] = pInput[f * 2 + 1] * (1 - w) + pOutput[f * 2 + 1] * w;
+    }
+    pState->wetShare = enableState == EffectEnableState::Disabling ? 0.0 : wet;
+    // End of AI-generated text.
 
     // AI-generated (Claude Code). Start of AI-generated text.
     // Fade between the original sound and the shifted sound at on and off,
