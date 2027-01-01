@@ -13,6 +13,7 @@
 #include "track/beatutils.h"
 #include "track/track.h"
 #include "util/duration.h"
+#include "util/fpclassify.h"
 #include "util/logger.h"
 #include "util/math.h"
 
@@ -399,7 +400,7 @@ void BpmControl::slotTranslateBeatsMove(double v) {
 }
 
 void BpmControl::slotTranslateBeatsMs(double v) {
-    if (v == 0 || !std::isfinite(v)) {
+    if (v == 0 || !util_isfinite(v)) {
         return;
     }
     const TrackPointer pTrack = getEngineBuffer()->getLoadedTrack();

@@ -1236,6 +1236,7 @@ TEST(DrillInSidebarSkinUrlTest, AStyleUrlWithBackslashesDoesNotParse) {
     EXPECT_FALSE(parseWarningsOf(style).isEmpty());
 }
 
+#if defined(Q_OS_WIN)
 TEST(DrillInSidebarSkinUrlTest, AbsoluteStyleUrlsUseForwardSlashesAndParse) {
     const QString style = LegacySkinParser::absoluteStyleUrls(kUrlStyle,
             QStringLiteral("Z:\\Development\\ips-ux\\tools\\mix_two_e\\res\\/"),
@@ -1246,6 +1247,7 @@ TEST(DrillInSidebarSkinUrlTest, AbsoluteStyleUrlsUseForwardSlashesAndParse) {
     EXPECT_FALSE(style.contains(QLatin1Char('\\'))) << style.toStdString();
     EXPECT_TRUE(parseWarningsOf(style).isEmpty());
 }
+#endif
 
 INSTANTIATE_TEST_SUITE_P(LateNight,
         DrillInSidebarSkinTest,

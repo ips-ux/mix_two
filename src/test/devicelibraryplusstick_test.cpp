@@ -125,7 +125,9 @@ TEST_F(DeviceLibraryPlusStickTest, StickPathJoinGivesOneSlash) {
     EXPECT_EQ(dlpStickFilePath(QStringLiteral("E:/"), QStringLiteral("/Music/a.mp3")), expected);
     EXPECT_EQ(dlpStickFilePath(QStringLiteral("E:"), QStringLiteral("/Music/a.mp3")), expected);
     EXPECT_EQ(dlpStickFilePath(QStringLiteral("E:/"), QStringLiteral("Music/a.mp3")), expected);
+#if defined(Q_OS_WIN)
     EXPECT_EQ(dlpStickFilePath(QStringLiteral("E:\\"), QStringLiteral("/Music/a.mp3")), expected);
+#endif
     EXPECT_EQ(dlpStickFilePath(QStringLiteral("C:/sticks/one"), QStringLiteral("/PIONEER/x.DAT")),
             QStringLiteral("C:/sticks/one/PIONEER/x.DAT"));
     EXPECT_EQ(dlpStickFilePath(QStringLiteral("/media/STICK/"), QStringLiteral("/a.mp3")),

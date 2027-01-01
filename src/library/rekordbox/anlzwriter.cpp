@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "library/rekordbox/devicelibraryplusmapping.h"
+#include "util/fpclassify.h"
 
 namespace mixxx {
 namespace rekordbox {
@@ -340,7 +341,7 @@ quint32 msFromFrames(audio::FramePos position,
         audio::SampleRate sampleRate,
         int timingOffsetMs) {
     if (sampleRate.value() == 0 || !position.isValid() ||
-            !std::isfinite(position.value())) {
+            !util_isfinite(position.value())) {
         return 0;
     }
     const double ms = std::round(position.value() * 1000.0 / sampleRate.value());

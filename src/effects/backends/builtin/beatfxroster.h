@@ -12,6 +12,7 @@
 
 #include "effects/backends/builtin/beatfxcommon.h"
 #include "effects/backends/effectsbackendmanager.h"
+#include "util/fpclassify.h"
 
 namespace beatfx {
 
@@ -100,7 +101,7 @@ inline int ddj800RosterNumber(int position) {
 /// built; then the selection changes nothing.
 inline EffectManifestPointer beatFxSelectManifest(
         double value, const EffectsBackendManagerPointer& pBackendManager) {
-    if (!pBackendManager || !std::isfinite(value)) {
+    if (!pBackendManager || !util_isfinite(value)) {
         return EffectManifestPointer();
     }
     const QString id = rosterId(static_cast<int>(std::lround(value)));

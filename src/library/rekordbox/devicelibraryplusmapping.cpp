@@ -19,6 +19,7 @@
 #include "track/bitdepth.h"
 #include "track/keyutils.h"
 #include "track/taglib/trackmetadata_file.h"
+#include "util/fpclassify.h"
 #include "util/mp3timingshift.h"
 
 namespace mixxx {
@@ -246,7 +247,7 @@ QString dlpKeyName(track::io::key::ChromaticKey key) {
 }
 
 int dlpBpmx100(double bpm) {
-    if (!std::isfinite(bpm) || !(bpm > 0.0)) {
+    if (!util_isfinite(bpm) || !(bpm > 0.0)) {
         return 0;
     }
     return static_cast<int>(std::lround(bpm * 100.0));

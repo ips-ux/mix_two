@@ -378,6 +378,22 @@ class StickWatcherFeature : public MixxxTest {
         m_services = std::make_shared<CoreServices>(args, application());
         m_services->initialize(application());
         application()->removeEventFilter(&m_dialogFilter);
+#if defined(Q_OS_LINUX)
+        // The scan of the mount table removes a stick that is not mounted, so
+        // it must end before a test adds its folder as a stick.
+        auto* pWatcher = feature()->findChild<StickWatcher*>();
+        ASSERT_NE(pWatcher, nullptr);
+        QSignalSpy added(pWatcher, &StickWatcher::volumeAdded);
+        QSignalSpy rechecked(pWatcher, &StickWatcher::volumeRecheckRequested);
+        pWatcher->refresh();
+        waitUntil([&] { return added.count() + rechecked.count() > 0; });
+        QElapsedTimer settle;
+        settle.start();
+        while (settle.elapsed() < 200) {
+            QCoreApplication::processEvents();
+            QThread::msleep(1);
+        }
+#endif
     }
 
     void TearDown() override {

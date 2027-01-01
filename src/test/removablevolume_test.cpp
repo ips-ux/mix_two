@@ -41,7 +41,9 @@ TEST(RemovableVolumeTest, OtherLinuxPathsAreNot) {
 TEST(RemovableVolumeTest, DriveLettersFollowTheDriveType) {
     EXPECT_FALSE(isRemovableVolume(QStringLiteral("C:/Music/a.mp3"), fakeVolumes(), {}));
     EXPECT_TRUE(isRemovableVolume(QStringLiteral("E:/Music/a.mp3"), fakeVolumes(), {}));
+#if defined(Q_OS_WIN)
     EXPECT_TRUE(isRemovableVolume(QStringLiteral("E:\\Music\\a.mp3"), fakeVolumes(), {}));
+#endif
     EXPECT_TRUE(isRemovableVolume(QStringLiteral("e:/Music/a.mp3"), fakeVolumes(), {}));
     EXPECT_TRUE(isRemovableVolume(QStringLiteral("E:/"), fakeVolumes(), {}));
 }
@@ -93,8 +95,10 @@ TEST(TrashSafeVolumeTest, RemovableAndNetworkDrivesAreNot) {
 
 TEST(TrashSafeVolumeTest, NetworkPathsAreNot) {
     EXPECT_FALSE(isTrashSafeVolume(QStringLiteral("//server/share/a.mp3"), volumesWithShare(), {}));
+#if defined(Q_OS_WIN)
     EXPECT_FALSE(isTrashSafeVolume(
             QStringLiteral("\\\\server\\share\\a.mp3"), volumesWithShare(), {}));
+#endif
 }
 
 TEST(TrashSafeVolumeTest, LinkIsJudgedByItsTarget) {
@@ -135,11 +139,13 @@ TEST(MoveToTrashCheckedTest, RemovableFileStays) {
     EXPECT_TRUE(QFile::exists(path));
 }
 
+#if defined(Q_OS_WIN)
 TEST(MoveToTrashCheckedTest, UnsafeFileOfTheRealCheckStaysWhenTheTargetIsUnsafe) {
     // The real overload refuses a network path and does not touch it.
     EXPECT_EQ(TrashResult::RefusedUnsafe,
             moveToTrashChecked(QStringLiteral("//server/share/none.mp3")));
 }
+#endif
 
 TEST(MoveToTrashCheckedTest, NormalFileGoesToTheTrash) {
     QString trashed;

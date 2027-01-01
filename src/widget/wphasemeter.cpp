@@ -9,6 +9,7 @@
 
 #include "moc_wphasemeter.cpp"
 #include "skin/legacy/skincontext.h"
+#include "util/fpclassify.h"
 
 namespace {
 constexpr double kDefaultTolerance = 0.02;
@@ -105,7 +106,7 @@ double WPhaseMeter::currentOffset() const {
 
 void WPhaseMeter::update30Hz() {
     const double offset = currentOffset();
-    const bool active = !std::isnan(offset);
+    const bool active = !util_isnan(offset);
     int pixels = 0;
     bool inPhase = true;
     if (active) {

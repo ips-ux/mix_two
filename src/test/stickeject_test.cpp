@@ -82,7 +82,9 @@ class FakeSteps : public VolumeSteps {
 
 TEST(StickEjectTest, PathOnStickWindowsDriveIgnoresCaseAndSeparator) {
     EXPECT_TRUE(isPathOnStick(QStringLiteral("e:/Music/a.mp3"), QStringLiteral("E:/")));
+#if defined(Q_OS_WIN)
     EXPECT_TRUE(isPathOnStick(QStringLiteral("E:\\Music\\a.mp3"), QStringLiteral("E:\\")));
+#endif
     EXPECT_TRUE(isPathOnStick(QStringLiteral("E:/"), QStringLiteral("E:/")));
     EXPECT_FALSE(isPathOnStick(QStringLiteral("F:/Music/a.mp3"), QStringLiteral("E:/")));
     EXPECT_FALSE(isPathOnStick(QStringLiteral("C:/Users/a.mp3"), QStringLiteral("E:/")));

@@ -16,6 +16,7 @@
 #include "engine/enginedelay.h"
 #include "engine/enginelimiter.h"
 #include "engine/enginetalkoverducking.h"
+#include "util/fpclassify.h"
 #include "util/math.h"
 #include "engine/enginevumeter.h"
 #include "engine/engineworkerscheduler.h"
@@ -1151,7 +1152,8 @@ CSAMPLE_GAIN EngineMixer::channelFaderCurveGain(double position, int curve) {
 
 // static
 int EngineMixer::validChannelFaderCurve(double value) {
-    if (!(value >= 0.0 && value <= 3.0)) {
+    // -ffast-math drops the NaN case of the comparisons.
+    if (!util_isfinite(value) || !(value >= 0.0 && value <= 3.0)) {
         return 0;
     }
     const int curve = static_cast<int>(value);

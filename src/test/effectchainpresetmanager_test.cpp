@@ -224,7 +224,11 @@ TEST_F(EffectChainPresetManagerTest, EachPresetHasItsOwnFile) {
     }
     const QString lowerPath = pFirst->presetFilePath(lower);
     const QString upperPath = pFirst->presetFilePath(upper);
+#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
     EXPECT_NE(0, lowerPath.compare(upperPath, Qt::CaseInsensitive));
+#else
+    EXPECT_NE(lowerPath, upperPath);
+#endif
     for (const QString& name : {lower, upper}) {
         QFile file(pFirst->presetFilePath(name));
         ASSERT_TRUE(file.open(QIODevice::ReadOnly)) << name.toStdString();

@@ -16,6 +16,7 @@
 #include "track/track.h"
 #include "util/color/rgbcolor.h"
 #include "util/defs.h"
+#include "util/fpclassify.h"
 
 // AI-generated (Claude Code). Start of AI-generated text.
 // WMemoryCueList: written by Claude Code. All comments in this file are
@@ -34,7 +35,7 @@ constexpr int kCueRole = Qt::UserRole + 1;
 namespace mixxx {
 
 QString formatMemoryCueTime(double seconds) {
-    if (!std::isfinite(seconds) || seconds < 0) {
+    if (!util_isfinite(seconds) || seconds < 0) {
         return QString();
     }
     const auto totalMillis = static_cast<qint64>(std::llround(seconds * 1000.0));

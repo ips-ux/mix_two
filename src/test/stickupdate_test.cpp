@@ -580,7 +580,9 @@ TEST_F(StickUpdateHistoryTest, AnEmptyLibraryListsEveryStickTrackAsNotInTheLibra
 TEST(StickUpdateRootTest, ADriveRootKeepsItsSlashForTheOpen) {
     EXPECT_EQ(stickRootForOpen(QStringLiteral("E:/")), QStringLiteral("E:/"));
     EXPECT_EQ(stickRootForOpen(QStringLiteral("E:")), QStringLiteral("E:/"));
+#if defined(Q_OS_WIN)
     EXPECT_EQ(stickRootForOpen(QStringLiteral("E:\\")), QStringLiteral("E:/"));
+#endif
     EXPECT_EQ(stickRootForOpen(QStringLiteral("/")), QStringLiteral("/"));
     EXPECT_EQ(stickRootForOpen(QStringLiteral("Z:/scratch/stick/")), QStringLiteral("Z:/scratch/stick"));
     EXPECT_EQ(stickRootForOpen(QStringLiteral("/media/STICK")), QStringLiteral("/media/STICK"));

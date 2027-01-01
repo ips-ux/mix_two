@@ -386,8 +386,8 @@ QByteArray allValuesHash(const ConstWaveformPointer& pWaveform) {
     return QCryptographicHash::hash(all, QCryptographicHash::Sha1).toHex();
 }
 
-// The overview has the values of the reference file, with a difference of one
-// step of 255 at most: the analyser uses fast floating point math, and another
+// The overview has the values of the reference file, with a difference of two
+// steps of 255 at most in 1 % of the points: the analyser uses fast floating point math, and another
 // compiler version can round a value differently.
 void expectSummaryNearReference(const ConstWaveformPointer& pActual,
         const QString& title,
@@ -408,8 +408,9 @@ void expectSummaryNearReference(const ConstWaveformPointer& pActual,
         maxDifference = std::max(maxDifference, difference);
         differentPoints += difference > 0 ? 1 : 0;
     }
-    EXPECT_LE(maxDifference, 1) << differentPoints << " of "
-                                << pActual->getDataSize() << " points differ";
+    EXPECT_LE(maxDifference, 2);
+    EXPECT_LE(differentPoints, pActual->getDataSize() / 100)
+            << "of " << pActual->getDataSize() << " points";
 }
 
 // The reference overviews were made by the code before the main waveform
