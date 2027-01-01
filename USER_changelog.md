@@ -51,7 +51,8 @@ Writing rules for this file (ASD-STE100):
 ### Mixer: DJM-900NXS2 EQ, limiter, fader curves and talk over
 
 - Preferences > Mixer has two new EQ types: DJM-900NXS2 EQ and DJM-900NXS2
-  Isolator. Each band of the EQ goes from -26 dB to +6 dB.
+  Isolator. Each band of the EQ goes from -26 dB to +6 dB. The Isolator
+  removes a band fully when you turn its knob to the left.
 - A new profile gets the DJM-900NXS2 EQ. An EQ that you selected before stays.
 - A limiter on the main and booth outputs prevents digital clipping. A
   recording does not go through the limiter.
