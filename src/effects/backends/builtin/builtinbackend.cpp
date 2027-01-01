@@ -35,6 +35,7 @@
 #include "effects/backends/builtin/colorfxdubechoeffect.h"
 #include "effects/backends/builtin/colorfxfiltereffect.h"
 #include "effects/backends/builtin/colorfxsweepeffect.h"
+#include "effects/backends/builtin/padfxhosteffect.h"
 #include "effects/backends/builtin/beatfxenigmajeteffect.h"
 #include "effects/backends/builtin/beatfxfilterechoeffect.h"
 #include "effects/backends/builtin/beatfxfiltereffect.h"
@@ -104,6 +105,11 @@ BuiltInBackend::BuiltInBackend() {
     registerEffect<ColorFxSweepEffect>();
     registerEffect<ColorFxNoise>();
     registerEffect<ColorFxFilter>();
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: the per-deck host of the RELEASE FX. It also shows in the
+    // effect lists; loaded in an effect unit it passes the sound through.
+    registerEffect<PadFxHostEffect>();
+    // End of AI-generated text.
     // Mix Two: Pioneer-style BEAT FX (DDJ-800 selector order)
     registerEffect<BeatFxLowCutEcho>();
     registerEffect<BeatFxEcho>();

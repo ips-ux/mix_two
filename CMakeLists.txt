@@ -1305,6 +1305,7 @@ add_library(
   src/effects/backends/builtin/colorfxdubechoeffect.cpp
   src/effects/backends/builtin/colorfxfiltereffect.cpp
   src/effects/backends/builtin/colorfxsweepeffect.cpp
+  src/effects/backends/builtin/padfxhosteffect.cpp
   src/effects/backends/builtin/beatfxenigmajeteffect.cpp
   src/effects/backends/builtin/beatfxfilterechoeffect.cpp
   src/effects/backends/builtin/beatfxfiltereffect.cpp
@@ -1347,6 +1348,8 @@ add_library(
   src/effects/chains/outputeffectchain.cpp
   src/effects/chains/pergroupeffectchain.cpp
   src/effects/chains/quickeffectchain.cpp
+  src/effects/chains/padfxchain.cpp
+  src/effects/padfx/padfxmanager.cpp
   src/effects/chains/standardeffectchain.cpp
   src/effects/effectbuttonparameterslot.cpp
   src/effects/effectchain.cpp
@@ -3246,6 +3249,7 @@ if(BUILD_TESTING)
     src/test/soundcolorfxtest.cpp
     src/test/engineeffectfade_test.cpp
     src/test/colorfx_test.cpp
+    src/test/releasefx_test.cpp
     src/test/micinputassignments_test.cpp
     src/test/skincontext_test.cpp
     src/test/softtakeover_test.cpp

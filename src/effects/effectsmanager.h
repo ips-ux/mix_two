@@ -15,6 +15,10 @@
 #include "util/class.h"
 
 class EngineEffectsManager;
+// AI-generated (Claude Code). Start of AI-generated text.
+class PadFxChain;
+class PadFxManager;
+// End of AI-generated text.
 
 /// EffectsManager initializes and shuts down the effects system. It creates and
 /// destroys a fixed set of StandardEffectChains on Mixxx startup/shutdown
@@ -102,6 +106,9 @@ class EffectsManager {
 
     void addEqualizerEffectChain(const ChannelHandleAndGroup& deckHandleGroup);
     void addQuickEffectChain(const ChannelHandleAndGroup& deckHandleGroup);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    void addPadFxChain(const ChannelHandleAndGroup& deckHandleGroup);
+    // End of AI-generated text.
     void soundColorFxChanged();
     void applySoundColorFx();
     // AI-generated (Claude Code). Start of AI-generated text.
@@ -157,6 +164,9 @@ class EffectsManager {
     // AI-generated (Claude Code). Start of AI-generated text.
     // The button presets that the chains holding the CFX set were loaded with.
     QStringList m_soundColorFxSetNames;
+    // The hold-to-apply host chain of each deck, and the RELEASE FX rules.
+    QHash<QString, QSharedPointer<PadFxChain>> m_padFxChains;
+    std::unique_ptr<PadFxManager> m_pPadFxManager;
     // End of AI-generated text.
 
     // This is set true when setup() is run. Then, the initial decks (their EQ

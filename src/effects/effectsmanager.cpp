@@ -7,6 +7,9 @@
 #include "effects/chains/equalizereffectchain.h"
 #include "effects/chains/outputeffectchain.h"
 #include "effects/chains/quickeffectchain.h"
+#include "effects/backends/builtin/padfxhosteffect.h"
+#include "effects/chains/padfxchain.h"
+#include "effects/padfx/padfxmanager.h"
 #include "effects/presets/effectpreset.h"
 #include "effects/chains/standardeffectchain.h"
 #include "effects/effectslot.h"
@@ -93,6 +96,16 @@ EffectsManager::EffectsManager(
             }
         }
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: the RELEASE FX controls. "Apply RELEASE FX on CFX" switches
+    // the CFX buttons off.
+    m_pPadFxManager = std::make_unique<PadFxManager>([this]() {
+        for (int i = 0; i < kNumSoundColorFx; ++i) {
+            m_soundColorFxButtons[i]->set(0.0);
+        }
+        soundColorFxChanged();
+    });
+    // End of AI-generated text.
 }
 
 // static
@@ -294,6 +307,9 @@ EffectsManager::~EffectsManager() {
     m_equalizerEffectChains.clear();
     m_quickStemEffectChains.clear();
     m_quickEffectChains.clear();
+    // AI-generated (Claude Code). Start of AI-generated text.
+    m_padFxChains.clear();
+    // End of AI-generated text.
     m_standardEffectChains.clear();
     m_outputEffectChain.clear();
     m_effectChainSlotsByGroup.clear();
@@ -380,6 +396,9 @@ EffectChainPointer EffectsManager::getStandardEffectChain(int unitNumber) const 
 void EffectsManager::addDeck(const ChannelHandleAndGroup& deckHandleGroup) {
     addEqualizerEffectChain(deckHandleGroup);
     addQuickEffectChain(deckHandleGroup);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    addPadFxChain(deckHandleGroup);
+    // End of AI-generated text.
     // If a deck is added after setup() was run we need to read effects.xml
     // again to initialize its QuickEffect chain, either with defaults or the
     // previous state.
@@ -452,6 +471,22 @@ void EffectsManager::addQuickEffectChain(const ChannelHandleAndGroup& deckHandle
     m_quickEffectChains.insert(deckHandleGroup.name(), pChainSlot);
     m_effectChainSlotsByGroup.insert(pChainSlot->group(), pChainSlot);
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+void EffectsManager::addPadFxChain(const ChannelHandleAndGroup& deckHandleGroup) {
+    if (m_padFxChains.contains(deckHandleGroup.name())) {
+        return;
+    }
+    // The host reads the deck's controls, so they come first.
+    m_pPadFxManager->addDeck(deckHandleGroup.name());
+    auto pChain = PadFxChainPointer(new PadFxChain(deckHandleGroup,
+            this,
+            m_pMessenger,
+            m_pBackendManager->getManifest(
+                    PadFxHostEffect::getId(), EffectBackendType::BuiltIn)));
+    m_padFxChains.insert(deckHandleGroup.name(), pChain);
+}
+// End of AI-generated text.
 
 void EffectsManager::loadDefaultEqsAndQuickEffects() {
     auto pDefaultEqEffect = m_pChainPresetManager->getDefaultEqEffect();
