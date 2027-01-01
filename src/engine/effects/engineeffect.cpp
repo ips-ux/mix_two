@@ -194,23 +194,37 @@ bool EngineEffect::process(const ChannelHandle& inputHandle,
 
         if (!m_effectRampsFromDry) {
             // the effect does not fade, so we care for it
-            if (effectiveEffectEnableState == EffectEnableState::Disabling) {
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // Mix Two: switching on fades from the dry sound to the effect
+            // sound (it faded the wrong way before, so the effect came in
+            // with a step at the end of the buffer). The chain adds the dry
+            // sound to the output of an addDryToWet effect, so that output
+            // fades from and to silence instead.
+            const bool enabling = effectiveEffectEnableState == EffectEnableState::Enabling;
+            if (enabling || effectiveEffectEnableState == EffectEnableState::Disabling) {
                 DEBUG_ASSERT(pInput != pOutput); // Fade to dry only works if pInput is not touched by pOutput
-                // Fade out (fade to dry signal)
-                SampleUtil::linearCrossfadeBuffersOut(
-                        pOutput,
-                        pInput,
-                        numSamples,
-                        mixxx::kEngineChannelOutputCount);
-            } else if (effectiveEffectEnableState == EffectEnableState::Enabling) {
-                DEBUG_ASSERT(pInput != pOutput); // Fade to dry only works if pInput is not touched by pOutput
-                // Fade in (fade to wet signal)
-                SampleUtil::linearCrossfadeBuffersOut(
-                        pOutput,
-                        pInput,
-                        numSamples,
-                        mixxx::kEngineChannelOutputCount);
+                if (m_pManifest->addDryToWet()) {
+                    SampleUtil::applyRampingGain(pOutput,
+                            enabling ? CSAMPLE_GAIN_ZERO : CSAMPLE_GAIN_ONE,
+                            enabling ? CSAMPLE_GAIN_ONE : CSAMPLE_GAIN_ZERO,
+                            numSamples);
+                } else if (enabling) {
+                    // Fade in (from the dry signal to the wet signal)
+                    SampleUtil::linearCrossfadeBuffersIn(
+                            pOutput,
+                            pInput,
+                            numSamples,
+                            mixxx::kEngineChannelOutputCount);
+                } else {
+                    // Fade out (from the wet signal to the dry signal)
+                    SampleUtil::linearCrossfadeBuffersOut(
+                            pOutput,
+                            pInput,
+                            numSamples,
+                            mixxx::kEngineChannelOutputCount);
+                }
             }
+            // End of AI-generated text.
         }
     }
 

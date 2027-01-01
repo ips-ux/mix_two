@@ -3231,6 +3231,7 @@ if(BUILD_TESTING)
     src/test/seratotagstest.cpp
     src/test/signalpathtest.cpp
     src/test/soundcolorfxtest.cpp
+    src/test/engineeffectfade_test.cpp
     src/test/micinputassignments_test.cpp
     src/test/skincontext_test.cpp
     src/test/softtakeover_test.cpp
