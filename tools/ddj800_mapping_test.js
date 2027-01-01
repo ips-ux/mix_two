@@ -1156,6 +1156,43 @@ check("instant double checks leave both sides at 0", values["[Skin],left_deck_al
 // End of AI-generated text.
 
 // AI-generated (Claude Code). Start of AI-generated text.
+// SHIFT + BEAT FX ON (0x43) holds the Release FX ([ReleaseFX],hold). The
+// release ends it, also when SHIFT goes up first and the release comes on the
+// plain ON note (0x47). The ON light is steady while the Release FX plays.
+{
+    const rfx = "[ReleaseFX]";
+    const onLed = () => { const m = leds.filter(x => x[0] === 0x94 && x[1] === 0x47).pop(); return m ? m[2] : null; };
+    engine.setValue(fxSlot, "enabled", 1);
+    n = sets.length;
+    send(0x94, 0x43, 0x7F);
+    check("release fx: SHIFT + ON press -> [ReleaseFX],hold 1", did(n, rfx, "hold", 1));
+    check("release fx: SHIFT + ON does not write the Beat FX enabled itself", !did(n, fxSlot, "enabled"));
+    n = sets.length;
+    send(0x94, 0x43, 0x00);
+    check("release fx: SHIFT + ON release -> hold 0", did(n, rfx, "hold", 0));
+    n = sets.length;
+    send(0x94, 0x43, 0x7F);
+    send(0x94, 0x47, 0x00); // SHIFT went up first
+    check("release fx: SHIFT up first, the release on 0x47 -> hold 0, Beat FX untouched",
+            did(n, rfx, "hold", 0) && !did(n, fxSlot, "enabled"));
+    n = sets.length;
+    send(0x94, 0x43, 0x00);
+    send(0x94, 0x47, 0x00);
+    check("release fx: a second release writes nothing", setsSince(n).length === 0);
+    n = sets.length;
+    send(0x94, 0x47, 0x7F);
+    check("release fx: a plain ON press still toggles the Beat FX", did(n, fxSlot, "enabled") && !engine.getValue(fxSlot, "enabled"));
+    engine.setValue(fxSlot, "enabled", 0);
+    engine.setValue(rfx, "active", 1);
+    check("release fx: active with the Beat FX off -> ON light steady on", onLed() === P.LED_ON && P.beatFxFlashTimer === 0);
+    engine.setValue(rfx, "active", 0);
+    check("release fx: active 0 -> ON light off", onLed() === P.LED_OFF);
+    engine.setValue(fxSlot, "enabled", 1);
+    check("release fx: the Beat FX on still flashes", P.beatFxFlashTimer !== 0);
+}
+// End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
 // Browser with the drill-in sidebar ([Library],sidebar_drillin = 1): BACK
 // goes up one breadcrumb (GoBack; from the track list it goes to the
 // sidebar first), SHIFT + BACK still moves the focus forward, the knob and
@@ -1510,8 +1547,12 @@ const flashBefore = flashLive();
 engine.setValue("[Channel1]", "slip_enabled", 1);
 engine.setValue("[Channel1]", "loop_enabled", 1);
 const blinkBefore = P.blinkTimer;
+send(0x94, 0x43, 0x7F); // the Release FX is held at shutdown
 // End of AI-generated text.
 try { P.shutdown(); check("shutdown runs", true); } catch (e) { check("shutdown runs: " + e.message, false); }
+// AI-generated (Claude Code). Start of AI-generated text.
+check("release fx: shutdown with SHIFT + ON held -> hold 0", values["[ReleaseFX],hold"] === 0);
+// End of AI-generated text.
 check("beat fx flash: shutdown with the effect on stops the timer", flashBefore === 1 && flashLive() === 0);
 check("blink timer: shutdown with a flashing LED stops the timer", !!blinkBefore && !(blinkBefore in timers) && P.blinkTimer === 0);
 

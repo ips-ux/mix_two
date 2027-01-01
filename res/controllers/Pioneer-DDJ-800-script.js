@@ -602,6 +602,9 @@ PioneerDDJ800.MIXER_MODE_NOTE = 0x46;
 PioneerDDJ800.shutdown = function() {
     PioneerDDJ800.stopBeatFxFlash();
     PioneerDDJ800.stopBlinkTimer();
+    // AI-generated (Claude Code). Start of AI-generated text.
+    PioneerDDJ800.endReleaseFx();
+    // End of AI-generated text.
     if (PioneerDDJ800.startReportTimer) {
         engine.stopTimer(PioneerDDJ800.startReportTimer);
         PioneerDDJ800.startReportTimer = 0;
@@ -906,16 +909,42 @@ PioneerDDJ800.initBeatFx = function() {
     PioneerDDJ800.connect(slot, "loaded_effect", function() {
         levelDepth(PioneerDDJ800.levelDepth);
     });
-    PioneerDDJ800.bindButton(S.fxNote, 0x47, function() {
+    PioneerDDJ800.bind(S.fxNote, 0x47, function(_channel, _control, value) {
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // When SHIFT goes up before ON, the release of SHIFT + ON comes on
+        // this note: it ends the Release FX and does not touch the Beat FX.
+        if (value === 0) {
+            PioneerDDJ800.endReleaseFx();
+            return;
+        }
+        // End of AI-generated text.
         PioneerDDJ800.toggle(slot, "enabled");
     });
-    // SHIFT + ON: switch the Beat FX off immediately.
-    PioneerDDJ800.bindButton(S.fxNote, 0x43, function() {
-        engine.setValue(slot, "enabled", 0);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // SHIFT + ON: the Release FX plays while the button is held. The engine
+    // turns the Beat FX off itself.
+    PioneerDDJ800.releaseFxHeld = false;
+    PioneerDDJ800.bind(S.fxNote, 0x43, function(_channel, _control, value) {
+        if (value > 0) {
+            PioneerDDJ800.releaseFxHeld = true;
+            engine.setValue("[ReleaseFX]", "hold", 1);
+        } else {
+            PioneerDDJ800.endReleaseFx();
+        }
     });
-    PioneerDDJ800.connect(slot, "enabled", function(value) {
-        PioneerDDJ800.setBeatFxFlash(S.fxNote, 0x47, value > 0);
-    });
+    // ON/OFF light: flashing while the Beat FX is on (manual p.65), steady
+    // while the Release FX plays, else off.
+    const updateOnLed = function() {
+        if (engine.getValue(slot, "enabled") > 0) {
+            PioneerDDJ800.setBeatFxFlash(S.fxNote, 0x47, true);
+        } else {
+            PioneerDDJ800.stopBeatFxFlash();
+            PioneerDDJ800.setLed(S.fxNote, 0x47, engine.getValue("[ReleaseFX]", "active") > 0);
+        }
+    };
+    PioneerDDJ800.connect(slot, "enabled", updateOnLed);
+    PioneerDDJ800.connect("[ReleaseFX]", "active", updateOnLed);
+    // End of AI-generated text.
 
     // AI-generated (Claude Code). Start of AI-generated text.
     // BEAT </>: step the effect's first parameter, which is the BEAT
@@ -945,6 +974,16 @@ PioneerDDJ800.initBeatFx = function() {
         engine.setValue(unit, "fx_bpm_tap", 0);
     });
 };
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// Ends a Release FX that SHIFT + ON started (hold back to 0), one time.
+PioneerDDJ800.endReleaseFx = function() {
+    if (PioneerDDJ800.releaseFxHeld) {
+        PioneerDDJ800.releaseFxHeld = false;
+        engine.setValue("[ReleaseFX]", "hold", 0);
+    }
+};
+// End of AI-generated text.
 
 PioneerDDJ800.assignBeatFx = function(targets) {
     const unit = PioneerDDJ800.beatFxUnit;
