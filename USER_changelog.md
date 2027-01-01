@@ -22,6 +22,23 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Pad FX, Release FX and five more Sound Color FX
+
+- PAD FX1 and PAD FX2 each have 16 effects for each deck. A pad plays its
+  effect while you hold it. Push PAGE for the second 8 effects.
+- PAD FX1 starts with rolls. PAD FX2 starts with filters, noise, phaser, slip
+  rolls and echoes. These are not the presets of rekordbox.
+- Several pads can play at the same time. Push BEAT < or > to change the beat
+  while you hold a pad.
+- A Pad FX roll or echo is 2 seconds at most. Mix Two halves a longer beat, so
+  it stays on the beat.
+- Hold SHIFT and the BEAT FX ON/OFF button to play the Release FX. It starts
+  as ECHO. VINYL BRAKE and BACKSPIN are on two Pad FX pads.
+- SPACE, CRUSH, PITCH, JET and GATE COMP are new Sound Color FX. You can
+  select them for the four SOUND COLOR FX buttons.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Beat FX: 30 of the 34 rekordbox effects
 
 - New: FILTER, HELIX, NOISE, HPF ECHO, LPF ECHO, BPF ECHO, CRUSH ECHO, UP
