@@ -2483,9 +2483,11 @@ elseif(APPLE AND IOS)
   )
 elseif(UNIX)
   set(MIXXX_INSTALL_BINDIR "${CMAKE_INSTALL_BINDIR}")
-  set(MIXXX_INSTALL_DATADIR "${CMAKE_INSTALL_DATADIR}/${CMAKE_PROJECT_NAME}")
-  set(MIXXX_INSTALL_DOCDIR "${CMAKE_INSTALL_DOCDIR}")
-  set(MIXXX_INSTALL_LICENSEDIR "${CMAKE_INSTALL_DOCDIR}")
+  # Mix Two: own data and doc folders, so that they never collide with a
+  # Mixxx package (/usr/share/mixxx, /usr/share/doc/mixxx).
+  set(MIXXX_INSTALL_DATADIR "${CMAKE_INSTALL_DATADIR}/${MIXTWO_PACKAGE_NAME}")
+  set(MIXXX_INSTALL_DOCDIR "${CMAKE_INSTALL_DATADIR}/doc/${MIXTWO_PACKAGE_NAME}")
+  set(MIXXX_INSTALL_LICENSEDIR "${CMAKE_INSTALL_DATADIR}/doc/${MIXTWO_PACKAGE_NAME}")
 endif()
 
 if(WIN32)
@@ -2835,7 +2837,7 @@ endif()
 if(UNIX AND NOT APPLE)
   # .desktop file for KDE/GNOME menu
   install(
-    FILES "${CMAKE_CURRENT_SOURCE_DIR}/res/linux/org.mixxx.Mixxx.desktop"
+    FILES "${CMAKE_CURRENT_SOURCE_DIR}/res/linux/${MIXTWO_APP_ID}.desktop"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/applications"
   )
 
@@ -2845,16 +2847,25 @@ if(UNIX AND NOT APPLE)
   endif()
 
   # Icon files for menu entry
+  # Mix Two: only the Mix Two icon, named after the app id. The Mixxx icons
+  # (hicolor/*/apps/mixxx.*) belong to a Mixxx package.
+  foreach(MIXTWO_ICON_SIZE 32x32 64x64 128x128 256x256 512x512)
+    install(
+      FILES
+        "${CMAKE_CURRENT_SOURCE_DIR}/res/images/icons/${MIXTWO_ICON_SIZE}/apps/mixtwo.png"
+      DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/${MIXTWO_ICON_SIZE}/apps"
+      RENAME "${MIXTWO_APP_ID}.png"
+    )
+  endforeach()
   install(
-    DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/res/images/icons/"
-    DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor"
-    # This file is for Windows.
-    PATTERN ic_mixxx.ico EXCLUDE
+    FILES "${CMAKE_CURRENT_SOURCE_DIR}/res/images/icons/scalable/apps/mixtwo.svg"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps"
+    RENAME "${MIXTWO_APP_ID}.svg"
   )
 
   # .metainfo.xml file for KDE/GNOME AppStream initiative
   install(
-    FILES "${CMAKE_CURRENT_SOURCE_DIR}/res/linux/org.mixxx.Mixxx.metainfo.xml"
+    FILES "${CMAKE_CURRENT_SOURCE_DIR}/res/linux/${MIXTWO_APP_ID}.metainfo.xml"
     DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/metainfo"
   )
 
@@ -2892,6 +2903,8 @@ if(UNIX AND NOT APPLE)
       install(
         FILES "${CMAKE_CURRENT_SOURCE_DIR}/res/linux/mixxx-usb-uaccess.rules"
         DESTINATION "${MIXXX_UDEVDIR}/rules.d"
+        # Mix Two: own file name; the rules of a Mixxx package stay.
+        RENAME "${MIXTWO_PACKAGE_NAME}-usb-uaccess.rules"
       )
       install(
         CODE
@@ -2914,7 +2927,7 @@ if(UNIX AND NOT APPLE)
       install(
         FILES "${CMAKE_CURRENT_SOURCE_DIR}/res/linux/mixxx-usb-uaccess.rules"
         DESTINATION "${MIXXX_UDEVDIR}/rules.d"
-        RENAME "69-mixxx-usb-uaccess.rules"
+        RENAME "69-${MIXTWO_PACKAGE_NAME}-usb-uaccess.rules"
       )
     endif()
   endif()
@@ -5950,7 +5963,9 @@ else()
   set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "qttranslations5-l10n")
 endif()
 set(CPACK_DEBIAN_PACKAGE_SUGGESTS "pdf-viewer, pulseaudio-utils")
-set(CPACK_DEBIAN_PACKAGE_REPLACES "mixxx-data")
+# Mix Two: the Debian package is "mix-two". It does not replace, conflict with
+# or provide "mixxx", so both packages can be installed at once.
+set(CPACK_DEBIAN_PACKAGE_NAME "${MIXTWO_PACKAGE_NAME}")
 
 set(CPACK_DEBIAN_PACKAGE_DEPENDS "")
 list(APPEND CPACK_DEBIAN_PACKAGE_DEPENDS "fonts-open-sans")

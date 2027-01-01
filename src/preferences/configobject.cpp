@@ -6,6 +6,7 @@
 #include <QTextStream>
 #include <QtDebug>
 
+#include "config.h"
 #include "util/cmdlineargs.h"
 #include "util/color/rgbcolor.h"
 #include "util/xml.h"
@@ -66,7 +67,8 @@ QString computeResourcePathImpl() {
             }
         }
 #if defined(__UNIX__) && !defined(__ANDROID__)
-        else if (mixxxDir.cd(QStringLiteral("../share/mixxx"))) {
+        // Mix Two: the installed data folder is /usr/share/mix-two.
+        else if (mixxxDir.cd(QStringLiteral("../share/" MIXTWO_DATA_DIR_NAME))) {
             qResourcePath = mixxxDir.absolutePath();
         }
 #elif defined(__WINDOWS__)

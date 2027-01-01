@@ -1,3 +1,9 @@
+mix-two (2.7.0-1) noble; urgency=medium
+
+  * First Mix Two package name (Mix Two is a modified version of Mixxx).
+
+ -- ips-ux <ips-ux@users.noreply.github.com>  Thu, 31 Dec 2026 12:00:00 -0700
+
 mixxx (2.5.4-1~jammy) jammy; urgency=medium
 
   * Build of 2.5.4

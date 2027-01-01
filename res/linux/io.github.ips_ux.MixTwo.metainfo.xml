@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
+<component type="desktop-application">
+  <id>io.github.ips_ux.MixTwo</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-2.0-or-later</project_license>
+  <name>Mix Two</name>
+  <summary>DJ software for the Pioneer DDJ-800, based on Mixxx</summary>
+  <description>
+    <p>
+      Mix Two is a modified version of the Mixxx DJ software. It is made for
+      the Pioneer DDJ-800 controller. The Mixxx project does not make, support
+      or endorse Mix Two.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.ips_ux.MixTwo.desktop</launchable>
+  <url type="homepage">https://github.com/ips-ux/mix_two</url>
+  <url type="bugtracker">https://github.com/ips-ux/mix_two/issues</url>
+  <developer id="io.github.ips_ux">
+    <name>ips-ux</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <provides>
+    <binary>mixtwo</binary>
+  </provides>
+  <releases>
+    <release version="2.7.0" date="2026-12-31"/>
+  </releases>
+</component>
+<!-- End of AI-generated text. -->

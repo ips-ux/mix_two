@@ -44,15 +44,17 @@ file(
   COPY ${CPACK_DEBIAN_SOURCE_DIR}/res/linux/mixxx-usb-uaccess.rules
   DESTINATION ${CPACK_TOPLEVEL_DIRECTORY}/${CPACK_PACKAGE_FILE_NAME}/debian
 )
+# Mix Two: the package is "mix-two", so debhelper reads debian/mix-two.*; the
+# udev rule gets its own name (69-mix-two-usb-uaccess.rules).
 file(
   RENAME
   ${CPACK_TOPLEVEL_DIRECTORY}/${CPACK_PACKAGE_FILE_NAME}/debian/mixxx-usb-uaccess.rules
-  ${CPACK_TOPLEVEL_DIRECTORY}/${CPACK_PACKAGE_FILE_NAME}/debian/mixxx.mixxx-usb-uaccess.udev
+  ${CPACK_TOPLEVEL_DIRECTORY}/${CPACK_PACKAGE_FILE_NAME}/debian/mix-two.mix-two-usb-uaccess.udev
 )
 
 execute_process(
-  COMMAND ${CPACK_DEBIAN_DOCBOOK_TO_MAN} debian/mixxx.sgml
-  OUTPUT_FILE mixxx.1
+  COMMAND ${CPACK_DEBIAN_DOCBOOK_TO_MAN} debian/mixtwo.sgml
+  OUTPUT_FILE mixtwo.1
   WORKING_DIRECTORY ${CPACK_TOPLEVEL_DIRECTORY}/${CPACK_PACKAGE_FILE_NAME}
   COMMAND_ERROR_IS_FATAL ANY
 )
@@ -104,7 +106,7 @@ run_dh(dh_testroot)
 run_dh(dh_installdocs)
 run_dh(dh_installchangelogs)
 run_dh(dh_installman)
-run_dh(dh_installudev --name=mixxx-usb-uaccess --priority=69)
+run_dh(dh_installudev --name=mix-two-usb-uaccess --priority=69)
 
 # AI-generated (Claude Code). Start of AI-generated text.
 # Real-time limits for the group audio. The file goes straight into the package
@@ -125,4 +127,4 @@ file(
   REMOVE_RECURSE
   ${CPACK_TOPLEVEL_DIRECTORY}/${CPACK_PACKAGE_FILE_NAME}/debian
 )
-file(REMOVE ${CPACK_TOPLEVEL_DIRECTORY}/${CPACK_PACKAGE_FILE_NAME}/mixxx.1)
+file(REMOVE ${CPACK_TOPLEVEL_DIRECTORY}/${CPACK_PACKAGE_FILE_NAME}/mixtwo.1)

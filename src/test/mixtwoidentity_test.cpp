@@ -45,6 +45,13 @@ TEST(MixTwoIdentityTest, TheDefaultSettingsFolderIsUnchanged) {
 #endif
 }
 
+TEST(MixTwoIdentityTest, LinuxNamesDoNotCollideWithMixxx) {
+    // The Linux data folder (/usr/share/mix-two) and the desktop app id.
+    // Mixxx uses /usr/share/mixxx and org.mixxx.Mixxx.
+    EXPECT_STREQ("mix-two", MIXTWO_DATA_DIR_NAME);
+    EXPECT_STREQ("io.github.ips_ux.MixTwo", MIXTWO_APP_ID);
+}
+
 TEST(MixTwoIdentityTest, KeychainServiceNames) {
     EXPECT_EQ(QStringLiteral("Mix Two - Live"),
             BroadcastProfile::keychainServiceName(QStringLiteral("Live")));

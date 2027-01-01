@@ -90,10 +90,10 @@ if(CPACK_GENERATOR STREQUAL "External")
 endif()
 
 if(CPACK_GENERATOR STREQUAL "AppImage")
-  # The AppImage desktop file regenerates Exec= to "mixxx" (it must refer to the
+  # The AppImage desktop file regenerates Exec= to "mixtwo" (it must refer to the
   # binary by basename only, as CPack matches it against an installed file).
   set(CPACK_APPIMAGE_DESKTOP_FILE "mixxx-appimage.desktop")
   # CPACK_PACKAGE_ICON must be the bare file name of an installed icon matching
-  # the Icon= key in the desktop file (which is "mixxx").
-  set(CPACK_PACKAGE_ICON "mixxx.png")
+  # the Icon= key in the desktop file (Mix Two: the app id).
+  set(CPACK_PACKAGE_ICON "io.github.ips_ux.MixTwo.png")
 endif()

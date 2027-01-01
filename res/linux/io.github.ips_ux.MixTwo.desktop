@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Mix Two
+GenericName=Digital DJ interface
+Comment=Play music files and make live DJ mixes (based on Mixxx)
+Exec=sh -c "pasuspender -- mixtwo || mixtwo"
+Icon=io.github.ips_ux.MixTwo
+Terminal=false
+Keywords=dj;music;alsa;jack;realtime;standalone;
+Categories=Qt;AudioVideo;Audio;Midi;Mixer;Player;Recorder;Sequencer;
+StartupWMClass=io.github.ips_ux.mixtwo

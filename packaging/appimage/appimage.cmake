@@ -10,7 +10,7 @@ set(
 )
 file(
   READ
-  "${CMAKE_CURRENT_SOURCE_DIR}/res/linux/org.mixxx.Mixxx.desktop"
+  "${CMAKE_CURRENT_SOURCE_DIR}/res/linux/${MIXTWO_APP_ID}.desktop"
   MIXXX_APPIMAGE_DESKTOP_CONTENT
 )
 string(

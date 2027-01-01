@@ -100,8 +100,8 @@ execute_process(
 )
 
 execute_process(
-  COMMAND ${CPACK_DEBIAN_DOCBOOK_TO_MAN} debian/mixxx.sgml
-  OUTPUT_FILE mixxx.1
+  COMMAND ${CPACK_DEBIAN_DOCBOOK_TO_MAN} debian/mixtwo.sgml
+  OUTPUT_FILE mixtwo.1
   WORKING_DIRECTORY ${CPACK_TOPLEVEL_DIRECTORY}/${CPACK_PACKAGE_FILE_NAME}
   COMMAND_ERROR_IS_FATAL ANY
 )
@@ -111,10 +111,11 @@ file(
     ${CPACK_TOPLEVEL_DIRECTORY}/${CPACK_PACKAGE_FILE_NAME}/res/linux/mixxx-usb-uaccess.rules
   DESTINATION ${CPACK_TOPLEVEL_DIRECTORY}/${CPACK_PACKAGE_FILE_NAME}/debian
 )
+# Mix Two: debian/<package>.<name>.udev for the package "mix-two".
 file(
   RENAME
   ${CPACK_TOPLEVEL_DIRECTORY}/${CPACK_PACKAGE_FILE_NAME}/debian/mixxx-usb-uaccess.rules
-  ${CPACK_TOPLEVEL_DIRECTORY}/${CPACK_PACKAGE_FILE_NAME}/debian/mixxx.mixxx-usb-uaccess.udev
+  ${CPACK_TOPLEVEL_DIRECTORY}/${CPACK_PACKAGE_FILE_NAME}/debian/mix-two.mix-two-usb-uaccess.udev
 )
 
 if(DEB_BUILD)

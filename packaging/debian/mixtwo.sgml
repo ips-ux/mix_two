@@ -26,8 +26,8 @@ manpage.1: manpage.sgml
   <!ENTITY dhsection   "<manvolnum>1</manvolnum>">
   <!ENTITY dhemail     "<email>s.brandt@mixxx.org</email>">
   <!ENTITY dhusername  "S.Brandt">
-  <!ENTITY dhucpackage "<refentrytitle>MIXXX</refentrytitle>">
-  <!ENTITY dhpackage   "mixxx">
+  <!ENTITY dhucpackage "<refentrytitle>MIXTWO</refentrytitle>">
+  <!ENTITY dhpackage   "mixtwo">
 
   <!ENTITY debian      "<productname>Debian</productname>">
   <!ENTITY gnu         "<acronym>GNU</acronym>">

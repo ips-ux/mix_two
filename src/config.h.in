@@ -1,4 +1,7 @@
 #define MIXXX_SETTINGS_FILE "mixxx.cfg"
+// Mix Two: the Linux data folder name (/usr/share/<name>) and the desktop app id.
+#define MIXTWO_DATA_DIR_NAME "@MIXTWO_PACKAGE_NAME@"
+#define MIXTWO_APP_ID "@MIXTWO_APP_ID@"
 
 #cmakedefine MIXXX_SETTINGS_PATH "@MIXXX_SETTINGS_PATH@"
 #cmakedefine MIXXX_INSTALL_DOCDIR_RELATIVE_TO_DATADIR "@MIXXX_INSTALL_DOCDIR_RELATIVE_TO_DATADIR@"
