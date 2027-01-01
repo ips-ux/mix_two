@@ -304,6 +304,41 @@ TEST_F(EngineBufferContinuityTest, ABrakeInsideALoopStaysInTheLoop) {
 }
 // End of AI-generated text.
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// Why every key lock engine measured -0.36 dB at -8 % tempo: the vinyl
+// speed gain of the pregain stage (log10(4 speed + 1) / log10(5), capped at
+// 0 dB) also runs below speed 1 when key lock is on and nothing scratches.
+// This pins today's level; it is not a fault of the key lock engines.
+TEST_F(EngineBufferContinuityTest, SlowTempoLowersTheLevelByTheVinylSpeedGain) {
+    const auto rms = [this](int buffers) {
+        double sum = 0.0;
+        int n = 0;
+        for (int i = 0; i < buffers; ++i) {
+            processStep();
+            const auto buffer = m_pEngineMixer->getMainBuffer().first(kProcessBufferSize);
+            for (const CSAMPLE x : buffer) {
+                sum += static_cast<double>(x) * x;
+                ++n;
+            }
+        }
+        return std::sqrt(sum / n);
+    };
+    ControlObject::set(ConfigKey(QStringLiteral("[App]"), QStringLiteral("keylock_engine")), 0.0);
+    set("keylock", 1.0);
+    set("play", 1.0);
+    rms(20);
+    const double reference = rms(100); // 100 buffers: 512 whole periods
+    const double rateRange = ControlObject::get(ConfigKey(m_sGroup1, "rateRange"));
+    const double rateDir = ControlObject::get(ConfigKey(m_sGroup1, "rate_dir"));
+    set("rate", -0.08 / (rateRange * rateDir));
+    rms(40);
+    const double slow = rms(100);
+    const double expectedDb = 20.0 * std::log10(std::log10(0.92 * 4.0 + 1.0) / std::log10(5.0));
+    EXPECT_NEAR(-0.364, expectedDb, 0.001);
+    EXPECT_NEAR(expectedDb, 20.0 * std::log10(slow / reference), 0.02);
+}
+// End of AI-generated text.
+
 TEST_F(EngineBufferContinuityTest, ScratchAlgorithmChangeHasNoStep) {
     const ConfigKey algorithm(QStringLiteral("[App]"), QStringLiteral("scratch_algorithm"));
     const double bound = playAndCalibrate();
