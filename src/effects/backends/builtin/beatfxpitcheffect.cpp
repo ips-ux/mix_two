@@ -181,6 +181,8 @@ void BeatFxPitchEffect::processChannel(BeatFxPitchState* pState,
             pState->used[pState->active].store(true, std::memory_order_release);
             pState->active = spare;
             pState->stale = false;
+            // A drain that OFF stopped was for the other stretcher.
+            pState->discardFrames = 0;
         }
     }
     // End of AI-generated text.

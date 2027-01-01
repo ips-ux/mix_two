@@ -41,8 +41,8 @@ Writing rules for this file (ASD-STE100):
 - UP ECHO, DOWN ECHO, SPIRAL UP and SPIRAL DOWN repeat on the beat. Before,
   each repeat came later than the one before it. The repeats fade faster now.
 - When you turn a Beat FX on or off, it does less work in the audio thread.
-- When you turn PITCH on again, the changed pitch starts after approximately
-  a quarter of a second.
+- When you turn PITCH on again, the changed pitch starts as fast as the first
+  time.
 <!-- End of AI-generated text. -->
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
