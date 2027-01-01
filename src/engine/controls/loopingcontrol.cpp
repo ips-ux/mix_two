@@ -76,6 +76,8 @@ LoopingControl::LoopingControl(const QString& group,
           m_bAdjustingLoopOutOld(false),
           m_bLoopOutPressedWhileLoopDisabled(false),
           m_prevLoopSize(-1),
+          m_quantizeSnap(QStringLiteral("quantize_snap")),
+          m_quantizeLoop(QStringLiteral("quantize_loop")),
           m_trueTrackBeats(false) {
     m_currentPosition.setValue(mixxx::audio::kStartFramePos);
     m_pActiveBeatLoop = nullptr;
@@ -848,6 +850,9 @@ void LoopingControl::slotLoopIn(double pressed) {
     if (!m_pTrack) {
         return;
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    refreshQuantizeSettings();
+    // End of AI-generated text.
 
     // If loop is enabled, suspend looping and set the loop in point
     // when this button is released.
@@ -980,6 +985,9 @@ void LoopingControl::slotLoopOut(double pressed) {
     if (m_pTrack == nullptr) {
         return;
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    refreshQuantizeSettings();
+    // End of AI-generated text.
 
     // If loop is enabled, suspend looping and set the loop out point
     // when this button is released.
@@ -1480,8 +1488,16 @@ bool LoopingControl::currentLoopMatchesBeatloopSize(const LoopInfo& loopInfo) co
 }
 
 bool LoopingControl::quantizeEnabledAndHasTrueTrackBeats() const {
-    return m_pQuantizeEnabled->toBool() && m_trueTrackBeats;
+    // Mix Two: also off when the rekordbox Quantize Type LOOP is off.
+    return m_pQuantizeEnabled->toBool() && m_trueTrackBeats && m_quantizeLoop.get();
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+void LoopingControl::refreshQuantizeSettings() {
+    m_quantizeSnap.refresh();
+    m_quantizeLoop.refresh();
+}
+// End of AI-generated text.
 
 double LoopingControl::quantizeBeats() const {
     return m_pQuantizeBeats ? m_pQuantizeBeats->get() : 1.0;
@@ -1545,6 +1561,13 @@ mixxx::audio::FramePos LoopingControl::findQuantizedBeatloopStart(
     // quantize beat value. With a beat value of 1 this is Mixxx's behaviour.
     // End of AI-generated text.
     const double stepBeats = math_min(beats, quantizeBeats());
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: Quantize Mode not SNAP: while playing, the loop starts at the
+    // next grid point, so the deck plays on to it and then loops.
+    if (!m_quantizeSnap.get() && m_pPlayButton->toBool()) {
+        return nextSubdivision(prevBeatPosition, nextBeatPosition, currentPosition, stepBeats);
+    }
+    // End of AI-generated text.
     double loopLength = beatLength * stepBeats;
     if (stepBeats >= 1.0) {
         const mixxx::audio::FramePos closestBeatPosition =
@@ -1579,6 +1602,9 @@ void LoopingControl::slotBeatLoop(double beats,
         bool keepSetPoint,
         bool enable,
         LoopAnchorPoint forcedAnchor) {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    refreshQuantizeSettings();
+    // End of AI-generated text.
     // If this is a "new" loop, stop tracking saved loop changes
     if (!keepSetPoint) {
         emit loopReset();

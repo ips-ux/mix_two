@@ -10,7 +10,9 @@
 #include <memory>
 #include <vector>
 
+#include "control/controlvalue.h"
 #include "engine/controls/enginecontrol.h"
+#include "engine/controls/quantizecontrol.h"
 #include "preferences/colorpalettesettings.h"
 #include "preferences/usersettings.h"
 #include "track/cue.h"
@@ -347,6 +349,17 @@ class CueControl : public EngineControl {
     void callMemoryCue(const CuePointer& pCue, const TrackPointer& pTrack);
     mixxx::audio::FramePos quantizeCuePoint(mixxx::audio::FramePos position);
     mixxx::audio::FramePos getQuantizedCurrentPosition();
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// Quantize on for cues: [Q] of the deck and [App],quantize_hotcue
+    /// (Type HOT CUE). Any thread; no lock.
+    bool cueQuantizeEnabled() const;
+    /// Not in the engine thread: finds the [App] quantize settings.
+    void refreshQuantizeSettings();
+    /// Quantize Mode "wait": the engine jumps to `target` at the next grid
+    /// point of the quantize beat value. False when there is no beat grid.
+    bool setPendingJump(mixxx::audio::FramePos target);
+    void clearPendingJump();
+    // End of AI-generated text.
     TrackAt getTrackAt() const;
     void seekOnLoad(mixxx::audio::FramePos seekOnLoadPosition);
     void setHotcueFocusIndex(int hotcueIndex);
@@ -378,6 +391,24 @@ class CueControl : public EngineControl {
     ControlObject* m_pQuantizeEnabled;
     ControlObject* m_pClosestBeat;
     ControlObject* m_pQuantizeBeats;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: [App],quantize_snap and [App],quantize_hotcue.
+    AppQuantizeSetting m_quantizeSnap;
+    AppQuantizeSetting m_quantizeHotcue;
+    /// A hot cue call that waits for the next beat (Quantize Mode not SNAP).
+    /// Written by the thread of the push, read in the engine thread; the
+    /// engine marks a jump as done with m_pendingJumpDoneId and never writes
+    /// m_pendingJump, so a newer push is never lost.
+    struct PendingJump {
+        int id = 0;
+        mixxx::audio::FramePos trigger;
+        mixxx::audio::FrameDiff_t stepLength = 0;
+        mixxx::audio::FramePos target;
+    };
+    ControlValueAtomic<PendingJump> m_pendingJump;
+    std::atomic<int> m_pendingJumpDoneId{0};
+    std::atomic<int> m_pendingJumpLastId{0};
+    // End of AI-generated text.
     parented_ptr<ControlProxy> m_pLoopStartPosition;
     parented_ptr<ControlProxy> m_pLoopEndPosition;
     parented_ptr<ControlProxy> m_pLoopEnabled;

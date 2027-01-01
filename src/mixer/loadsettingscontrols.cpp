@@ -10,6 +10,14 @@ namespace {
 
 const QString kControlsGroup = QStringLiteral("[Controls]");
 const ConfigKey kCueRecallKey(kControlsGroup, QStringLiteral("CueRecall"));
+const QString kAppGroup = QStringLiteral("[App]");
+
+std::unique_ptr<ControlPushButton> makeSavedToggle(const QString& item, double defaultValue) {
+    auto pButton = std::make_unique<ControlPushButton>(
+            ConfigKey(kAppGroup, item), true, defaultValue);
+    pButton->setButtonMode(mixxx::control::ButtonMode::Toggle);
+    return pButton;
+}
 
 SeekOnLoadMode seekOnLoadPreference(const UserSettingsPointer& pConfig) {
     return pConfig->getValue(kCueRecallKey, SeekOnLoadMode::IntroStart);
@@ -28,7 +36,11 @@ LoadSettingsControls::LoadSettingsControls(UserSettingsPointer pConfig)
           m_pAutoCueToggle(std::make_unique<ControlPushButton>(
                   ConfigKey(kControlsGroup, QStringLiteral("auto_cue_toggle")))),
           m_pAutoHotcueToggle(std::make_unique<ControlPushButton>(
-                  ConfigKey(kControlsGroup, QStringLiteral("auto_hotcue_toggle")))) {
+                  ConfigKey(kControlsGroup, QStringLiteral("auto_hotcue_toggle")))),
+          m_pQuantizeSnap(makeSavedToggle(QStringLiteral("quantize_snap"), 1.0)),
+          m_pQuantizeHotcue(makeSavedToggle(QStringLiteral("quantize_hotcue"), 1.0)),
+          m_pQuantizeLoop(makeSavedToggle(QStringLiteral("quantize_loop"), 1.0)),
+          m_pQuantizeAllDecks(makeSavedToggle(QStringLiteral("quantize_all_decks"), 0.0)) {
     m_pAutoCue->setButtonMode(mixxx::control::ButtonMode::Toggle);
     m_pAutoHotcue->setButtonMode(mixxx::control::ButtonMode::Toggle);
 

@@ -1,5 +1,8 @@
 #include "engine/controls/cuecontrol.h"
 
+#include <algorithm>
+#include <cmath>
+
 #include "control/controlindicator.h"
 #include "control/controlobject.h"
 #include "control/controlpushbutton.h"
@@ -129,6 +132,8 @@ CueControl::CueControl(const QString& group,
           m_currentlyPreviewingIndex(Cue::kNoHotCue),
           m_pPlay(ControlObject::getControl(ConfigKey(group, "play"))),
           m_pStopButton(ControlObject::getControl(ConfigKey(group, "stop"))),
+          m_quantizeSnap(QStringLiteral("quantize_snap")),
+          m_quantizeHotcue(QStringLiteral("quantize_hotcue")),
           m_bypassCueSetByPlay(false),
           m_pCurrentSavedLoopControl(nullptr),
           m_trackMutex(QT_RECURSIVE_MUTEX_INIT) {
@@ -232,6 +237,31 @@ mixxx::audio::FramePos CueControl::nextTrigger(bool reverse,
         }
     }
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: a hot cue call that waits for the next beat (Quantize Mode not
+    // SNAP). It wins when it comes before the next saved jump.
+    const PendingJump pending = m_pendingJump.getValue();
+    if (!reverse && pending.id != m_pendingJumpDoneId.load(std::memory_order_acquire) &&
+            pending.trigger.isValid() && pending.target.isValid() &&
+            currentPosition.isValid()) {
+        mixxx::audio::FramePos pendingTrigger = pending.trigger;
+        if (pendingTrigger < currentPosition && pending.stepLength > 0) {
+            // The point went by before the engine saw it: use the next one.
+            pendingTrigger += std::ceil((currentPosition - pendingTrigger) / pending.stepLength) *
+                    pending.stepLength;
+        }
+        if (pendingTrigger >= currentPosition &&
+                (!triggerPosition.isValid() || pendingTrigger <= triggerPosition)) {
+            if (currentPosition + lookAheadFrames >= pendingTrigger) {
+                // This read reaches the point and makes the jump.
+                m_pendingJumpDoneId.store(pending.id, std::memory_order_release);
+            }
+            *pTargetPosition = pending.target;
+            return pendingTrigger;
+        }
+    }
+    // End of AI-generated text.
+
     if (pNextJump != nullptr &&
             pNextJump->getPosition() < pNextJump->getEndPosition() &&
             currentPosition + lookAheadFrames > pNextJump->getEndPosition()) {
@@ -243,6 +273,10 @@ mixxx::audio::FramePos CueControl::nextTrigger(bool reverse,
 }
 
 void CueControl::notifySeek(mixxx::audio::FramePos position) {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: any other seek cancels a hot cue call that waits for the beat.
+    clearPendingJump();
+    // End of AI-generated text.
     // Iterate over all the hotcues to find saved jump. If we sought inside the
     // jump range, ensure the jump is disabled to prevent double seek
     for (const auto& pControl : std::as_const(m_hotcueControls)) {
@@ -707,6 +741,9 @@ void CueControl::detachCue(HotcueControl* pControl) {
 // command intended for the old track that might be performed instead.
 void CueControl::trackLoaded(TrackPointer pNewTrack) {
     auto lock = lockMutex(&m_trackMutex);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    clearPendingJump();
+    // End of AI-generated text.
     if (m_pLoadedTrack) {
         disconnect(m_pLoadedTrack.get(), nullptr, this, nullptr);
 
@@ -1134,6 +1171,9 @@ mixxx::RgbColor CueControl::colorFromConfig(const ConfigKey& configKey) {
 
 void CueControl::hotcueSet(HotcueControl* pControl, double value, HotcueSetMode mode) {
     // AI-generated (Claude Code). Start of AI-generated text.
+    refreshQuantizeSettings();
+    // End of AI-generated text.
+    // AI-generated (Claude Code). Start of AI-generated text.
     // A set on a hidden pad that has a cue on the track overwrites that cue:
     // the cues show first, then the set replaces the cue at this number. No
     // shipped mapping sends hotcue_N_set to an occupied hidden pad.
@@ -1292,6 +1332,21 @@ void CueControl::hotcueGoto(HotcueControl* pControl, double value) {
     }
     const mixxx::audio::FramePos position = pControl->getPosition();
     if (position.isValid()) {
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // Mix Two: the rekordbox Quantize settings. Type HOT CUE off: the call
+        // is not quantized. Mode not SNAP: while playing, the jump waits for
+        // the next grid point of the quantize beat value.
+        refreshQuantizeSettings();
+        const bool quantize = cueQuantizeEnabled();
+        if (quantize && !m_quantizeSnap.get() && m_pPlay->toBool() &&
+                setPendingJump(quantizeCuePoint(position))) {
+            return;
+        }
+        if (!quantize && m_pQuantizeEnabled->toBool()) {
+            seekExact(position);
+            return;
+        }
+        // End of AI-generated text.
         seekAbs(position);
     }
 }
@@ -1674,6 +1729,9 @@ void CueControl::hintReader(gsl::not_null<HintVector*> pHintList) {
 // Moves the cue point to current position or to closest beat in case
 // quantize is enabled
 void CueControl::cueSet(double value) {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    refreshQuantizeSettings();
+    // End of AI-generated text.
     if (value <= 0) {
         return;
     }
@@ -2408,6 +2466,9 @@ void CueControl::publishMemoryCues(const QList<CuePointer>& memoryCues) {
 }
 
 void CueControl::memoryCueSet(double value) {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    refreshQuantizeSettings();
+    // End of AI-generated text.
     if (value <= 0) {
         return;
     }
@@ -2889,7 +2950,8 @@ mixxx::audio::FramePos CueControl::getQuantizedCurrentPosition() {
     // a future runs, depending on the buffering.
 
     // Don't quantize if quantization is disabled.
-    if (!m_pQuantizeEnabled->toBool()) {
+    // Mix Two: also not when Type HOT CUE is off.
+    if (!cueQuantizeEnabled()) {
         return info.currentPosition;
     }
 
@@ -2923,7 +2985,8 @@ mixxx::audio::FramePos CueControl::quantizeCuePoint(mixxx::audio::FramePos posit
     }
 
     // Don't quantize when quantization is disabled.
-    if (!m_pQuantizeEnabled->toBool()) {
+    // Mix Two: also not when Type HOT CUE is off.
+    if (!cueQuantizeEnabled()) {
         return position;
     }
 
@@ -3455,6 +3518,49 @@ HotcueControl::Status HotcueControl::getStatus() const {
 }
 
 // AI-generated (Claude Code). Start of AI-generated text.
+bool CueControl::cueQuantizeEnabled() const {
+    return m_pQuantizeEnabled->toBool() && m_quantizeHotcue.get();
+}
+
+void CueControl::refreshQuantizeSettings() {
+    m_quantizeSnap.refresh();
+    m_quantizeHotcue.refresh();
+}
+
+bool CueControl::setPendingJump(mixxx::audio::FramePos target) {
+    if (!target.isValid()) {
+        return false;
+    }
+    mixxx::BeatsPointer pBeats;
+    {
+        auto lock = lockMutex(&m_trackMutex);
+        if (m_pLoadedTrack) {
+            pBeats = m_pLoadedTrack->getBeats();
+        }
+    }
+    const mixxx::audio::FramePos currentPosition = frameInfo().currentPosition;
+    if (!pBeats || !currentPosition.isValid()) {
+        return false;
+    }
+    mixxx::audio::FramePos prevBeat;
+    mixxx::audio::FramePos nextBeat;
+    if (!pBeats->findPrevNextBeats(currentPosition, &prevBeat, &nextBeat, false)) {
+        return false;
+    }
+    const double stepBeats = m_pQuantizeBeats ? m_pQuantizeBeats->get() : 1.0;
+    PendingJump pending;
+    pending.id = m_pendingJumpLastId.fetch_add(1) + 1;
+    pending.trigger = nextSubdivision(prevBeat, nextBeat, currentPosition, stepBeats);
+    pending.stepLength = (nextBeat - prevBeat) * std::min(stepBeats, 1.0);
+    pending.target = target;
+    m_pendingJump.setValue(pending);
+    return true;
+}
+
+void CueControl::clearPendingJump() {
+    m_pendingJumpDoneId.store(m_pendingJump.getValue().id, std::memory_order_release);
+}
+
 CueMode cueModeFromConfig(const UserSettingsPointer& pConfig) {
     const ConfigKey key(QStringLiteral("[Controls]"), QStringLiteral("CueDefault"));
     bool ok = false;

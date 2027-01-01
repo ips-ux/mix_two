@@ -41,6 +41,15 @@ class LoadSettingsControls : public QObject {
     std::unique_ptr<ControlPushButton> m_pAutoHotcue;
     std::unique_ptr<ControlPushButton> m_pAutoCueToggle;
     std::unique_ptr<ControlPushButton> m_pAutoHotcueToggle;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: the rekordbox Quantize settings, saved: Mode SNAP
+    // ([App],quantize_snap), Type HOT CUE and LOOP/SAMPLER (quantize_hotcue,
+    // quantize_loop) and Q on all decks together (quantize_all_decks).
+    std::unique_ptr<ControlPushButton> m_pQuantizeSnap;
+    std::unique_ptr<ControlPushButton> m_pQuantizeHotcue;
+    std::unique_ptr<ControlPushButton> m_pQuantizeLoop;
+    std::unique_ptr<ControlPushButton> m_pQuantizeAllDecks;
+    // End of AI-generated text.
 };
 
 // End of AI-generated text.

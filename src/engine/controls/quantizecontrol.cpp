@@ -1,5 +1,6 @@
 #include "engine/controls/quantizecontrol.h"
 
+#include "control/control.h"
 #include "control/controlobject.h"
 #include "control/controlpushbutton.h"
 #include "engine/controls/enginecontrol.h"
@@ -7,6 +8,7 @@
 #include "preferences/usersettings.h"
 #include "track/track.h"
 #include "util/assert.h"
+#include "util/compatibility/qmutex.h"
 
 #include <cmath>
 
@@ -48,6 +50,56 @@ mixxx::audio::FramePos quantizeSubdivided(mixxx::audio::FramePos prevBeat,
     const double steps = std::round(fraction / stepBeats);
     return prevBeat + steps * stepBeats * beatLength;
 }
+
+mixxx::audio::FramePos nextSubdivision(mixxx::audio::FramePos prevBeat,
+        mixxx::audio::FramePos nextBeat,
+        mixxx::audio::FramePos position,
+        double stepBeats) {
+    VERIFY_OR_DEBUG_ASSERT(prevBeat.isValid() && nextBeat.isValid() && position.isValid()) {
+        return position;
+    }
+    const mixxx::audio::FrameDiff_t beatLength = nextBeat - prevBeat;
+    if (beatLength <= 0) {
+        return nextBeat;
+    }
+    if (!(stepBeats > 0.0) || stepBeats >= 1.0) {
+        return position < nextBeat ? nextBeat : nextBeat + beatLength;
+    }
+    const mixxx::audio::FrameDiff_t stepLength = stepBeats * beatLength;
+    const double steps = std::floor((position - prevBeat) / stepLength) + 1;
+    return prevBeat + steps * stepLength;
+}
+
+namespace {
+const QString kAppGroup = QStringLiteral("[App]");
+const ConfigKey kAllDecksKey(kAppGroup, QStringLiteral("quantize_all_decks"));
+} // namespace
+
+AppQuantizeSetting::AppQuantizeSetting(const QString& item)
+        : m_key(kAppGroup, item),
+          m_pControl(nullptr) {
+}
+
+void AppQuantizeSetting::refresh() {
+    if (m_pControl.load(std::memory_order_acquire)) {
+        return;
+    }
+    const auto locker = lockMutex(&m_mutex);
+    if (m_pControl.load(std::memory_order_relaxed)) {
+        return;
+    }
+    QSharedPointer<ControlDoublePrivate> pControl =
+            ControlDoublePrivate::getControl(m_key, ControlFlag::NoWarnIfMissing);
+    if (pControl) {
+        m_pKeepAlive = pControl;
+        m_pControl.store(pControl.data(), std::memory_order_release);
+    }
+}
+
+bool AppQuantizeSetting::get() const {
+    const ControlDoublePrivate* pControl = m_pControl.load(std::memory_order_acquire);
+    return pControl == nullptr || pControl->get() > 0.0;
+}
 // End of AI-generated text.
 
 QuantizeControl::QuantizeControl(const QString& group,
@@ -83,6 +135,13 @@ QuantizeControl::QuantizeControl(const QString& group,
             &ControlObject::valueChanged,
             this,
             &QuantizeControl::slotQuantizeBeatsCycle,
+            Qt::DirectConnection);
+    // Mix Two: Q on all decks together ([App],quantize_all_decks).
+    m_isDeck = group.startsWith(QStringLiteral("[Channel"));
+    connect(m_pCOQuantizeEnabled,
+            &ControlObject::valueChanged,
+            this,
+            &QuantizeControl::slotQuantizeChanged,
             Qt::DirectConnection);
     // End of AI-generated text.
 }
@@ -120,6 +179,36 @@ void QuantizeControl::slotQuantizeBeatsCycle(double value) {
         }
     }
     m_pCOQuantizeBeats->setAndConfirm(kQuantizeBeatsValues[next]);
+}
+
+void QuantizeControl::slotQuantizeChanged(double value) {
+    // A push on [Q] of one deck also switches the other decks when
+    // [App],quantize_all_decks is on, as rekordbox does. Samplers and preview
+    // decks keep their own [Q]. This runs in the thread of the push.
+    if (!m_isDeck) {
+        return;
+    }
+    QSharedPointer<ControlDoublePrivate> pAllDecks =
+            ControlDoublePrivate::getControl(kAllDecksKey, ControlFlag::NoWarnIfMissing);
+    if (!pAllDecks || pAllDecks->get() <= 0.0) {
+        return;
+    }
+    // Each deck that changes does the same; values that do not change stop it.
+    for (int i = 1;; ++i) {
+        const QString deckGroup = QStringLiteral("[Channel%1]").arg(i);
+        if (deckGroup == getGroup()) {
+            continue;
+        }
+        const ConfigKey key(deckGroup, QStringLiteral("quantize"));
+        ControlObject* pQuantize = ControlObject::getControl(key, ControlFlag::NoWarnIfMissing);
+        if (!pQuantize) {
+            break;
+        }
+        if (pQuantize->get() != value) {
+            // Set as a non-owner, so the other deck's controls hear it.
+            ControlObject::set(key, value);
+        }
+    }
 }
 // End of AI-generated text.
 

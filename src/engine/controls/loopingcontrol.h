@@ -5,6 +5,7 @@
 
 #include "control/controlvalue.h"
 #include "engine/controls/enginecontrol.h"
+#include "engine/controls/quantizecontrol.h"
 #include "preferences/usersettings.h"
 #include "track/beats.h"
 #include "track/track_decl.h"
@@ -246,6 +247,12 @@ class LoopingControl : public EngineControl {
     ControlValueAtomic<mixxx::audio::FramePos> m_currentPosition;
     ControlObject* m_pQuantizeEnabled;
     ControlObject* m_pQuantizeBeats;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: [App],quantize_snap and [App],quantize_loop (Type LOOP).
+    AppQuantizeSetting m_quantizeSnap;
+    AppQuantizeSetting m_quantizeLoop;
+    void refreshQuantizeSettings();
+    // End of AI-generated text.
     QAtomicPointer<BeatLoopingControl> m_pActiveBeatLoop;
 
     // Base BeatLoop Control Object.
