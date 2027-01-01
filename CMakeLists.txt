@@ -3281,6 +3281,7 @@ if(BUILD_TESTING)
     src/test/beatfxquality_test.cpp
     src/test/beatfxlevel_test.cpp
     src/test/beatfxroll_test.cpp
+    src/test/beatfxroster_test.cpp
     src/test/fxbpmtap_test.cpp
     src/test/beatfxvinylbrake_test.cpp
     src/test/visibleeffectslist_test.cpp

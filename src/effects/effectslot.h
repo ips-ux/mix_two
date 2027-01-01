@@ -131,6 +131,10 @@ class EffectSlot : public QObject {
     void slotNextEffect(double v);
     void slotPrevEffect(double v);
     void slotLoadedEffectRequest(double value);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: loads BEAT FX number `value` of the rekordbox 6 selector.
+    void slotBeatFxSelectRequest(double value);
+    // End of AI-generated text.
     void slotClear(double v);
     void slotEffectSelector(double v);
     void slotPresetListVisibleChanged(bool visible);
@@ -187,6 +191,10 @@ class EffectSlot : public QObject {
     std::unique_ptr<ControlObject> m_pControlNextEffect;
     std::unique_ptr<ControlObject> m_pControlPrevEffect;
     std::unique_ptr<ControlObject> m_pControlLoadedEffect;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: beatfx_select, the BEAT FX number 1-34 (0 = none).
+    std::unique_ptr<ControlObject> m_pControlBeatFxSelect;
+    // End of AI-generated text.
     std::unique_ptr<ControlEncoder> m_pControlEffectSelector;
     std::unique_ptr<ControlObject> m_pControlClear;
     std::unique_ptr<ControlPotmeter> m_pControlMetaParameter;

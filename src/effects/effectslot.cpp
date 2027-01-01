@@ -4,6 +4,7 @@
 
 #include "control/controlencoder.h"
 #include "control/controlpushbutton.h"
+#include "effects/backends/builtin/beatfxroster.h"
 #include "effects/backends/effectmanifest.h"
 #include "effects/defs.h"
 #include "effects/effectbuttonparameterslot.h"
@@ -93,6 +94,19 @@ EffectSlot::EffectSlot(const QString& group,
     m_pControlLoadedEffect->connectValueChangeRequest(
             this,
             &EffectSlot::slotLoadedEffectRequest);
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: beatfx_select loads a BEAT FX by its number in the rekordbox 6
+    // selector (1-34), by identity, so the DJ's order of the visible effects
+    // and the hidden effects do not matter. It reads back the number of the
+    // loaded BEAT FX, or 0. A number whose effect is not built changes
+    // nothing.
+    m_pControlBeatFxSelect = std::make_unique<ControlObject>(
+            ConfigKey(m_group, "beatfx_select"));
+    m_pControlBeatFxSelect->connectValueChangeRequest(
+            this,
+            &EffectSlot::slotBeatFxSelectRequest);
+    // End of AI-generated text.
 
     connect(m_pVisibleEffects.get(),
             &VisibleEffectsList::visibleEffectsListChanged,
@@ -374,6 +388,10 @@ void EffectSlot::loadEffectInner(const EffectManifestPointer pManifest,
 
     // ControlObjects are 1-indexed
     m_pControlLoadedEffect->setAndConfirm(m_pVisibleEffects->indexOf(pManifest) + 1);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: the roster number of a loaded BEAT FX, or 0.
+    // End of AI-generated text.
+    m_pControlBeatFxSelect->setAndConfirm(beatfx::rosterNumber(pManifest->id()));
 
     emit effectChanged();
     updateEngineState();
@@ -386,6 +404,7 @@ void EffectSlot::unloadEffect() {
 
     m_pControlLoaded->forceSet(0.0);
     m_pControlLoadedEffect->setAndConfirm(0.0);
+    m_pControlBeatFxSelect->setAndConfirm(0.0);
     for (const auto& pControlNumParameters : std::as_const(m_pControlNumParameters)) {
         pControlNumParameters->forceSet(0.0);
     }
@@ -529,6 +548,19 @@ void EffectSlot::slotLoadedEffectRequest(double value) {
     // loadEffectInner calls setAndConfirm
     loadEffectWithDefaults(m_pVisibleEffects->at(index));
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+void EffectSlot::slotBeatFxSelectRequest(double value) {
+    const EffectManifestPointer pManifest =
+            beatfx::beatFxSelectManifest(value, m_pBackendManager);
+    if (!pManifest) {
+        // Not a roster number, or the effect is not built: nothing changes.
+        return;
+    }
+    // loadEffectInner calls setAndConfirm
+    loadEffectWithDefaults(pManifest);
+}
+// End of AI-generated text.
 
 void EffectSlot::visibleEffectsListChanged() {
     if (isLoaded()) {

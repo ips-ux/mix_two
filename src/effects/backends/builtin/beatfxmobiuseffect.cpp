@@ -20,7 +20,7 @@ EffectManifestPointer BeatFxMobiusEffect<Triangle>::getManifest() {
     EffectManifestPointer pManifest(new EffectManifest());
     beatfx::setCommonManifest(pManifest,
             getId(),
-            Triangle ? QStringLiteral("MOBIUS (TRI)") : QStringLiteral("MOBIUS (SAW)"),
+            Triangle ? QStringLiteral("MOBIUS TRI") : QStringLiteral("MOBIUS SAW"),
             QObject::tr("A wave whose pitch seems to rise or fall without "
                         "end, one octave per beat fraction, mixed into the sound."));
     pManifest->setAddDryToWet(false);

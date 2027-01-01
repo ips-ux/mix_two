@@ -21,7 +21,7 @@ EffectManifestPointer BeatFxMtDelayEffect::getManifest() {
     EffectManifestPointer pManifest(new EffectManifest());
     beatfx::setCommonManifest(pManifest,
             getId(),
-            QStringLiteral("MULTI TAP DELAY"),
+            QStringLiteral("MT DELAY"),
             QObject::tr("A delayed sound plays up to 7 times, 1/8 of the "
                         "beat fraction apart."));
     beatfx::addBeatParameter(pManifest);
