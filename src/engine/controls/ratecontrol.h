@@ -246,6 +246,17 @@ private:
   PollingControlProxy m_slipEnabled;
   // Mix Two: SLIP REVERSE turned slip mode on, so it turns it off again.
   bool m_reverseRollOwnsSlip = false;
+  // Mix Two: Touch/Brake and Release/Start for the jog top
+  // ([ChannelN],vinyl_brake_time and vinyl_start_time, made by the
+  // EngineBuffer). m_platterTouchBrake is the speed factor while a touch
+  // brakes a playing deck; m_platterStartFactor ramps play up after a
+  // release.
+  PollingControlProxy m_vinylBrakeTime;
+  PollingControlProxy m_vinylStartTime;
+  double m_platterTouchBrake = 0.0;
+  double m_platterBrakeTurn = 0.0;
+  double m_platterPlayRate = 0.0;
+  double m_platterStartFactor = 1.0;
 
   // Values used when temp and perm rate buttons are pressed
   static ControlValueAtomic<double> m_dTemporaryRateChangeCoarse;

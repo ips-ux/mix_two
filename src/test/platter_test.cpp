@@ -349,4 +349,83 @@ TEST_F(PlatterSpinTest, PlayDuringAnUntouchedScratchBends) {
     EXPECT_EQ(kBend, state());
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// Mix Two: Touch/Brake and Release/Start ([ChannelN],vinyl_brake_time and
+// vinyl_start_time) on the jog top.
+class PlatterRampTest : public PlatterSpinTest {
+  protected:
+    void setTimes(double brake, double start) {
+        ControlObject::set(ConfigKey(m_sGroup1, "vinyl_brake_time"), brake);
+        ControlObject::set(ConfigKey(m_sGroup1, "vinyl_start_time"), start);
+    }
+    /// Processes one buffer; returns how far the track moved (seconds).
+    double step() {
+        const double before = exact();
+        ProcessBuffer();
+        return exact() - before;
+    }
+    void playFor(int buffers) {
+        ControlObject::set(ConfigKey(m_sGroup1, "play"), 1.0);
+        process(buffers);
+    }
+};
+
+TEST_F(PlatterRampTest, TimesZeroKeepTouchAndReleaseAsBefore) {
+    setTimes(0.0, 0.0);
+    playFor(20);
+    touch(true);
+    step(); // eases into the stop
+    EXPECT_NEAR(0.0, step(), 1e-9);
+    process(10);
+    touch(false);
+    step(); // the release buffer
+    EXPECT_NEAR(bufferSeconds(), step(), 1e-9);
+}
+
+TEST_F(PlatterRampTest, TouchBrakeRampsAPlayingDeckToAStop) {
+    setTimes(0.5, 0.0);
+    playFor(20);
+    const double start = exact();
+    touch(true);
+    int moving = 0;
+    double last = 1.0;
+    for (int i = 0; i < 60; ++i) {
+        const double moved = step();
+        if (moved > 1e-9) {
+            ++moving;
+            EXPECT_LE(moved, last + 1e-9) << "the brake only slows down";
+            last = moved;
+        }
+    }
+    EXPECT_NEAR(0.5 / bufferSeconds(), moving, 1.0);
+    // A linear stop over 0.5 s covers a quarter second of track.
+    EXPECT_NEAR(0.25, exact() - start, 0.01);
+    EXPECT_NEAR(0.0, step(), 1e-9); // then the hand holds the track
+}
+
+TEST_F(PlatterRampTest, AHandTurnEndsTheTouchBrake) {
+    setTimes(2.0, 0.0);
+    playFor(20);
+    touch(true);
+    process(5);
+    const double braking = exact();
+    turnFor(-1.0, 20); // the hand pulls back
+    EXPECT_LT(exact(), braking);
+}
+
+TEST_F(PlatterRampTest, ReleaseStartRampsUpToPlaySpeed) {
+    setTimes(0.0, 0.5);
+    playFor(20);
+    touch(true);
+    process(20);
+    touch(false);
+    step(); // the release buffer
+    const double first = step();
+    EXPECT_GT(first, 0.0);
+    EXPECT_LT(first, 0.1 * bufferSeconds());
+    process(static_cast<int>(std::ceil(0.5 / bufferSeconds())));
+    EXPECT_NEAR(bufferSeconds(), step(), 1e-9);
+}
+// End of AI-generated text.
+
 } // namespace

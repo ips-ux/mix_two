@@ -233,6 +233,10 @@ RateControl::RateControl(const QString& group, UserSettingsPointer pConfig)
           m_pVCMode(nullptr),
           m_syncMode(group, QStringLiteral("sync_mode")),
           m_slipEnabled(group, QStringLiteral("slip_enabled")),
+          m_vinylBrakeTime(ConfigKey(group, QStringLiteral("vinyl_brake_time")),
+                  ControlFlag::NoAssertIfMissing),
+          m_vinylStartTime(ConfigKey(group, QStringLiteral("vinyl_start_time")),
+                  ControlFlag::NoAssertIfMissing),
           m_wrapAroundCount(0),
           m_jumpPos(mixxx::audio::FramePos()),
           m_targetPos(mixxx::audio::FramePos()),
@@ -521,6 +525,20 @@ double RateControl::calculatePlatterRate(
     const double bufferSeconds = outputFrames / outputRate;
     const double position = frameInfo().currentPosition.value();
     if (!m_platterActive) {
+        // Mix Two: Touch/Brake. A touch of a playing deck slows it down over
+        // the brake time, unless the hand turns the platter first.
+        if (m_platterTouchBrake > 0.0) {
+            const double brakeTime = std::clamp(m_vinylBrakeTime.get(), 0.0, 5.0);
+            m_platterBrakeTurn += std::fabs(turn);
+            const bool handTakesOver = m_platterBrakeTurn >= kPlatterDeadZoneRevolutions &&
+                    std::fabs(turn) * kPlatterSecondsPerRevolution / bufferSeconds >=
+                            kPlatterDeadZoneMinSpeed;
+            m_platterTouchBrake -= brakeTime > 0.0 ? bufferSeconds / brakeTime : 1.0;
+            if (m_platterTouchBrake > 0.0 && !handTakesOver) {
+                return m_platterPlayRate * m_platterTouchBrake;
+            }
+            m_platterTouchBrake = 0.0;
+        }
         // Touched: stop the track. The renderer eases into the stop over
         // this buffer, so the anchor is taken in the next one.
         startPlatterScratch();
@@ -745,12 +763,20 @@ bool RateControl::processPlatter(double baserate,
             m_platterUntouchedScratch = false;
             m_platterPlayingAtTouch = playing;
             m_platterBend = 0.0;
+            // Mix Two: Touch/Brake for a deck that plays.
+            m_platterTouchBrake =
+                    playing && touchedNow && m_vinylBrakeTime.get() > 0.0 ? 1.0 : 0.0;
+            m_platterBrakeTurn = 0.0;
+            m_platterPlayRate = playRate;
+            m_platterStartFactor = 1.0;
             setPlatterState(kPlatterScratch);
         }
         *pRate = calculatePlatterRate(baserate, samplesPerBuffer, turn);
         if (!touchedNow) {
             // Released: spin on if this buffer still moved.
             m_platterActive = false;
+            const double releaseSpeed = m_platterTouchBrake; // > 0: still braking
+            m_platterTouchBrake = 0.0;
             m_platterSlowCount = 0;
             if (moved && !m_platterReversed && platterSpinGoesOn(playing, playRate, speed)) {
                 m_platterSpinDirection = speed > 0.0 ? 1 : -1;
@@ -759,6 +785,11 @@ bool RateControl::processPlatter(double baserate,
             } else {
                 m_platterSpinDirection = m_platterDirection != 0 ? m_platterDirection : 1;
                 stopDriving();
+                // Mix Two: Release/Start ramps play up from the stop (or from
+                // the speed of a brake that has not ended).
+                if (playing && m_vinylStartTime.get() > 0.0) {
+                    m_platterStartFactor = releaseSpeed;
+                }
             }
         }
         return true;
@@ -1089,6 +1120,22 @@ double RateControl::calculateSpeed(double baserate,
             }
         }
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: Release/Start after a touch release of the jog top.
+    if (m_platterStartFactor < 1.0) {
+        const double startTime = std::clamp(m_vinylStartTime.get(), 0.0, 5.0);
+        const double outputRate = m_pSampleRate.get();
+        if (paused || *pReportScratching || startTime <= 0.0 || outputRate <= 0.0) {
+            m_platterStartFactor = 1.0;
+        } else {
+            m_platterStartFactor = std::min(1.0,
+                    m_platterStartFactor +
+                            static_cast<double>(samplesPerBuffer) / 2.0 / outputRate /
+                                    startTime);
+            rate *= m_platterStartFactor;
+        }
+    }
+    // End of AI-generated text.
     return rate;
 }
 
