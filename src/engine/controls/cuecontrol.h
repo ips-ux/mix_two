@@ -400,6 +400,16 @@ class CueControl : public EngineControl {
     AppQuantizeSetting m_quantizeHotcue;
     // [App],memory_cue_call_lock (default off).
     AppQuantizeSetting m_memoryCueCallLock;
+    // Mix Two: slip hot cue. [ChannelN],slip_enabled, the hot cue pads held
+    // down in slip mode during playback (one bit each), and whether one of
+    // them is a saved loop. The release of the last one goes back to the
+    // background. Written in the thread of the push.
+    ControlObject* m_pSlipEnabled;
+    std::atomic<quint64> m_slipHeldHotcues{0};
+    std::atomic<bool> m_slipHeldSavedLoop{false};
+    /// Press (true) or release of a hot cue pad: the slip hot cue rule.
+    /// Returns true when the release ends a slip hot cue.
+    bool slipHotcuePad(HotcueControl* pControl, const CuePointer& pCue, bool pressed);
     /// A hot cue call that waits for the next beat (Quantize Mode not SNAP).
     /// Written by the thread of the push, read in the engine thread; the
     /// engine marks a jump as done with m_pendingJumpDoneId and never writes

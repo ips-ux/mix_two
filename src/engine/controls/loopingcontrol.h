@@ -252,6 +252,16 @@ class LoopingControl : public EngineControl {
     AppQuantizeSetting m_quantizeSnap;
     AppQuantizeSetting m_quantizeLoop;
     void refreshQuantizeSettings();
+    /// Mix Two: ends the loop. In slip mode, a loop made after slip mode
+    /// went on (not a roll) also goes back to the background.
+    void exitLoop();
+    /// Mix Two: the end of the last loop roll. With slip mode on before the
+    /// roll, slip mode stays on and the deck goes back to the background;
+    /// else slip mode goes off, as in Mixxx.
+    void endRollSlip();
+    void startRollSlip();
+    // True when slip mode was on before the first active loop roll.
+    bool m_bSlipOnBeforeRoll = false;
     // End of AI-generated text.
     QAtomicPointer<BeatLoopingControl> m_pActiveBeatLoop;
 

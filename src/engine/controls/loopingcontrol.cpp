@@ -1041,7 +1041,8 @@ void LoopingControl::slotLoopExit(double val) {
 
     // If we're looping, stop looping
     if (m_bLoopingEnabled) {
-        setLoopingEnabled(false);
+        // Mix Two: with the slip return (exitLoop()).
+        exitLoop();
     }
 }
 
@@ -1072,13 +1073,17 @@ void LoopingControl::slotLoopEnabledValueChangeRequest(double value) {
         if (m_bLoopingEnabled) {
             // Looping is currently enabled, disable the loop. If loop roll
             // was active, also disable slip.
+            // Mix Two: slip mode that was on before the roll stays on, and
+            // the deck goes back to the background (endRollSlip(), exitLoop()).
             if (m_bLoopRollActive) {
-                m_pSlipEnabled->set(0);
+                setLoopingEnabled(false);
+                endRollSlip();
                 m_bLoopRollActive = false;
                 m_activeLoopRolls.clear();
+            } else {
+                // setAndConfirm is called by setLoopingEnabled
+                exitLoop();
             }
-            // setAndConfirm is called by setLoopingEnabled
-            setLoopingEnabled(false);
         } else {
             VERIFY_OR_DEBUG_ASSERT(!m_pCOLoopEnabled->toBool()) {
                 m_pCOLoopEnabled->setAndConfirm(0.0);
@@ -1095,12 +1100,15 @@ void LoopingControl::slotReloopToggle(double val) {
     // If we're looping, stop looping
     if (m_bLoopingEnabled) {
         // If loop roll was active, also disable slip.
+        // Mix Two: see slotLoopEnabledValueChangeRequest().
         if (m_bLoopRollActive) {
-            m_pSlipEnabled->set(0);
+            setLoopingEnabled(false);
+            endRollSlip();
             m_bLoopRollActive = false;
             m_activeLoopRolls.clear();
+        } else {
+            exitLoop();
         }
-        setLoopingEnabled(false);
         //qDebug() << "reloop_toggle looping off";
     } else {
         // If we're not looping, enable the loop. If the loop is ahead of the
@@ -1374,6 +1382,8 @@ void LoopingControl::slotBeatLoopActivateRoll(
     storeLoopInfo();
 
     // Disregard existing loops (except beatlooprolls).
+    // Mix Two: remember whether slip mode was on before the roll.
+    startRollSlip();
     m_pSlipEnabled->set(1);
     slotBeatLoop(pBeatLoopControl->getSize(), m_bLoopRollActive, true, forcedAnchor);
     m_bLoopRollActive = true;
@@ -1382,6 +1392,11 @@ void LoopingControl::slotBeatLoopActivateRoll(
 
 void LoopingControl::slotBeatLoopDeactivate(BeatLoopingControl* pBeatLoopControl) {
     Q_UNUSED(pBeatLoopControl);
+    // Mix Two: with the slip return (exitLoop()).
+    if (m_bLoopingEnabled && !m_bLoopRollActive) {
+        exitLoop();
+        return;
+    }
     setLoopingEnabled(false);
 }
 
@@ -1414,7 +1429,8 @@ void LoopingControl::slotBeatLoopDeactivateRoll(BeatLoopingControl* pBeatLoopCon
     // by something that was not a rolling beatloop.
     if (m_activeLoopRolls.empty()) {
         setLoopingEnabled(false);
-        m_pSlipEnabled->set(0);
+        // Mix Two: slip mode that was on before the roll stays on.
+        endRollSlip();
         m_bLoopRollActive = false;
         restoreLoopInfo();
     } else {
@@ -1493,6 +1509,33 @@ bool LoopingControl::quantizeEnabledAndHasTrueTrackBeats() const {
 }
 
 // AI-generated (Claude Code). Start of AI-generated text.
+void LoopingControl::exitLoop() {
+    // Read before setLoopingEnabled(false) changes it.
+    const bool slipReturn = m_bLoopingEnabled && m_pSlipEnabled->toBool() &&
+            !m_bLoopRollActive && !m_bloopOrRepeatWasEnabledBeforeSlipEnable;
+    setLoopingEnabled(false);
+    EngineBuffer* pEngineBuffer = getEngineBuffer();
+    if (slipReturn && pEngineBuffer) {
+        pEngineBuffer->requestSlipReturn();
+    }
+}
+
+void LoopingControl::startRollSlip() {
+    if (!m_bLoopRollActive) {
+        m_bSlipOnBeforeRoll = m_pSlipEnabled->toBool();
+    }
+}
+
+void LoopingControl::endRollSlip() {
+    EngineBuffer* pEngineBuffer = getEngineBuffer();
+    if (m_bSlipOnBeforeRoll && pEngineBuffer) {
+        pEngineBuffer->requestSlipReturn();
+    } else {
+        m_pSlipEnabled->set(0.0);
+    }
+    m_bSlipOnBeforeRoll = false;
+}
+
 void LoopingControl::refreshQuantizeSettings() {
     m_quantizeSnap.refresh();
     m_quantizeLoop.refresh();
@@ -1820,7 +1863,8 @@ void LoopingControl::slotBeatLoopToggle(double pressed) {
             getEngineBuffer()->slipQuitAndAdopt();
         } else {
             // Deactivate the loop if we're already looping
-            setLoopingEnabled(false);
+            // Mix Two: with the slip return (exitLoop()).
+            exitLoop();
         }
     } else {
         // Create a loop at current position
@@ -1835,12 +1879,14 @@ void LoopingControl::slotBeatLoopRollActivate(double pressed) {
             // Make sure slip mode is not turned off if it was turned on
             // by something that was not a rolling beatloop.
             if (m_bLoopRollActive) {
-                m_pSlipEnabled->set(0.0);
+                // Mix Two: slip mode that was on before the roll stays on.
+                endRollSlip();
                 m_bLoopRollActive = false;
                 m_activeLoopRolls.clear();
             }
         } else {
             storeLoopInfo();
+            startRollSlip();
             m_pSlipEnabled->set(1.0);
             slotBeatLoop(m_pCOBeatLoopSize->get());
             m_bLoopRollActive = true;
@@ -1858,7 +1904,8 @@ void LoopingControl::slotBeatLoopRollActivate(double pressed) {
         // Make sure slip mode is not turned off if it was turned on
         // by something that was not a rolling beatloop.
         if (m_bLoopRollActive) {
-            m_pSlipEnabled->set(0.0);
+            // Mix Two: slip mode that was on before the roll stays on.
+            endRollSlip();
             m_bLoopRollActive = false;
             m_activeLoopRolls.clear();
         }

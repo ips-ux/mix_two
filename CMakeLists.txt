@@ -3232,6 +3232,7 @@ if(BUILD_TESTING)
     src/test/portmidienumeratortest.cpp
     src/test/quantizebeats_test.cpp
     src/test/samplerpad_test.cpp
+    src/test/slipreturn_test.cpp
     src/test/queryutiltest.cpp
     src/test/rangelist_test.cpp
     src/test/readaheadmanager_test.cpp

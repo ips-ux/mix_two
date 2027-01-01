@@ -135,6 +135,8 @@ CueControl::CueControl(const QString& group,
           m_quantizeSnap(QStringLiteral("quantize_snap")),
           m_quantizeHotcue(QStringLiteral("quantize_hotcue")),
           m_memoryCueCallLock(QStringLiteral("memory_cue_call_lock"), false),
+          m_pSlipEnabled(ControlObject::getControl(
+                  ConfigKey(group, "slip_enabled"), ControlFlag::NoWarnIfMissing)),
           m_bypassCueSetByPlay(false),
           m_pCurrentSavedLoopControl(nullptr),
           m_trackMutex(QT_RECURSIVE_MUTEX_INIT) {
@@ -744,6 +746,8 @@ void CueControl::trackLoaded(TrackPointer pNewTrack) {
     auto lock = lockMutex(&m_trackMutex);
     // AI-generated (Claude Code). Start of AI-generated text.
     clearPendingJump();
+    m_slipHeldHotcues.store(0);
+    m_slipHeldSavedLoop.store(false);
     // End of AI-generated text.
     if (m_pLoadedTrack) {
         disconnect(m_pLoadedTrack.get(), nullptr, this, nullptr);
@@ -1531,6 +1535,9 @@ void CueControl::hotcueActivate(HotcueControl* pControl, double value, HotcueSet
                 pCue->getType() != mixxx::CueType::Invalid) {
             if (m_pPlay->toBool() && m_currentlyPreviewingIndex == Cue::kNoHotCue) {
                 // playing by Play button
+                // AI-generated (Claude Code). Start of AI-generated text.
+                slipHotcuePad(pControl, pCue, true);
+                // End of AI-generated text.
                 switch (pCue->getType()) {
                 case mixxx::CueType::HotCue:
                     hotcueGoto(pControl, value);
@@ -1573,11 +1580,55 @@ void CueControl::hotcueActivate(HotcueControl* pControl, double value, HotcueSet
         }
     } else {
         // released
+        // AI-generated (Claude Code). Start of AI-generated text.
+        slipHotcuePad(pControl, pCue, false);
+        // End of AI-generated text.
         hotcueActivatePreview(pControl, value);
     }
 
     setHotcueFocusIndex(pControl->getHotcueIndex());
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+bool CueControl::slipHotcuePad(HotcueControl* pControl, const CuePointer& pCue, bool pressed) {
+    const int index = pControl->getHotcueIndex();
+    if (index < 0 || index >= 64) {
+        return false;
+    }
+    const quint64 bit = quint64{1} << index;
+    if (pressed) {
+        // In slip mode, a hot cue or saved loop played from a held pad goes
+        // back to the background when the last held pad is released
+        // (DDJ-800 manual p.58, slip hot cue).
+        if (!m_pSlipEnabled || !m_pSlipEnabled->toBool() || !pCue) {
+            return false;
+        }
+        const mixxx::CueType type = pCue->getType();
+        if (type != mixxx::CueType::HotCue && type != mixxx::CueType::Loop) {
+            return false;
+        }
+        if (type == mixxx::CueType::Loop) {
+            m_slipHeldSavedLoop.store(true);
+        }
+        m_slipHeldHotcues.fetch_or(bit);
+        return false;
+    }
+    const quint64 before = m_slipHeldHotcues.fetch_and(~bit);
+    if (!(before & bit) || (before & ~bit) != 0) {
+        // Not a slip hot cue, or another pad is still held.
+        return false;
+    }
+    if (m_slipHeldSavedLoop.exchange(false) && m_pLoopEnabled->toBool()) {
+        // The saved loop of the pad ends with the pad.
+        m_pLoopEnabled->set(0.0);
+    }
+    EngineBuffer* pEngineBuffer = getEngineBuffer();
+    if (pEngineBuffer) {
+        pEngineBuffer->requestSlipReturn();
+    }
+    return true;
+}
+// End of AI-generated text.
 
 void CueControl::hotcueActivatePreview(HotcueControl* pControl, double value) {
     if (value != 0) {
