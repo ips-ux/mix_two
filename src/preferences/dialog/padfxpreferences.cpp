@@ -198,7 +198,8 @@ void PadFxTableEditor::typeChanged(int preset) {
         row.pBeat->setCurrentIndex(lastStep);
     }
     row.pBeat->setEnabled(steps > 0);
-    row.pLevel->setEnabled(type != padfx::kNone);
+    // A Release FX has no level.
+    row.pLevel->setEnabled(padfx::isEffectType(type));
     row.pHold->setEnabled(padfx::isReleaseType(type));
 }
 

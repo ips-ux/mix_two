@@ -42,6 +42,8 @@ DlgPrefEffects::DlgPrefEffects(QWidget* pParent,
         pLayout->addWidget(m_pPadFxTableEditor);
         pLayout->addStretch(1);
         effectsTabs->addTab(pTab, tr("Release FX and Pad FX"));
+        // The page scrolls: the wheel must not change a value on its way.
+        setScrollSafeGuardForAllInputWidgets(pTab);
     }
     // End of AI-generated text.
 

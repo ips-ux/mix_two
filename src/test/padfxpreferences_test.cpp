@@ -166,7 +166,7 @@ TEST_F(PadFxTableEditorTest, ATypeChangeDisablesAndDoesNotShift) {
             {padfx::kRoll, true, false, true, false},
             {padfx::kFlanger, true, true, true, false},
             {padfx::kHpf, false, false, true, false},
-            {padfx::kReleaseBackspin, true, false, true, true},
+            {padfx::kReleaseBackspin, true, false, false, true},
             {padfx::kNone, false, false, false, false},
     };
     for (const Case& c : cases) {
