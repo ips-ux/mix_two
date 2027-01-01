@@ -1,8 +1,11 @@
 {\rtf1\ansi\ansicpg1252\deff0\nouicompat{\fonttbl{\f0\fnil\fcharset0 Courier New;}}
 {\colortbl ;\red0\green0\blue255;}
 {\*\generator Riched20 10.0.14393}\viewkind4\uc1
-\pard\qj\ul\b\f0\fs22\lang1036 Mixxx @CMAKE_PROJECT_VERSION@, Digital DJ'ing software.\ulnone\b0\fs24\par
+\pard\qj\ul\b\f0\fs22\lang1036 Mix Two @CMAKE_PROJECT_VERSION@, Digital DJ'ing software, based on Mixxx.\ulnone\b0\fs24\par
 \fs22 Copyright (C) 2001-2026 Mixxx Development Team\par
+Copyright (C) 2026 ips-ux (the changes of Mix Two)\par
+\par
+Mix Two is a modified version of Mixxx. ips-ux changed it from 2026 on. Mix Two is not made, supported or endorsed by the Mixxx project. "Mixxx" is a trademark of Mixxx e.V.\par
 \par
 Promotional tracks are copyright their respective owners and\par
 distributed with permission.\par
@@ -15,7 +18,7 @@ On Windows you may receive a copy of the Microsoft Visual Studio runtime librari
 \par
 This distribution of Mixxx may include skins that are licensed under a Creative Commons license. Full licensing information is available individually for each skin, located in their "skin.xml" file.\par
 \par
-The source code for Mixxx itself is licensed under the GPL v2 and the GPL v2 with an App Store exception as follows:\par
+The source code of Mixxx and of Mix Two is licensed under the GPL v2 or later as follows:\par
 \par
 This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\par
 \par
@@ -168,7 +171,7 @@ Each version is given a distinguishing version number.  If the Program specifies
 
 \pard\qj\par
 
-\pard\fi284\qj 13. In addition, as a special exception, you are granted the additional right to distribute this Program subject to the Mac App Store Product Usage Rules [3] and Licensed Application End User License Agreement [2], if the source code is made available on the Mixxx Website under the terms of the GPL.\par
+\pard\fi284\qj 13. (Mix Two: the Mac App Store exception of Mixxx is not part of the Mix Two licence, because Mix Two is not published on the Mixxx Website.)\par
 
 \pard\qj\par
 \tab\tab      END OF TERMS AND CONDITIONS\par

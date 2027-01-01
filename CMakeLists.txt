@@ -5868,21 +5868,56 @@ configure_file(
 )
 
 # Packaging
-set(CPACK_PACKAGE_NAME "Mixxx")
-set(CPACK_PACKAGE_VENDOR "Mixxx Project")
-# TODO: Split this into Maintainer field: core-team@mixxx.org for package issues
-# and Uploaders field for personal signing email per Debian Policy.
-# https://www.debian.org/doc/debian-policy/ch-binary.html#the-maintainer-of-a-package
-set(CPACK_PACKAGE_CONTACT "Daniel Schürmann <daschuer@mixxx.org>")
+# AI-generated (Claude Code). Start of AI-generated text.
+# Mix Two: no package may be given to anybody before the owner decides where
+# Mix Two keeps its settings (today it shares the folder of an installed
+# Mixxx). packaging/CPackConfig.cmake stops every cpack run unless this is ON.
+option(
+  MIXTWO_ALLOW_PACKAGE
+  "Allow cpack to make a Mix Two package (only after the settings folder decision)"
+  OFF
+)
+set(CPACK_MIXTWO_ALLOW_PACKAGE "${MIXTWO_ALLOW_PACKAGE}")
+set(CPACK_PACKAGE_NAME "${MIXTWO_DISPLAY_NAME}")
+set(CPACK_PACKAGE_VENDOR "${MIXTWO_VENDOR}")
+# Provisional contact (the .deb Maintainer field); the owner gives the final one.
+set(CPACK_PACKAGE_CONTACT "ips-ux <ips-ux@users.noreply.github.com>")
+# Mix Two: the package version is <major>.<minor>.<number of commits>, for
+# example 2.7.54530. It grows with every commit, so a newer installer always
+# upgrades an older one (Windows compares the first three numbers; the third
+# may not be more than 65535). The internal version stays 2.7.x.
+# The count is read at configure time; CI needs the full Git history.
+set(MIXTWO_BUILD_NUMBER 0)
+find_package(Git QUIET)
+if(GIT_FOUND)
+  execute_process(
+    COMMAND "${GIT_EXECUTABLE}" rev-list --count HEAD
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    OUTPUT_VARIABLE MIXTWO_GIT_COUNT
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    RESULT_VARIABLE MIXTWO_GIT_COUNT_RESULT
+    ERROR_QUIET
+  )
+  if(MIXTWO_GIT_COUNT_RESULT EQUAL 0 AND MIXTWO_GIT_COUNT MATCHES "^[0-9]+$")
+    set(MIXTWO_BUILD_NUMBER "${MIXTWO_GIT_COUNT}")
+  endif()
+endif()
+set(
+  CPACK_PACKAGE_VERSION
+  "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}.${MIXTWO_BUILD_NUMBER}"
+)
+set(CPACK_MIXTWO_BUILD_NUMBER "${MIXTWO_BUILD_NUMBER}")
+set(CPACK_PACKAGE_VERSION_PATCH "${MIXTWO_BUILD_NUMBER}")
+# End of AI-generated text.
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Digital DJ Application")
 set(
   CPACK_PACKAGE_DESCRIPTION_FILE
   "${CMAKE_CURRENT_SOURCE_DIR}/packaging/CPackPackageDescription.txt"
 )
-set(CPACK_PACKAGE_INSTALL_DIRECTORY "Mixxx")
+set(CPACK_PACKAGE_INSTALL_DIRECTORY "${MIXTWO_DISPLAY_NAME}")
 set(CPACK_PACKAGE_EXECUTABLES "${MIXTWO_EXE_NAME};${MIXTWO_DISPLAY_NAME}")
-set(CPACK_PACKAGE_ICON "${CMAKE_SOURCE_DIR}/res/images/mixxx_install_logo.bmp")
-set(CPACK_PACKAGE_HOMEPAGE_URL "https://www.mixxx.org/")
+set(CPACK_PACKAGE_ICON "${CMAKE_SOURCE_DIR}/res/images/mixtwo_install_logo.bmp")
+set(CPACK_PACKAGE_HOMEPAGE_URL "${MIXTWO_URL}")
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
 set(CPACK_RESOURCE_FILE_README "${CMAKE_CURRENT_SOURCE_DIR}/README.md")
 set(CPACK_STRIP_FILES ON)
@@ -6007,21 +6042,27 @@ set(
 
 # Use WiX toolset version >= 4.0 for building Windows installers.
 set(CPACK_WIX_VERSION 4)
-set(CPACK_WIX_UPGRADE_GUID "921DC99C-4DCF-478D-B950-50685CB9E6BE")
+# Mix Two: the upgrade code of the Mix Two installer. It is NOT the Mixxx
+# code (921DC99C-...), so Mix Two and Mixxx install side by side and never
+# remove each other. Fixed for ever: a new value would make Windows treat a
+# later Mix Two as a different program.
+set(CPACK_WIX_UPGRADE_GUID "C3E2CB86-DED1-4FDC-81BE-B791EB7B7DCD")
 set(
   CPACK_WIX_LICENSE_RTF
   "${CMAKE_CURRENT_BINARY_DIR}/packaging/wix/LICENSE.rtf"
 )
-set(CPACK_WIX_PRODUCT_ICON "${CMAKE_SOURCE_DIR}/res/images/icons/ic_mixxx.ico")
+set(CPACK_WIX_PRODUCT_ICON "${CMAKE_SOURCE_DIR}/res/images/icons/ic_mixtwo.ico")
 set(CPACK_WIX_PROPERTY_ARPHELPLINK "${CPACK_PACKAGE_HOMEPAGE_URL}")
 set(
   CPACK_WIX_UI_BANNER
-  "${CMAKE_CURRENT_SOURCE_DIR}/packaging/wix/images/banner.bmp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/packaging/wix/images/mixtwo_banner.bmp"
 )
 set(
   CPACK_WIX_UI_DIALOG
-  "${CMAKE_CURRENT_SOURCE_DIR}/packaging/wix/images/dialog.bmp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/packaging/wix/images/mixtwo_dialog.bmp"
 )
+# Mix Two: checks of the staged files before a package is made.
+set(CPACK_PRE_BUILD_SCRIPTS "${CMAKE_SOURCE_DIR}/packaging/CPackMixTwoChecks.cmake")
 
 set(CPACK_PROJECT_CONFIG_FILE "${CMAKE_SOURCE_DIR}/packaging/CPackConfig.cmake")
 
@@ -6045,23 +6086,10 @@ if(WIN32)
     )
   endif()
 
-  # Build the custom action DLL for cross-scope upgrade detection.
-  # Old Mixxx (<=2.5) was installed per-user due to a CPack bug (CMP0172).
-  # The standard FindRelatedProducts skips per-user products when the
-  # current install is per-machine.  The custom action calls scope-agnostic
-  # MsiEnumRelatedProducts() to detect and mark the old installation for
-  # removal by RemoveExistingProducts.
-  add_subdirectory(packaging/wix)
+  # Mix Two: no upgrade custom action. The Mixxx action removed old Mixxx
+  # installs (<= 2.5, per-user scope); there is no old Mix Two installer,
+  # and the plain FindRelatedProducts of the Mix Two upgrade code is enough.
   set(CPACK_WIX_INSTALL_SCOPE "perMachine")
-  file(
-    GENERATE OUTPUT
-    "${CMAKE_CURRENT_BINARY_DIR}/packaging/wix/MixxxUpgradePatch.xml"
-    INPUT "${CMAKE_CURRENT_SOURCE_DIR}/packaging/wix/MixxxUpgradePatch.xml.in"
-  )
-  set(
-    CPACK_WIX_PATCH_FILE
-    "${CMAKE_CURRENT_BINARY_DIR}/packaging/wix/MixxxUpgradePatch.xml"
-  )
 
   # uses CMAKE_PROJECT_VERSION
   configure_file(packaging/wix/LICENSE.rtf.in packaging/wix/LICENSE.rtf @ONLY)

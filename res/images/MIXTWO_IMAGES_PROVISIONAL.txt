@@ -1,0 +1,18 @@
+AI-generated (Claude Code). Start of AI-generated text.
+
+PROVISIONAL Mix Two images
+
+These files are provisional. They are a plain word mark and a simple square
+icon, made from the Mix Two About logo (res/images/mixtwo_logo_light.svg) by
+tools/mixtwo_brand_images.py. They replace the Mixxx logo in the installer,
+the program file, the window icon and the Linux menu until the owner gives
+the final art. To make them again: python tools/mixtwo_brand_images.py
+
+  res/images/icons/scalable/apps/mixtwo.svg
+  res/images/icons/<N>x<N>/apps/mixtwo.png  (N = 32, 64, 128, 256, 512)
+  res/images/icons/ic_mixtwo.ico
+  res/images/mixtwo_install_logo.bmp
+  packaging/wix/images/mixtwo_banner.bmp
+  packaging/wix/images/mixtwo_dialog.bmp
+
+End of AI-generated text.

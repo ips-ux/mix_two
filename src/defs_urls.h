@@ -9,7 +9,7 @@
     "." TO_STR(minor)
 
 // Icons used for the main window and dialogs
-#define MIXXX_ICON_PATH ":/images/icons/scalable/apps/mixxx.svg"
+#define MIXXX_ICON_PATH ":/images/icons/scalable/apps/mixtwo.svg"
 #define MIXXX_LOGO_PATH ":/images/mixxx_logo.svg"
 
 #define MIXXX_WEBSITE_URL       "https://www.mixxx.org"
