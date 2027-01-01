@@ -41,6 +41,8 @@
 #include "effects/backends/builtin/beatfxfilterechoeffect.h"
 #include "effects/backends/builtin/beatfxfiltereffect.h"
 #include "effects/backends/builtin/beatfxnoiseeffect.h"
+#include "effects/backends/builtin/beatfxreverseeffect.h"
+#include "effects/backends/builtin/beatfxstretcheffect.h"
 #ifndef __MACAPPSTORE__
 #include "effects/backends/builtin/beatfxshimmerreverbeffect.h"
 #endif
@@ -155,6 +157,9 @@ BuiltInBackend::BuiltInBackend() {
     registerEffect<BeatFxSpiralUp>();
     registerEffect<BeatFxSpiralDown>();
     registerEffect<BeatFxNoiseEffect>();
+    registerEffect<BeatFxRevRollEffect>();
+    registerEffect<BeatFxRevDelayEffect>();
+    registerEffect<BeatFxStretchEffect>();
 #ifndef __MACAPPSTORE__
     registerEffect<BeatFxReverbUp>();
     registerEffect<BeatFxReverbDown>();

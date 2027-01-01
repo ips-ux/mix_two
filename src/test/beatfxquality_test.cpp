@@ -22,6 +22,8 @@
 #include "effects/backends/builtin/beatfxmobiuseffect.h"
 #include "effects/backends/builtin/beatfxmtdelayeffect.h"
 #include "effects/backends/builtin/beatfxnoiseeffect.h"
+#include "effects/backends/builtin/beatfxreverseeffect.h"
+#include "effects/backends/builtin/beatfxstretcheffect.h"
 #ifdef __RUBBERBAND__
 #include "effects/backends/builtin/beatfxpitcheffect.h"
 #endif
@@ -91,7 +93,10 @@ using AllBeatFx = ::testing::Types<BeatFxLowCutEcho,
         BeatFxDownEcho,
         BeatFxSpiralUp,
         BeatFxSpiralDown,
-        BeatFxNoiseEffect
+        BeatFxNoiseEffect,
+        BeatFxRevRollEffect,
+        BeatFxRevDelayEffect,
+        BeatFxStretchEffect
 #ifndef __MACAPPSTORE__
         ,
         BeatFxReverbUp,

@@ -1311,6 +1311,8 @@ add_library(
   src/effects/backends/builtin/beatfxfilterechoeffect.cpp
   src/effects/backends/builtin/beatfxfiltereffect.cpp
   src/effects/backends/builtin/beatfxnoiseeffect.cpp
+  src/effects/backends/builtin/beatfxreverseeffect.cpp
+  src/effects/backends/builtin/beatfxstretcheffect.cpp
   src/effects/backends/builtin/beatfxmobiuseffect.cpp
   src/effects/backends/builtin/beatfxflangereffect.cpp
   src/effects/backends/builtin/beatfxmtdelayeffect.cpp
@@ -3297,6 +3299,7 @@ if(BUILD_TESTING)
     src/test/beatfxnew_test.cpp
     src/test/beatfxtiming_test.cpp
     src/test/beatfxselectslot_test.cpp
+    src/test/beatfxloop_test.cpp
     src/test/fxbpmtap_test.cpp
     src/test/beatfxvinylbrake_test.cpp
     src/test/visibleeffectslist_test.cpp

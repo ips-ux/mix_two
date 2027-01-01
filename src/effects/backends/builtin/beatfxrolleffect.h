@@ -43,6 +43,7 @@ class BeatFxRollState : public EffectState {
         fadeFrom = 0;
         fadeCount = 1 << 30;
         lastIndex = -1;
+        passFrames = 0;
         // End of AI-generated text.
     }
 
@@ -75,6 +76,8 @@ class BeatFxRollState : public EffectState {
     int fadeCount;
     // The buffer index heard last.
     int lastIndex;
+    // REV ROLL: the length of the pass that plays now (at most `recorded`).
+    int passFrames;
     // End of AI-generated text.
 };
 
