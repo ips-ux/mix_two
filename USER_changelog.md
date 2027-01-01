@@ -22,6 +22,39 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Cue, loop, quantize and sampler: more rekordbox functions
+
+- A new profile uses the Pioneer cue mode. A cue mode that you saved stays.
+- Beat loops, loop rolls and beat jumps go down to 1/64 beat. The BEAT LOOP
+  pads of the DDJ-800 start at 1/64 to 2 beats. Push PAGE to double or halve
+  the sizes.
+- Preferences > Decks has a Quantize group: SNAP, HOT CUE, LOOP/SAMPLER(LOOP)
+  and "Quantize on all decks together".
+- With SNAP off, a hot cue that you push during playback starts at the next
+  beat of the quantize value. A new beat loop also starts there.
+- Memory Cue Call Lock stops memory cue calls while the deck plays.
+- The load point "Memory cue or hot cue nearest the start" starts a new track
+  at its first cue.
+- A sampler slot can have Gate on: it plays only while you hold the pad.
+- A sampler slot that starts stops the slot at the same pad position in the
+  other banks.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Sound Color FX: clean centre, no steps, no click on select
+
+- At the centre of the COLOR knob, DUB ECHO, SWEEP, NOISE and FILTER do not
+  change the sound. The effect comes in gradually when you turn the knob.
+- A fast turn of the COLOR knob does not step.
+- A push on another SOUND COLOR FX button does not click. The DUB ECHO time
+  follows a tempo change smoothly.
+- At the start, Mix Two keeps a quick effect that you selected. The first push
+  of a SOUND COLOR FX button replaces it, as before.
+- Effects that the engine fades in start from the original sound. Before, they
+  came in with a step.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Slip mode: play goes back to the background
 
 - When you release the jog dial in slip mode, play goes on from the background
