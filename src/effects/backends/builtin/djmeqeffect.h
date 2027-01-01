@@ -10,10 +10,10 @@
 #include <QMap>
 
 #include "control/pollingcontrolproxy.h"
+#include "effects/backends/builtin/linkwitzriley8eqeffect.h"
 #include "effects/backends/builtin/lvmixeqbase.h"
 #include "effects/backends/effectprocessor.h"
 #include "engine/filters/enginefilterbessel4.h"
-#include "engine/filters/enginefilterbessel8.h"
 #include "util/class.h"
 #include "util/types.h"
 
@@ -24,10 +24,12 @@ class DjmEqGroupState : public LVMixEQEffectGroupState<EngineFilterBessel4Low> {
     }
 };
 
-class DjmIsolatorGroupState : public LVMixEQEffectGroupState<EngineFilterBessel8Low> {
+// The ISOLATOR splits the sound with Linkwitz-Riley 8th-order filters
+// (-48 dB/octave), so that a band at 0 is really cut.
+class DjmIsolatorGroupState : public LinkwitzRiley8EQEffectGroupState {
   public:
     explicit DjmIsolatorGroupState(const mixxx::EngineParameters& engineParameters)
-            : LVMixEQEffectGroupState<EngineFilterBessel8Low>(engineParameters) {
+            : LinkwitzRiley8EQEffectGroupState(engineParameters) {
     }
 };
 
@@ -79,13 +81,37 @@ class DjmEqEffect : public DjmMixerEqBase<DjmEqGroupState, false> {
     DISALLOW_COPY_AND_ASSIGN(DjmEqEffect);
 };
 
-class DjmIsolatorEffect : public DjmMixerEqBase<DjmIsolatorGroupState, true> {
+class DjmIsolatorEffect : public EffectProcessorImpl<DjmIsolatorGroupState> {
   public:
-    DjmIsolatorEffect() = default;
+    DjmIsolatorEffect();
     static QString getId();
     static EffectManifestPointer getManifest();
 
+    void loadEngineEffectParameters(
+            const QMap<QString, EngineEffectParameterPointer>& parameters) override;
+
+    void processChannel(
+            DjmIsolatorGroupState* pState,
+            const CSAMPLE* pInput,
+            CSAMPLE* pOutput,
+            const mixxx::EngineParameters& engineParameters,
+            const EffectEnableState enableState,
+            const GroupFeatureState& groupFeatureState) override;
+
   private:
+    double bandGain(const EngineEffectParameterPointer& pPot,
+            const EngineEffectParameterPointer& pKill) const;
+
+    EngineEffectParameterPointer m_pPotLow;
+    EngineEffectParameterPointer m_pPotMid;
+    EngineEffectParameterPointer m_pPotHigh;
+    EngineEffectParameterPointer m_pKillLow;
+    EngineEffectParameterPointer m_pKillMid;
+    EngineEffectParameterPointer m_pKillHigh;
+
+    PollingControlProxy m_pLoFreqCorner;
+    PollingControlProxy m_pHiFreqCorner;
+
     DISALLOW_COPY_AND_ASSIGN(DjmIsolatorEffect);
 };
 // End of AI-generated text.

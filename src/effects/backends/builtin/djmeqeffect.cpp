@@ -5,7 +5,9 @@
 #include "effects/backends/effectmanifest.h"
 #include "effects/defs.h"
 #include "engine/effects/engineeffectparameter.h"
+#include "engine/filters/enginefilterlinkwitzriley8.h"
 #include "util/math.h"
+#include "util/sample.h"
 
 namespace {
 
@@ -83,7 +85,97 @@ void DjmMixerEqBase<State, kIsolator>::processChannel(
 }
 
 template class DjmMixerEqBase<DjmEqGroupState, false>;
-template class DjmMixerEqBase<DjmIsolatorGroupState, true>;
+
+DjmIsolatorEffect::DjmIsolatorEffect()
+        : m_pLoFreqCorner(kMixerProfile, kLowEqFrequency),
+          m_pHiFreqCorner(kMixerProfile, kHighEqFrequency) {
+}
+
+void DjmIsolatorEffect::loadEngineEffectParameters(
+        const QMap<QString, EngineEffectParameterPointer>& parameters) {
+    m_pPotLow = parameters.value(QStringLiteral("low"));
+    m_pPotMid = parameters.value(QStringLiteral("mid"));
+    m_pPotHigh = parameters.value(QStringLiteral("high"));
+    m_pKillLow = parameters.value(QStringLiteral("killLow"));
+    m_pKillMid = parameters.value(QStringLiteral("killMid"));
+    m_pKillHigh = parameters.value(QStringLiteral("killHigh"));
+}
+
+double DjmIsolatorEffect::bandGain(const EngineEffectParameterPointer& pPot,
+        const EngineEffectParameterPointer& pKill) const {
+    if (pKill->toBool()) {
+        return 0.0;
+    }
+    return djmEqKnobToGain(pPot->value(), true);
+}
+
+// The band split of the Linkwitz-Riley 8 isolator of Mixxx:
+// high = HP(lo) of HP(hi), mid = HP(lo) of LP(hi), low = LP(lo) of LP(hi).
+// At unity the sum is an all-pass (flat level). The gains ramp over one
+// buffer, so a band that goes to 0 and back does not click.
+void DjmIsolatorEffect::processChannel(
+        DjmIsolatorGroupState* pState,
+        const CSAMPLE* pInput,
+        CSAMPLE* pOutput,
+        const mixxx::EngineParameters& engineParameters,
+        const EffectEnableState enableState,
+        const GroupFeatureState& groupFeatures) {
+    Q_UNUSED(groupFeatures);
+    const SINT numSamples = engineParameters.samplesPerBuffer();
+    const auto fLow = static_cast<CSAMPLE_GAIN>(bandGain(m_pPotLow, m_pKillLow));
+    const auto fMid = static_cast<CSAMPLE_GAIN>(bandGain(m_pPotMid, m_pKillMid));
+    const auto fHigh = static_cast<CSAMPLE_GAIN>(bandGain(m_pPotHigh, m_pKillHigh));
+
+    const int loFreq = static_cast<int>(m_pLoFreqCorner.get());
+    const int hiFreq = static_cast<int>(m_pHiFreqCorner.get());
+    if (pState->m_oldSampleRate != engineParameters.sampleRate() ||
+            pState->m_loFreq != loFreq || pState->m_hiFreq != hiFreq) {
+        pState->m_loFreq = loFreq;
+        pState->m_hiFreq = hiFreq;
+        pState->m_oldSampleRate = engineParameters.sampleRate();
+        pState->setFilters(engineParameters.sampleRate(), loFreq, hiFreq);
+    }
+
+    pState->m_high2->process(pInput, pState->m_pHighBuf, numSamples);
+    pState->m_low2->process(pInput, pState->m_pLowBuf, numSamples);
+
+    SampleUtil::applyRampingGain(pState->m_pHighBuf,
+            static_cast<CSAMPLE_GAIN>(pState->old_high),
+            fHigh,
+            numSamples);
+    SampleUtil::addWithRampingGain(pState->m_pHighBuf,
+            pState->m_pLowBuf,
+            static_cast<CSAMPLE_GAIN>(pState->old_mid),
+            fMid,
+            numSamples);
+
+    pState->m_high1->process(pState->m_pHighBuf, pState->m_pMidBuf, numSamples);
+    pState->m_low1->process(pState->m_pLowBuf, pState->m_pLowBuf, numSamples);
+
+    SampleUtil::copy2WithRampingGain(pOutput,
+            pState->m_pLowBuf,
+            static_cast<CSAMPLE_GAIN>(pState->old_low),
+            fLow,
+            pState->m_pMidBuf,
+            1,
+            1,
+            numSamples);
+
+    if (enableState == EffectEnableState::Disabling) {
+        // The isolator is not fully dry at unity: EngineEffect fades to dry.
+        pState->m_low1->pauseFilter();
+        pState->m_low2->pauseFilter();
+        pState->m_high1->pauseFilter();
+        pState->m_high2->pauseFilter();
+        pState->old_low = 1.0;
+        pState->old_mid = 1.0;
+        pState->old_high = 1.0;
+    } else {
+        pState->old_low = fLow;
+        pState->old_mid = fMid;
+        pState->old_high = fHigh;
+    }
+}
 
 // static
 QString DjmEqEffect::getId() {
@@ -122,7 +214,6 @@ EffectManifestPointer DjmIsolatorEffect::getManifest() {
     pManifest->setDescription(QObject::tr(
             "The ISOLATOR of the DJM-900NXS2 mixer. Each band goes from a full cut to +6 dB."));
     pManifest->setIsMixingEQ(true);
-    pManifest->setEffectRampsFromDry(true);
     EqualizerUtil::createDjmParameters(pManifest.data());
     return pManifest;
 }
