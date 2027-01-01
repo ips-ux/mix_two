@@ -189,6 +189,15 @@ EngineBuffer::EngineBuffer(const QString& group,
     m_pSlipPosition->setReadOnly();
     // End of AI-generated text.
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: vinyl brake and start times in seconds, saved per deck;
+    // 0 (the default) keeps the instant stop and start.
+    m_pVinylBrakeTime = new ControlObject(
+            ConfigKey(m_group, QStringLiteral("vinyl_brake_time")), true, false, true, 0.0);
+    m_pVinylStartTime = new ControlObject(
+            ConfigKey(m_group, QStringLiteral("vinyl_start_time")), true, false, true, 0.0);
+    // End of AI-generated text.
+
     // Control used to communicate ratio playpos to GUI thread
     m_visualPlayPos = VisualPlayPosition::getVisualPlayPosition(m_group);
 
@@ -351,6 +360,8 @@ EngineBuffer::~EngineBuffer() {
     delete m_stopButton;
     delete m_playposSlider;
     delete m_pSlipPosition;
+    delete m_pVinylBrakeTime;
+    delete m_pVinylStartTime;
 
     delete m_pSlipButton;
     delete m_pRepeat;
@@ -618,6 +629,9 @@ void EngineBuffer::slotTrackLoaded(TrackPointer pTrack,
     m_slipModeState = SlipModeState::Disabled;
     m_slipDeviated = false;
     m_slipBackgroundPlayed = false;
+    // Mix Two: a load ends a vinyl brake or start at once.
+    m_vinylRamp = VinylRamp::None;
+    m_vinylRampFactor = 1.0;
 
     m_pReplayGain->set(pTrack->getReplayGain().getRatio());
 
@@ -682,6 +696,9 @@ void EngineBuffer::ejectTrack() {
     m_pTrackLoaded->forceSet(0);
     // AI-generated (Claude Code). Start of AI-generated text.
     m_pSlipPosition->forceSet(-1.0);
+    // Mix Two: an eject ends a vinyl brake or start at once.
+    m_vinylRamp = VinylRamp::None;
+    m_vinylRampFactor = 1.0;
     // End of AI-generated text.
 
     m_playButton->set(0.0);
@@ -976,6 +993,14 @@ void EngineBuffer::processTrackLocked(
 
     // Note: play is also active during cue preview
     bool paused = !m_playButton->toBool();
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: a vinyl brake keeps the deck turning after PLAY went off.
+    // PLAY itself (and its LED) shows the stop at once.
+    const bool playRequested = !paused;
+    if (processVinylRamp(playRequested, bufferSize)) {
+        paused = false;
+    }
+    // End of AI-generated text.
     KeyControl::PitchTempoRatio pitchTempoRatio = m_pKeyControl->getPitchTempoRatio();
 
     // The pitch adjustment in Ratio (1.0 being normal
@@ -990,7 +1015,7 @@ void EngineBuffer::processTrackLocked(
     // Update the slipped position and seek to it if slip mode was disabled.
     // Mix Two: the background moves at the live tempo (sync included, bend
     // and phase correction not).
-    processSlip(bufferSize, paused, baseSampleRate * tempoRatio);
+    processSlip(bufferSize, !playRequested, baseSampleRate * tempoRatio);
 
     // Note: This may affect the m_playPos, play, scaler and crossfade buffer
     processSeek(paused);
@@ -1015,6 +1040,21 @@ void EngineBuffer::processTrackLocked(
             &is_reverse);
 
     // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: the vinyl brake or start scales the speed; a touch of the
+    // platter ends it (the platter drives the track).
+    if (m_vinylRamp != VinylRamp::None) {
+        if (is_scratching) {
+            m_vinylRamp = VinylRamp::None;
+            m_vinylRampFactor = 1.0;
+        } else {
+            speed *= m_vinylRampFactor;
+        }
+    }
+    const bool vinylRamp = m_vinylRamp != VinylRamp::None;
+    m_vinylRampOld = vinylRamp;
+    // End of AI-generated text.
+
+    // AI-generated (Claude Code). Start of AI-generated text.
     // Mix Two: a scratch or reverse in slip mode leaves the background.
     // When it ends on a playing deck (touch release without spin, the end of
     // a spin, SLIP REVERSE released), the track plays on from the background.
@@ -1035,7 +1075,8 @@ void EngineBuffer::processTrackLocked(
 
     // TODO(owen): Maybe change this so that rubberband doesn't disable
     // keylock on scratch. (just check m_pScaleKeylock == m_pScaleST)
-    if (is_scratching || fabs(speed) > 1.9) {
+    // Mix Two: a vinyl brake or start has the pitch of a turntable.
+    if (is_scratching || vinylRamp || fabs(speed) > 1.9) {
         // Scratching and high speeds with always disables keylock
         // because Soundtouch sounds terrible in these conditions.  Rubberband
         // sounds better, but still has some problems (it may reallocate in
@@ -1362,6 +1403,57 @@ void EngineBuffer::process(CSAMPLE* pOutput, const std::size_t bufferSize) {
     m_bCrossfadeReady = false;
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+bool EngineBuffer::processVinylRamp(bool play, std::size_t bufferSize) {
+    // rekordbox's Vinyl Speed Adjust has no documented range; 5 s is Mix
+    // Two's cap.
+    constexpr double kVinylRampMaxSeconds = 5.0;
+    const double outputRate = m_pSampleRate->get();
+    const double bufferSeconds = outputRate > 0.0 && m_channelCount > 0
+            ? static_cast<double>(bufferSize / m_channelCount) / outputRate
+            : 0.0;
+    const double brakeTime = std::clamp(m_pVinylBrakeTime->get(), 0.0, kVinylRampMaxSeconds);
+    const double startTime = std::clamp(m_pVinylStartTime->get(), 0.0, kVinylRampMaxSeconds);
+    // A jump (CUE, hot cue, load) acts at once: no ramp around it.
+    const bool seekQueued = m_queuedSeek.getValue().seekType != SEEK_NONE;
+    if (play != m_vinylPlayOld) {
+        m_vinylPlayOld = play;
+        if (!play && brakeTime > 0.0 && m_speed_old != 0.0 && !m_scratching_old &&
+                !seekQueued) {
+            if (m_vinylRamp == VinylRamp::None) {
+                m_vinylRampFactor = 1.0;
+            }
+            m_vinylRamp = VinylRamp::Brake; // from a start: from its speed
+        } else if (play && startTime > 0.0 && !seekQueued) {
+            if (m_vinylRamp == VinylRamp::None) {
+                m_vinylRampFactor = 0.0;
+            }
+            m_vinylRamp = VinylRamp::Start; // from a brake: from its speed
+        } else {
+            m_vinylRamp = VinylRamp::None;
+            m_vinylRampFactor = 1.0;
+        }
+    } else if (seekQueued) {
+        m_vinylRamp = VinylRamp::None;
+        m_vinylRampFactor = 1.0;
+    }
+    if (m_vinylRamp == VinylRamp::Brake) {
+        m_vinylRampFactor -= brakeTime > 0.0 ? bufferSeconds / brakeTime : 1.0;
+        if (m_vinylRampFactor <= 0.0) {
+            m_vinylRamp = VinylRamp::None;
+            m_vinylRampFactor = 1.0;
+        }
+    } else if (m_vinylRamp == VinylRamp::Start) {
+        m_vinylRampFactor += startTime > 0.0 ? bufferSeconds / startTime : 1.0;
+        if (m_vinylRampFactor >= 1.0) {
+            m_vinylRamp = VinylRamp::None;
+            m_vinylRampFactor = 1.0;
+        }
+    }
+    return !play && m_vinylRamp == VinylRamp::Brake;
+}
+// End of AI-generated text.
+
 void EngineBuffer::processSlip(std::size_t bufferSize, bool paused, double backgroundRate) {
     // Do a single read from m_bSlipEnabled so we don't run in to race conditions.
     bool enabled = m_pSlipButton->toBool();
@@ -1617,7 +1709,9 @@ void EngineBuffer::postProcess(const std::size_t bufferSize) {
     const SyncMode mode = m_pSyncControl->getSyncMode();
     if (localBpm.isValid()) {
         m_pSyncControl->setLocalBpm(localBpm);
-        m_pSyncControl->reportPlayerSpeed(m_speed_old, m_scratching_old);
+        // Mix Two: a deck in a vinyl brake or start reports like a
+        // scratching one, so that followers keep their tempo.
+        m_pSyncControl->reportPlayerSpeed(m_speed_old, m_scratching_old || m_vinylRampOld);
         if (isLeader(mode)) {
             m_pEngineSync->notifyBeatDistanceChanged(m_pSyncControl, beatDistance);
         } else if (isFollower(mode)) {

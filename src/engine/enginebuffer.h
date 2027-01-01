@@ -154,6 +154,11 @@ class EngineBuffer : public EngineObject {
     // The process methods all run in the audio callback.
     void process(CSAMPLE* pOut, const std::size_t bufferSize) override;
     void processSlip(std::size_t bufferSize, bool paused, double backgroundRate);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// Mix Two: the vinyl brake and start of PLAY / PAUSE. Returns true
+    /// while a brake still turns a deck whose PLAY is off.
+    bool processVinylRamp(bool play, std::size_t bufferSize);
+    // End of AI-generated text.
     void postProcessLocalBpm();
     void postProcess(const std::size_t bufferSize);
 
@@ -477,6 +482,21 @@ class EngineBuffer : public EngineObject {
     // a new jump.
     bool m_slipReturnSeekPending = false;
     QAtomicInt m_slipReturnRequested;
+
+    // Mix Two: the vinyl brake and start ([ChannelN],vinyl_brake_time and
+    // vinyl_start_time: seconds from full speed to a stop, and back; 0 is
+    // off). m_vinylRampFactor scales the speed while a ramp runs.
+    enum class VinylRamp {
+        None,
+        Brake,
+        Start,
+    };
+    ControlObject* m_pVinylBrakeTime = nullptr;
+    ControlObject* m_pVinylStartTime = nullptr;
+    VinylRamp m_vinylRamp = VinylRamp::None;
+    double m_vinylRampFactor = 1.0;
+    bool m_vinylPlayOld = false;
+    bool m_vinylRampOld = false;
     // End of AI-generated text.
 
     // Track samples are always given assuming a stereo track
