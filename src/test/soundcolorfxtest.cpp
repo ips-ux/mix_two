@@ -126,6 +126,27 @@ TEST_F(SoundColorFxTest, SeveralEffectsShareTheChain) {
 }
 
 // AI-generated (Claude Code). Start of AI-generated text.
+// The five other rekordbox SOUND COLOR FX can be chosen for a button in the
+// USER mode; the chosen one plays from the button's slot.
+TEST_F(SoundColorFxTest, TheOtherFiveCanBeChosenForAButton) {
+    const QStringList names = {QStringLiteral("SPACE"),
+            QStringLiteral("CRUSH"),
+            QStringLiteral("PITCH"),
+            QStringLiteral("JET"),
+            QStringLiteral("GATE COMP")};
+    for (const QString& name : names) {
+        ASSERT_TRUE(m_pEffectsManager->getChainPresetManager()->getPreset(name))
+                << name.toStdString();
+    }
+    m_pEffectsManager->setSoundColorFxPreset(1, QStringLiteral("SPACE"));
+    press(1, false);
+    QCoreApplication::processEvents();
+    const auto pSlot = m_pEffectsManager->getQuickEffectChain(kDeck)->getEffectSlot(1);
+    ASSERT_TRUE(pSlot && pSlot->getManifest());
+    EXPECT_EQ(QStringLiteral("org.mixtwo.colorfx.space"), pSlot->getManifest()->id());
+    EXPECT_EQ(QStringLiteral("0100"), slotsOn());
+}
+
 TEST_F(SoundColorFxTest, SelectChangesSlotsNotThePreset) {
     const auto pChain = m_pEffectsManager->getQuickEffectChain(kDeck);
     ASSERT_TRUE(pChain);

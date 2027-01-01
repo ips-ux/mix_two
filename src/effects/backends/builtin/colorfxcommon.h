@@ -102,6 +102,10 @@ class Knob {
     double value() const {
         return m_value;
     }
+    /// False until the first step() after reset().
+    bool started() const {
+        return m_started;
+    }
 
   private:
     double m_value = 0.5;

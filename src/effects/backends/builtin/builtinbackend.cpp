@@ -34,6 +34,7 @@
 #include "effects/backends/builtin/beatfxechoeffect.h"
 #include "effects/backends/builtin/colorfxdubechoeffect.h"
 #include "effects/backends/builtin/colorfxfiltereffect.h"
+#include "effects/backends/builtin/colorfxmoreeffects.h"
 #include "effects/backends/builtin/colorfxsweepeffect.h"
 #include "effects/backends/builtin/padfxhosteffect.h"
 #include "effects/backends/builtin/beatfxenigmajeteffect.h"
@@ -106,8 +107,16 @@ BuiltInBackend::BuiltInBackend() {
     registerEffect<ColorFxNoise>();
     registerEffect<ColorFxFilter>();
     // AI-generated (Claude Code). Start of AI-generated text.
-    // Mix Two: the per-deck host of the RELEASE FX. It also shows in the
-    // effect lists; loaded in an effect unit it passes the sound through.
+    // Mix Two: the other rekordbox SOUND COLOR FX (USER mode).
+    registerEffect<ColorFxSpaceEffect>();
+    registerEffect<ColorFxCrushEffect>();
+    registerEffect<ColorFxPitchEffect>();
+    registerEffect<ColorFxJetEffect>();
+    registerEffect<ColorFxGateCompEffect>();
+    // End of AI-generated text.
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: the per-deck host of the RELEASE FX and PAD FX. No effect
+    // list shows it (VisibleEffectsList::isInternal()).
     registerEffect<PadFxHostEffect>();
     // End of AI-generated text.
     // Mix Two: Pioneer-style BEAT FX (DDJ-800 selector order)

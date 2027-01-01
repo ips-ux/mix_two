@@ -1304,6 +1304,7 @@ add_library(
   src/effects/backends/builtin/beatfxechoeffect.cpp
   src/effects/backends/builtin/colorfxdubechoeffect.cpp
   src/effects/backends/builtin/colorfxfiltereffect.cpp
+  src/effects/backends/builtin/colorfxmoreeffects.cpp
   src/effects/backends/builtin/colorfxsweepeffect.cpp
   src/effects/backends/builtin/padfxhosteffect.cpp
   src/effects/backends/builtin/beatfxenigmajeteffect.cpp

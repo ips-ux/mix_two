@@ -13,7 +13,9 @@
 
 #include "effects/backends/builtin/colorfxdubechoeffect.h"
 #include "effects/backends/builtin/colorfxfiltereffect.h"
+#include "effects/backends/builtin/colorfxmoreeffects.h"
 #include "effects/backends/builtin/colorfxsweepeffect.h"
+#include "effects/backends/builtin/builtinbackend.h"
 #include "engine/effects/engineeffectparameter.h"
 #include "engine/effects/groupfeaturestate.h"
 #include "util/samplebuffer.h"
@@ -34,6 +36,28 @@ template<>
 struct StateOf<ColorFxSweepEffect> {
     using type = ColorFxSweepState;
 };
+// AI-generated (Claude Code). Start of AI-generated text.
+template<>
+struct StateOf<ColorFxSpaceEffect> {
+    using type = ColorFxSpaceState;
+};
+template<>
+struct StateOf<ColorFxCrushEffect> {
+    using type = ColorFxCrushState;
+};
+template<>
+struct StateOf<ColorFxPitchEffect> {
+    using type = ColorFxPitchState;
+};
+template<>
+struct StateOf<ColorFxJetEffect> {
+    using type = ColorFxJetState;
+};
+template<>
+struct StateOf<ColorFxGateCompEffect> {
+    using type = ColorFxGateCompState;
+};
+// End of AI-generated text.
 
 template<class Effect>
 class ColorRig {
@@ -339,5 +363,191 @@ TEST(ColorFxTest, NoiseStaysFiniteAtEveryRate) {
 
 TEST(ColorFxTest, FilterStaysFiniteAtEveryRate) {
     expectFiniteAtEveryRate<ColorFxFilter>();
+}
+
+// ---- The five other rekordbox SOUND COLOR FX ----
+
+namespace {
+
+// The RMS of the last `buffers` buffers of a rig's output (or of its
+// output minus its input: the part that the effect adds).
+template<class Effect>
+double lastRms(const ColorRig<Effect>& rig, int buffers, bool addedOnly = false) {
+    const std::size_t end = rig.out.size();
+    const std::size_t begin = end - static_cast<std::size_t>(buffers) * 256 * 2;
+    double sum = 0;
+    for (std::size_t i = begin; i < end; ++i) {
+        const double v = addedOnly ? rig.out[i] - rig.in[i] : rig.out[i];
+        sum += v * v;
+    }
+    return std::sqrt(sum / static_cast<double>(end - begin));
+}
+
+template<class Effect>
+double runAndMeasure(double color, const std::function<float(int)>& signal, bool addedOnly) {
+    ColorRig<Effect> rig;
+    rig.setColor(color);
+    for (int b = 0; b < 60; ++b) {
+        rig.run(signal);
+    }
+    return lastRms(rig, 20, addedOnly);
+}
+
+// Upward zero crossings of the left channel in the last `buffers` buffers.
+template<class Effect>
+int crossings(const ColorRig<Effect>& rig, int buffers) {
+    const std::size_t end = rig.out.size();
+    std::size_t i = end - static_cast<std::size_t>(buffers) * 256 * 2;
+    int count = 0;
+    for (i += 2; i < end; i += 2) {
+        if (rig.out[i - 2] < 0 && rig.out[i] >= 0) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+} // namespace
+
+TEST(ColorFxTest, AllNineAreRegisteredWithTheirNames) {
+    BuiltInBackend backend;
+    const QList<QPair<QString, QString>> expected = {
+            {QStringLiteral("org.mixtwo.colorfx.dubecho"), QStringLiteral("DUB ECHO")},
+            {QStringLiteral("org.mixtwo.colorfx.sweep"), QStringLiteral("SWEEP")},
+            {QStringLiteral("org.mixtwo.colorfx.noise"), QStringLiteral("NOISE")},
+            {QStringLiteral("org.mixtwo.colorfx.filter"), QStringLiteral("FILTER")},
+            {QStringLiteral("org.mixtwo.colorfx.space"), QStringLiteral("SPACE")},
+            {QStringLiteral("org.mixtwo.colorfx.crush"), QStringLiteral("CRUSH")},
+            {QStringLiteral("org.mixtwo.colorfx.pitch"), QStringLiteral("PITCH")},
+            {QStringLiteral("org.mixtwo.colorfx.jet"), QStringLiteral("JET")},
+            {QStringLiteral("org.mixtwo.colorfx.gatecomp"), QStringLiteral("GATE COMP")},
+    };
+    for (const auto& [id, name] : expected) {
+        const auto pManifest = backend.getManifest(id);
+        ASSERT_TRUE(pManifest) << id.toStdString();
+        EXPECT_EQ(name, pManifest->name());
+        EXPECT_FALSE(pManifest->effectRampsFromDry());
+    }
+}
+
+TEST(ColorFxTest, SpaceCentreIsBitExactWithHotInput) {
+    expectCentreIsBitExact<ColorFxSpaceEffect>();
+}
+TEST(ColorFxTest, CrushCentreIsBitExactWithHotInput) {
+    expectCentreIsBitExact<ColorFxCrushEffect>();
+}
+TEST(ColorFxTest, PitchCentreIsBitExactWithHotInput) {
+    expectCentreIsBitExact<ColorFxPitchEffect>();
+}
+TEST(ColorFxTest, JetCentreIsBitExactWithHotInput) {
+    expectCentreIsBitExact<ColorFxJetEffect>();
+}
+TEST(ColorFxTest, GateCompCentreIsBitExactWithHotInput) {
+    expectCentreIsBitExact<ColorFxGateCompEffect>();
+}
+
+TEST(ColorFxTest, CrushHasNoStepAcrossTheCentre) {
+    expectNoStepAcrossTheCentre<ColorFxCrushEffect>();
+}
+TEST(ColorFxTest, JetHasNoStepAcrossTheCentre) {
+    expectNoStepAcrossTheCentre<ColorFxJetEffect>();
+}
+TEST(ColorFxTest, GateCompHasNoStepAcrossTheCentre) {
+    expectNoStepAcrossTheCentre<ColorFxGateCompEffect>();
+}
+
+// DJM-900NXS2 manual p.15: left, the reverb takes the mid and low range;
+// right, the mid and high range.
+TEST(ColorFxTest, SpaceLeftKeepsHighsOutOfTheReverb) {
+    const double low = runAndMeasure<ColorFxSpaceEffect>(0.0, sine(300, 0.3), true);
+    const double high = runAndMeasure<ColorFxSpaceEffect>(0.0, sine(8000, 0.3), true);
+    EXPECT_GT(low, 0.01);
+    EXPECT_GT(low, 3.0 * high);
+}
+
+TEST(ColorFxTest, SpaceRightKeepsLowsOutOfTheReverb) {
+    const double low = runAndMeasure<ColorFxSpaceEffect>(1.0, sine(60, 0.3), true);
+    const double high = runAndMeasure<ColorFxSpaceEffect>(1.0, sine(3000, 0.3), true);
+    EXPECT_GT(high, 0.01);
+    EXPECT_GT(high, 3.0 * low);
+}
+
+// Left: more distortion. A clipped sine is nearer a square wave: its peak
+// is nearer its RMS (a sine has a crest factor of 1.41).
+TEST(ColorFxTest, CrushLeftDistorts) {
+    ColorRig<ColorFxCrushEffect> rig;
+    rig.setColor(0.0);
+    for (int b = 0; b < 40; ++b) {
+        rig.run(sine(1000, 0.5));
+    }
+    float peak = 0;
+    for (std::size_t i = rig.out.size() - 20 * 512; i < rig.out.size(); ++i) {
+        peak = std::max(peak, std::abs(rig.out[i]));
+    }
+    EXPECT_LT(peak / lastRms(rig, 20), 1.2);
+}
+
+// Right: the crushed sound passes a high-pass filter that rises to 4 kHz.
+TEST(ColorFxTest, CrushRightRemovesLows) {
+    const double out = runAndMeasure<ColorFxCrushEffect>(1.0, sine(50, 0.5), false);
+    EXPECT_LT(out, 0.3 * 0.5 / std::sqrt(2.0));
+}
+
+// DDJ-800 manual p.76: left, the pitch descends; right, it rises. At the
+// ends Mix Two shifts by an octave (choice).
+TEST(ColorFxTest, PitchRightRaisesAndLeftLowersByAnOctave) {
+    ColorRig<ColorFxPitchEffect> up;
+    up.setColor(1.0);
+    ColorRig<ColorFxPitchEffect> down;
+    down.setColor(0.0);
+    for (int b = 0; b < 200; ++b) {
+        up.run(sine(440, 0.5));
+        down.run(sine(440, 0.5));
+    }
+    // 100 buffers = 0.533 s: 235 cycles of 440 Hz.
+    const double cycles = 440.0 * 100 * 256 / 48000;
+    EXPECT_NEAR(2.0 * cycles, crossings(up, 100), 0.1 * 2.0 * cycles);
+    EXPECT_NEAR(0.5 * cycles, crossings(down, 100), 0.1 * 0.5 * cycles);
+}
+
+TEST(ColorFxTest, JetChangesTheSoundOnBothSides) {
+    const auto noise = [](int frame) {
+        return static_cast<float>(0.3 * std::sin(frame * 0.37) * std::sin(frame * 0.0113 + 1.0));
+    };
+    EXPECT_GT(runAndMeasure<ColorFxJetEffect>(0.0, noise, true), 0.02);
+    EXPECT_GT(runAndMeasure<ColorFxJetEffect>(1.0, noise, true), 0.02);
+}
+
+// Left: a gate; a quiet sound is cut.
+TEST(ColorFxTest, GateCompLeftGatesQuietSound) {
+    const double in = 0.02 / std::sqrt(2.0);
+    EXPECT_LT(runAndMeasure<ColorFxGateCompEffect>(0.0, sine(500, 0.02), false), 0.5 * in);
+}
+
+// Right: a compressor with make-up gain; quiet sound is raised more than
+// loud sound.
+TEST(ColorFxTest, GateCompRightRaisesQuietSoundMoreThanLoudSound) {
+    const double quiet =
+            runAndMeasure<ColorFxGateCompEffect>(1.0, sine(500, 0.02), false) / (0.02 / std::sqrt(2.0));
+    const double loud =
+            runAndMeasure<ColorFxGateCompEffect>(1.0, sine(500, 0.9), false) / (0.9 / std::sqrt(2.0));
+    EXPECT_GT(quiet, 1.5);
+    EXPECT_GT(quiet, 2.0 * loud);
+}
+
+TEST(ColorFxTest, SpaceStaysFiniteAtEveryRate) {
+    expectFiniteAtEveryRate<ColorFxSpaceEffect>();
+}
+TEST(ColorFxTest, CrushStaysFiniteAtEveryRate) {
+    expectFiniteAtEveryRate<ColorFxCrushEffect>();
+}
+TEST(ColorFxTest, PitchStaysFiniteAtEveryRate) {
+    expectFiniteAtEveryRate<ColorFxPitchEffect>();
+}
+TEST(ColorFxTest, JetStaysFiniteAtEveryRate) {
+    expectFiniteAtEveryRate<ColorFxJetEffect>();
+}
+TEST(ColorFxTest, GateCompStaysFiniteAtEveryRate) {
+    expectFiniteAtEveryRate<ColorFxGateCompEffect>();
 }
 // End of AI-generated text.
