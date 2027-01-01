@@ -34,10 +34,10 @@ mixxx::audio::FramePos nextSubdivision(mixxx::audio::FramePos prevBeat,
 /// LoadSettingsControls makes these controls after the decks, so a deck
 /// finds the control on first use in a GUI or controller thread (refresh()).
 /// The engine thread only reads the found control (get(), no lock) and gets
-/// `true` (the default of all these settings) until then.
+/// `valueWhenMissing` (the default of the setting) until then.
 class AppQuantizeSetting {
   public:
-    explicit AppQuantizeSetting(const QString& item);
+    explicit AppQuantizeSetting(const QString& item, bool valueWhenMissing = true);
     AppQuantizeSetting(const AppQuantizeSetting&) = delete;
     AppQuantizeSetting& operator=(const AppQuantizeSetting&) = delete;
 
@@ -48,6 +48,7 @@ class AppQuantizeSetting {
 
   private:
     const ConfigKey m_key;
+    const bool m_valueWhenMissing;
     QMutex m_mutex;
     QSharedPointer<ControlDoublePrivate> m_pKeepAlive;
     std::atomic<ControlDoublePrivate*> m_pControl;

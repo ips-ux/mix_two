@@ -270,6 +270,50 @@ You can always drag-and-drop tracks on screen to clone a deck.</string>
         </layout>
        </widget>
       </item>
+      <item row="8" column="0" colspan="3">
+       <widget class="QGroupBox" name="groupBoxQuantizeOptions">
+        <property name="title">
+         <string>Quantize</string>
+        </property>
+        <layout class="QGridLayout" name="gridLayoutQuantizeOptions">
+         <item row="0" column="0">
+          <widget class="QCheckBox" name="checkBoxQuantizeSnap">
+           <property name="text">
+            <string>SNAP</string>
+           </property>
+          </widget>
+         </item>
+         <item row="0" column="1">
+          <widget class="QCheckBox" name="checkBoxQuantizeHotcue">
+           <property name="text">
+            <string>HOT CUE</string>
+           </property>
+          </widget>
+         </item>
+         <item row="0" column="2">
+          <widget class="QCheckBox" name="checkBoxQuantizeLoop">
+           <property name="text">
+            <string>LOOP/SAMPLER(LOOP)</string>
+           </property>
+          </widget>
+         </item>
+         <item row="1" column="0" colspan="3">
+          <widget class="QCheckBox" name="checkBoxQuantizeAllDecks">
+           <property name="text">
+            <string>Quantize on all decks together</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item row="9" column="0" colspan="3">
+       <widget class="QCheckBox" name="checkBoxMemoryCueCallLock">
+        <property name="text">
+         <string>Memory Cue Call Lock</string>
+        </property>
+       </widget>
+      </item>
      </layout>
     </widget>
    </item>

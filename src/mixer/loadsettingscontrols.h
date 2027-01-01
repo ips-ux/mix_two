@@ -49,6 +49,9 @@ class LoadSettingsControls : public QObject {
     std::unique_ptr<ControlPushButton> m_pQuantizeHotcue;
     std::unique_ptr<ControlPushButton> m_pQuantizeLoop;
     std::unique_ptr<ControlPushButton> m_pQuantizeAllDecks;
+    // Memory Cue Call Lock ([App],memory_cue_call_lock): no memory cue call
+    // while the deck plays.
+    std::unique_ptr<ControlPushButton> m_pMemoryCueCallLock;
     // End of AI-generated text.
 };
 

@@ -40,7 +40,8 @@ LoadSettingsControls::LoadSettingsControls(UserSettingsPointer pConfig)
           m_pQuantizeSnap(makeSavedToggle(QStringLiteral("quantize_snap"), 1.0)),
           m_pQuantizeHotcue(makeSavedToggle(QStringLiteral("quantize_hotcue"), 1.0)),
           m_pQuantizeLoop(makeSavedToggle(QStringLiteral("quantize_loop"), 1.0)),
-          m_pQuantizeAllDecks(makeSavedToggle(QStringLiteral("quantize_all_decks"), 0.0)) {
+          m_pQuantizeAllDecks(makeSavedToggle(QStringLiteral("quantize_all_decks"), 0.0)),
+          m_pMemoryCueCallLock(makeSavedToggle(QStringLiteral("memory_cue_call_lock"), 0.0)) {
     m_pAutoCue->setButtonMode(mixxx::control::ButtonMode::Toggle);
     m_pAutoHotcue->setButtonMode(mixxx::control::ButtonMode::Toggle);
 

@@ -155,6 +155,10 @@ DlgPrefDeck::DlgPrefDeck(QWidget* parent, UserSettingsPointer pConfig)
     comboBoxLoadPoint->addItem(tr("First hotcue"), static_cast<int>(SeekOnLoadMode::FirstHotcue));
     comboBoxLoadPoint->addItem(tr("First sound (skip silence)"), static_cast<int>(SeekOnLoadMode::FirstSound));
     comboBoxLoadPoint->addItem(tr("Beginning of track"), static_cast<int>(SeekOnLoadMode::Beginning));
+    // AI-generated (Claude Code). Start of AI-generated text.
+    comboBoxLoadPoint->addItem(tr("Memory cue or hot cue nearest the start"),
+            static_cast<int>(SeekOnLoadMode::NearestCue));
+    // End of AI-generated text.
     bool seekModeExisted = m_pConfig->exists(
             ConfigKey(kControlsGroup, QStringLiteral("CueRecall")));
     int seekMode = m_pConfig->getValue(ConfigKey(kControlsGroup, QStringLiteral("CueRecall")),
@@ -171,6 +175,17 @@ DlgPrefDeck::DlgPrefDeck(QWidget* parent, UserSettingsPointer pConfig)
     m_pAutoCue = std::make_unique<ControlProxy>(
             kControlsGroup, QStringLiteral("auto_cue"), this, ControlFlag::AllowMissingOrInvalid);
     m_pAutoCue->connectValueChanged(this, &DlgPrefDeck::slotAutoCueChanged);
+    // The rekordbox Quantize settings and Memory Cue Call Lock.
+    const auto makeAppProxy = [this](const QString& item) {
+        return std::make_unique<ControlProxy>(
+                kAppGroup, item, this, ControlFlag::AllowMissingOrInvalid);
+    };
+    m_pQuantizeSnap = makeAppProxy(QStringLiteral("quantize_snap"));
+    m_pQuantizeHotcue = makeAppProxy(QStringLiteral("quantize_hotcue"));
+    m_pQuantizeLoop = makeAppProxy(QStringLiteral("quantize_loop"));
+    m_pQuantizeAllDecks = makeAppProxy(QStringLiteral("quantize_all_decks"));
+    m_pMemoryCueCallLock = makeAppProxy(QStringLiteral("memory_cue_call_lock"));
+    updateDeckSettingCheckBoxes();
     // End of AI-generated text.
 
     comboBoxLoadWhenDeckPlaying->addItem(
@@ -508,7 +523,20 @@ DlgPrefDeck::~DlgPrefDeck() {
     qDeleteAll(m_keyunlockModeControls);
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+void DlgPrefDeck::updateDeckSettingCheckBoxes() {
+    checkBoxQuantizeSnap->setChecked(m_pQuantizeSnap->get() > 0);
+    checkBoxQuantizeHotcue->setChecked(m_pQuantizeHotcue->get() > 0);
+    checkBoxQuantizeLoop->setChecked(m_pQuantizeLoop->get() > 0);
+    checkBoxQuantizeAllDecks->setChecked(m_pQuantizeAllDecks->get() > 0);
+    checkBoxMemoryCueCallLock->setChecked(m_pMemoryCueCallLock->get() > 0);
+}
+// End of AI-generated text.
+
 void DlgPrefDeck::slotUpdate() {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    updateDeckSettingCheckBoxes();
+    // End of AI-generated text.
     // AI-generated (Claude Code). Start of AI-generated text.
     // AUTO CUE can have changed CueRecall since the last time.
     comboBoxLoadPoint->setCurrentIndex(comboBoxLoadPoint->findData(
@@ -617,6 +645,15 @@ void DlgPrefDeck::slotResetToDefaults() {
 
     // Mix Two: Pioneer cue mode
     ComboBoxCueMode->setCurrentIndex(cueDefaultIndexByData(static_cast<int>(kDefaultCueMode)));
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The defaults of the rekordbox Quantize settings and the lock.
+    checkBoxQuantizeSnap->setChecked(true);
+    checkBoxQuantizeHotcue->setChecked(true);
+    checkBoxQuantizeLoop->setChecked(true);
+    checkBoxQuantizeAllDecks->setChecked(false);
+    checkBoxMemoryCueCallLock->setChecked(false);
+    // End of AI-generated text.
 
     // What to do if someone loads into a playing deck
     comboBoxLoadWhenDeckPlaying->setCurrentIndex(static_cast<int>(kDefaultLoadWhenDeckPlaying));
@@ -836,6 +873,15 @@ void DlgPrefDeck::slotApply() {
     m_pConfig->setValue(ConfigKey(kControlsGroup, QStringLiteral("CueDefault")), m_cueMode);
 
     m_pConfig->setValue(kConfigKeyLoadWhenDeckPlaying, m_loadWhenDeckPlaying);
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The controls save themselves.
+    m_pQuantizeSnap->set(checkBoxQuantizeSnap->isChecked() ? 1.0 : 0.0);
+    m_pQuantizeHotcue->set(checkBoxQuantizeHotcue->isChecked() ? 1.0 : 0.0);
+    m_pQuantizeLoop->set(checkBoxQuantizeLoop->isChecked() ? 1.0 : 0.0);
+    m_pQuantizeAllDecks->set(checkBoxQuantizeAllDecks->isChecked() ? 1.0 : 0.0);
+    m_pMemoryCueCallLock->set(checkBoxMemoryCueCallLock->isChecked() ? 1.0 : 0.0);
+    // End of AI-generated text.
 
     m_pConfig->setValue(kConfigKeyScratchAlgorithm, m_scratchAlgorithm);
     m_pScratchAlgorithm->set(m_scratchAlgorithm);

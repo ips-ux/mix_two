@@ -1161,3 +1161,132 @@ TEST_F(CueControlAutoCueTest, AutoHotcueDefaultsOn) {
 }
 
 // End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// Tests for the rekordbox deck settings Memory Cue Call Lock and Load Setting
+// (start at the memory or hot cue nearest the start of the track).
+
+namespace {
+// SeekOnLoadMode::NearestCue
+constexpr int kSeekOnLoadNearestCue = 5;
+constexpr auto kMemoryCue1 = mixxx::audio::FramePos(44100);
+constexpr auto kMemoryCue2 = mixxx::audio::FramePos(88200);
+} // namespace
+
+class CueControlDeckSettingsTest : public CueControlTest {
+  protected:
+    void SetUp() override {
+        CueControlTest::SetUp();
+        m_pLoadSettings = std::make_unique<LoadSettingsControls>(config());
+        m_pCallLock = std::make_unique<ControlProxy>(QStringLiteral("[App]"),
+                QStringLiteral("memory_cue_call_lock"),
+                nullptr,
+                ControlFlag::AllowMissingOrInvalid);
+        m_pPlay = std::make_unique<ControlProxy>(m_sGroup1, "play");
+        m_pMemoryCueNext = std::make_unique<ControlProxy>(m_sGroup1, "memory_cue_next");
+        m_pMemoryCuePrev = std::make_unique<ControlProxy>(m_sGroup1, "memory_cue_prev");
+        m_pMemoryCue2Activate =
+                std::make_unique<ControlProxy>(m_sGroup1, "memory_cue_2_activate");
+        m_pQuantizeEnabled->set(0);
+    }
+
+    void TearDown() override {
+        m_pLoadSettings.reset();
+        CueControlTest::TearDown();
+    }
+
+    void loadTrackWithMemoryCues() {
+        TrackPointer pTrack = createTestTrack();
+        for (const auto position : {kMemoryCue1, kMemoryCue2}) {
+            pTrack->createAndAddCue(mixxx::CueType::MemoryCue,
+                    Cue::kNoHotCue,
+                    position,
+                    mixxx::audio::kInvalidFramePos);
+        }
+        loadTrack(pTrack);
+        setCurrentFramePos(mixxx::audio::kStartFramePos);
+    }
+
+    static void push(const std::unique_ptr<ControlProxy>& pControl) {
+        pControl->set(1);
+        pControl->set(0);
+    }
+
+    std::unique_ptr<LoadSettingsControls> m_pLoadSettings;
+    std::unique_ptr<ControlProxy> m_pCallLock;
+    std::unique_ptr<ControlProxy> m_pPlay;
+    std::unique_ptr<ControlProxy> m_pMemoryCueNext;
+    std::unique_ptr<ControlProxy> m_pMemoryCuePrev;
+    std::unique_ptr<ControlProxy> m_pMemoryCue2Activate;
+};
+
+TEST_F(CueControlDeckSettingsTest, MemoryCueCallLockDefaultsOff) {
+    ASSERT_TRUE(m_pCallLock->valid());
+    EXPECT_DOUBLE_EQ(0.0, m_pCallLock->get());
+}
+
+TEST_F(CueControlDeckSettingsTest, MemoryCueCallLockBlocksWhilePlaying) {
+    ASSERT_TRUE(m_pCallLock->valid());
+    loadTrackWithMemoryCues();
+    m_pCallLock->set(1);
+    m_pPlay->set(1);
+    ProcessBuffer();
+    push(m_pMemoryCueNext);
+    ProcessBuffer();
+    EXPECT_LT(getCurrentFramePos(), kMemoryCue1);
+    push(m_pMemoryCue2Activate);
+    ProcessBuffer();
+    EXPECT_LT(getCurrentFramePos(), kMemoryCue1);
+    // The deck plays on.
+    EXPECT_DOUBLE_EQ(1.0, m_pPlay->get());
+}
+
+TEST_F(CueControlDeckSettingsTest, MemoryCueCallLockAllowsWhilePaused) {
+    loadTrackWithMemoryCues();
+    m_pCallLock->set(1);
+    push(m_pMemoryCueNext);
+    ProcessBuffer();
+    EXPECT_FRAMEPOS_EQ(kMemoryCue1, getCurrentFramePos());
+}
+
+TEST_F(CueControlDeckSettingsTest, MemoryCueCallLockOffAllowsWhilePlaying) {
+    loadTrackWithMemoryCues();
+    m_pCallLock->set(0);
+    m_pPlay->set(1);
+    ProcessBuffer();
+    push(m_pMemoryCueNext);
+    ProcessBuffer();
+    EXPECT_GE(getCurrentFramePos(), kMemoryCue1);
+    EXPECT_LT(getCurrentFramePos(), kMemoryCue2);
+}
+
+TEST_F(CueControlTest, SeekOnLoadNearestCuePicksEarliest) {
+    config()->set(ConfigKey("[Controls]", "CueRecall"), ConfigValue(kSeekOnLoadNearestCue));
+    m_pQuantizeEnabled->set(0);
+    TrackPointer pTrack = createTestTrack();
+    pTrack->setMainCuePosition(mixxx::audio::FramePos(300));
+    pTrack->createAndAddCue(mixxx::CueType::HotCue,
+            0,
+            mixxx::audio::FramePos(132300),
+            mixxx::audio::kInvalidFramePos);
+    pTrack->createAndAddCue(mixxx::CueType::HotCue,
+            1,
+            mixxx::audio::FramePos(88200),
+            mixxx::audio::kInvalidFramePos);
+    pTrack->createAndAddCue(mixxx::CueType::MemoryCue,
+            Cue::kNoHotCue,
+            mixxx::audio::FramePos(66150),
+            mixxx::audio::kInvalidFramePos);
+    loadTrack(pTrack);
+    EXPECT_FRAMEPOS_EQ(mixxx::audio::FramePos(66150), getCurrentFramePos());
+}
+
+TEST_F(CueControlTest, SeekOnLoadNearestCueFallsBackToMainCue) {
+    config()->set(ConfigKey("[Controls]", "CueRecall"), ConfigValue(kSeekOnLoadNearestCue));
+    m_pQuantizeEnabled->set(0);
+    TrackPointer pTrack = createTestTrack();
+    pTrack->setMainCuePosition(mixxx::audio::FramePos(300));
+    loadTrack(pTrack);
+    EXPECT_FRAMEPOS_EQ(mixxx::audio::FramePos(300), getCurrentFramePos());
+}
+// End of AI-generated text.

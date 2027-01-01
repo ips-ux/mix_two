@@ -123,6 +123,16 @@ class DlgPrefDeck : public DlgPreferencePage, public Ui::DlgPrefDeckDlg  {
     // Mix Two: [Controls],auto_cue (AUTO CUE); it writes CueRecall too.
     // End of AI-generated text.
     std::unique_ptr<ControlProxy> m_pAutoCue;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: the rekordbox Quantize settings and Memory Cue Call Lock
+    // ([App] controls of LoadSettingsControls).
+    std::unique_ptr<ControlProxy> m_pQuantizeSnap;
+    std::unique_ptr<ControlProxy> m_pQuantizeHotcue;
+    std::unique_ptr<ControlProxy> m_pQuantizeLoop;
+    std::unique_ptr<ControlProxy> m_pQuantizeAllDecks;
+    std::unique_ptr<ControlProxy> m_pMemoryCueCallLock;
+    void updateDeckSettingCheckBoxes();
+    // End of AI-generated text.
     void selectSyncOptions(int syncType, double syncGrid);
 
     RateControl::RampMode m_bRateRamping;

@@ -75,8 +75,9 @@ const QString kAppGroup = QStringLiteral("[App]");
 const ConfigKey kAllDecksKey(kAppGroup, QStringLiteral("quantize_all_decks"));
 } // namespace
 
-AppQuantizeSetting::AppQuantizeSetting(const QString& item)
+AppQuantizeSetting::AppQuantizeSetting(const QString& item, bool valueWhenMissing)
         : m_key(kAppGroup, item),
+          m_valueWhenMissing(valueWhenMissing),
           m_pControl(nullptr) {
 }
 
@@ -98,7 +99,7 @@ void AppQuantizeSetting::refresh() {
 
 bool AppQuantizeSetting::get() const {
     const ControlDoublePrivate* pControl = m_pControl.load(std::memory_order_acquire);
-    return pControl == nullptr || pControl->get() > 0.0;
+    return pControl ? pControl->get() > 0.0 : m_valueWhenMissing;
 }
 // End of AI-generated text.
 

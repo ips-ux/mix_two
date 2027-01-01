@@ -51,6 +51,9 @@ enum class SeekOnLoadMode {
     FirstSound = 2, // Skip leading silence
     IntroStart = 3, // Use intro start cue point
     FirstHotcue = 4,
+    // Mix Two: the memory cue or hot cue nearest the start (rekordbox Load
+    // Setting); without one, the main cue.
+    NearestCue = 5,
 };
 
 /// Used for requesting a specific hotcue type when activating/setting a
@@ -395,6 +398,8 @@ class CueControl : public EngineControl {
     // Mix Two: [App],quantize_snap and [App],quantize_hotcue.
     AppQuantizeSetting m_quantizeSnap;
     AppQuantizeSetting m_quantizeHotcue;
+    // [App],memory_cue_call_lock (default off).
+    AppQuantizeSetting m_memoryCueCallLock;
     /// A hot cue call that waits for the next beat (Quantize Mode not SNAP).
     /// Written by the thread of the push, read in the engine thread; the
     /// engine marks a jump as done with m_pendingJumpDoneId and never writes

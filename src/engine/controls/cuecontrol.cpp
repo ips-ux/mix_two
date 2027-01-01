@@ -134,6 +134,7 @@ CueControl::CueControl(const QString& group,
           m_pStopButton(ControlObject::getControl(ConfigKey(group, "stop"))),
           m_quantizeSnap(QStringLiteral("quantize_snap")),
           m_quantizeHotcue(QStringLiteral("quantize_hotcue")),
+          m_memoryCueCallLock(QStringLiteral("memory_cue_call_lock"), false),
           m_bypassCueSetByPlay(false),
           m_pCurrentSavedLoopControl(nullptr),
           m_trackMutex(QT_RECURSIVE_MUTEX_INIT) {
@@ -871,6 +872,37 @@ void CueControl::trackLoaded(TrackPointer pNewTrack) {
         }
         break;
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    case SeekOnLoadMode::NearestCue: {
+        // The memory cue or hot cue (also as a loop) nearest the start.
+        mixxx::audio::FramePos nearestPosition;
+        const QList<CuePointer> cuePoints = pNewTrack->getCuePoints();
+        for (const CuePointer& pCue : cuePoints) {
+            const mixxx::CueType type = pCue->getType();
+            if (type != mixxx::CueType::HotCue && type != mixxx::CueType::MemoryCue &&
+                    type != mixxx::CueType::Loop) {
+                continue;
+            }
+            const mixxx::audio::FramePos position = pCue->getPosition();
+            if (position.isValid() &&
+                    (!nearestPosition.isValid() || position < nearestPosition)) {
+                nearestPosition = position;
+            }
+        }
+        if (nearestPosition.isValid()) {
+            seekOnLoad(nearestPosition);
+            return;
+        }
+        const auto mainCuePosition =
+                mixxx::audio::FramePos::fromEngineSamplePosMaybeInvalid(
+                        m_pCuePoint->get());
+        if (mainCuePosition.isValid()) {
+            seekOnLoad(mainCuePosition);
+            return;
+        }
+        break;
+    }
+    // End of AI-generated text.
     case SeekOnLoadMode::IntroStart: {
         const auto introStartPosition =
                 mixxx::audio::FramePos::fromEngineSamplePosMaybeInvalid(
@@ -2528,6 +2560,13 @@ void CueControl::callMemoryCue(const CuePointer& pCue, const TrackPointer& pTrac
     if (!pos.startPosition.isValid()) {
         return;
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: Memory Cue Call Lock, as rekordbox: no call while playing.
+    m_memoryCueCallLock.refresh();
+    if (m_memoryCueCallLock.get() && m_pPlay->toBool()) {
+        return;
+    }
+    // End of AI-generated text.
     {
         const auto lock = lockMutex(&m_trackMutex);
         m_pCalledMemoryCue = pCue;
