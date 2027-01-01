@@ -71,6 +71,21 @@ class EngineBufferSlipTest : public MockedEngineBackendTest {
     }
 };
 
+TEST_F(EngineBufferSlipTest, SlipOnRightAfterALoadHasAValidBackground) {
+    // The track's first seek comes after slip mode went on.
+    m_pTrack1 = m_pMixerDeck1->loadFakeTrack(false, 0.0);
+    set("slip_enabled", 1.0);
+    set("play", 1.0);
+    process(10);
+    ASSERT_TRUE(buffer()->getSlipPos().isValid());
+    EXPECT_DOUBLE_EQ(pos(), slip());
+    set("reverse", 1.0);
+    process(5);
+    set("reverse", 0.0);
+    process(3);
+    EXPECT_DOUBLE_EQ(pos(), slip());
+}
+
 TEST_F(EngineBufferSlipTest, BackgroundWaitsForPlayAfterAPausedStart) {
     process(2);
     const double start = pos();

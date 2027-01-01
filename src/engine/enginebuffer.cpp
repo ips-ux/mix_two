@@ -57,6 +57,16 @@ const QString kAppGroup = QStringLiteral("[App]");
 
 } // anonymous namespace
 
+// AI-generated (Claude Code). Start of AI-generated text.
+namespace {
+// Mix Two: a slip background taken from the play position while a track
+// loads (kInitialPlayPosition) is no position in the track.
+bool isSlipPosKnown(mixxx::audio::FramePos position) {
+    return position.isValid() && position != kInitialPlayPosition;
+}
+} // anonymous namespace
+// End of AI-generated text.
+
 EngineBuffer::EngineBuffer(const QString& group,
         UserSettingsPointer pConfig,
         EngineChannel* pChannel,
@@ -1371,7 +1381,8 @@ void EngineBuffer::processSlip(std::size_t bufferSize, bool paused, double backg
             // Mix Two: also no seek when the track never left the background:
             // the background is the play position, and a seek would only
             // reset the scaler.
-            if (m_slipQuitAndAdopt.fetchAndStoreAcquire(0) == 0 && m_slipDeviated) {
+            if (m_slipQuitAndAdopt.fetchAndStoreAcquire(0) == 0 && m_slipDeviated &&
+                    isSlipPosKnown(m_slipPos)) {
                 // TODO(owen) assuming that looping will get canceled properly
                 seekExact(m_slipPos.toNearestFrameBoundary());
             }
@@ -1391,7 +1402,7 @@ void EngineBuffer::processSlip(std::size_t bufferSize, bool paused, double backg
         // A return: asked for (hot cue or loop end, scratch or reverse end),
         // or PLAY after a slip pause (DDJ-800 manual p.60, slip braking).
         const bool returnRequested = m_slipReturnRequested.fetchAndStoreAcquire(0) != 0;
-        const bool slipReturn = m_slipDeviated &&
+        const bool slipReturn = m_slipDeviated && isSlipPosKnown(m_slipPos) &&
                 (returnRequested || (m_slipPausedOld && !paused));
         if (!paused) {
             m_slipBackgroundPlayed = true;
@@ -1560,7 +1571,9 @@ void EngineBuffer::processSeek(bool paused) {
         // the background with the track. A jump of the paused deck starts the
         // background anew at the new position (as if slip mode went on there).
         if (m_bSlipEnabledProcessing && !slipReturnSeek) {
-            if (paused) {
+            // No valid background yet (slip mode went on before the first
+            // seek of a new track): start it at the new position too.
+            if (paused || !isSlipPosKnown(m_slipPos)) {
                 m_slipDeviated = false;
                 m_slipBackgroundPlayed = false;
                 m_slipPos = position;

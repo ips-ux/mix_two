@@ -1,0 +1,230 @@
+// AI-generated (Claude Code). Start of AI-generated text.
+#include <gtest/gtest.h>
+
+#include <QFile>
+#include <QTemporaryDir>
+#include <algorithm>
+#include <cmath>
+
+#include "control/controlobject.h"
+#include "engine/channels/enginedeck.h"
+#include "engine/enginebuffer.h"
+#include "test/signalpathtest.h"
+#include "track/track.h"
+#include "util/math.h"
+
+namespace {
+
+/// Mix Two: clicks at jumps. Renders the test tone through the real engine
+/// and checks the largest step between two output samples around an event.
+///
+/// The bound: a steady tone of peak A never steps more than its own largest
+/// step s (measured on steady buffers). A linear crossfade of two such tones
+/// over N frames adds at most 2A / N per frame. So a clean event stays below
+/// 1.2 s + 2A / N (20 % margin on s); a hard cut steps up to 2A.
+class EngineBufferContinuityTest : public BaseSignalPathTest {
+  protected:
+    static constexpr int kToneSampleRate = 44100;
+    static constexpr double kToneHz = 441.0; // a period of 100 frames
+    static constexpr double kToneAmplitude = 0.5;
+    static constexpr int kToneSeconds = 20;
+
+    /// A stereo 16-bit sine as the test track: its steps are small, so a cut
+    /// stands out (the shared test tone steps almost as much as its peak).
+    void SetUp() override {
+        BaseSignalPathTest::SetUp();
+        ASSERT_TRUE(m_dir.isValid());
+        const QString path = m_dir.filePath(QStringLiteral("tone441.wav"));
+        ASSERT_TRUE(writeTone(path));
+        loadTrack(m_pMixerDeck1.get(), TrackPointer(Track::newTemporary(path)));
+    }
+
+    static bool writeTone(const QString& path) {
+        const quint32 frames = kToneSampleRate * kToneSeconds;
+        QByteArray data;
+        data.reserve(static_cast<int>(frames * 4 + 44));
+        auto u32 = [&data](quint32 v) {
+            for (int i = 0; i < 4; ++i) {
+                data.append(static_cast<char>((v >> (8 * i)) & 0xff));
+            }
+        };
+        auto u16 = [&data](quint16 v) {
+            data.append(static_cast<char>(v & 0xff));
+            data.append(static_cast<char>(v >> 8));
+        };
+        data.append("RIFF");
+        u32(36 + frames * 4);
+        data.append("WAVEfmt ");
+        u32(16);
+        u16(1); // PCM
+        u16(2);
+        u32(kToneSampleRate);
+        u32(kToneSampleRate * 4);
+        u16(4);
+        u16(16);
+        data.append("data");
+        u32(frames * 4);
+        for (quint32 n = 0; n < frames; ++n) {
+            const double x = kToneAmplitude *
+                    std::sin(2.0 * M_PI * kToneHz * n / kToneSampleRate);
+            const auto s = static_cast<qint16>(std::lround(x * 32767.0));
+            u16(static_cast<quint16>(s));
+            u16(static_cast<quint16>(s));
+        }
+        QFile file(path);
+        return file.open(QFile::WriteOnly) && file.write(data) == data.size();
+    }
+
+    QTemporaryDir m_dir;
+    void set(const char* name, double value) {
+        ControlObject::set(ConfigKey(m_sGroup1, QString::fromLatin1(name)), value);
+    }
+    double pos() const {
+        return m_pChannel1->getEngineBuffer()->getPlayPos().value();
+    }
+    double framesPerBuffer() const {
+        return kProcessBufferSize / 2.0 *
+                ControlObject::get(ConfigKey(m_sGroup1, QStringLiteral("track_samplerate"))) /
+                ControlObject::get(ConfigKey(QStringLiteral("[App]"),
+                        QStringLiteral("samplerate")));
+    }
+
+    /// Processes one buffer; returns its largest step (with the previous
+    /// buffer's last frame) and its peak.
+    double processStep(double* pPeak = nullptr) {
+        ProcessBuffer();
+        const auto buffer = m_pEngineMixer->getMainBuffer().first(kProcessBufferSize);
+        double step = 0.0;
+        double peak = 0.0;
+        for (std::size_t i = 0; i + 1 < buffer.size(); i += 2) {
+            for (int c = 0; c < 2; ++c) {
+                const double x = buffer[i + c];
+                if (m_haveLast) {
+                    step = std::max(step, std::fabs(x - m_last[c]));
+                }
+                m_last[c] = x;
+                peak = std::max(peak, std::fabs(x));
+            }
+            m_haveLast = true;
+        }
+        if (pPeak) {
+            *pPeak = peak;
+        }
+        return step;
+    }
+
+    /// Plays and measures the steady tone; returns the bound for an event.
+    double playAndCalibrate() {
+        set("play", 1.0);
+        for (int i = 0; i < 20; ++i) {
+            processStep();
+        }
+        double steadyStep = 0.0;
+        double peak = 0.0;
+        for (int i = 0; i < 20; ++i) {
+            double bufferPeak = 0.0;
+            steadyStep = std::max(steadyStep, processStep(&bufferPeak));
+            peak = std::max(peak, bufferPeak);
+        }
+        EXPECT_GT(peak, 0.01) << "the test tone must be audible";
+        m_peak = peak;
+        return 1.2 * steadyStep + 2.0 * peak / (kProcessBufferSize / 2.0);
+    }
+
+    /// The largest step over `buffers` buffers.
+    double maxStep(int buffers) {
+        double step = 0.0;
+        for (int i = 0; i < buffers; ++i) {
+            step = std::max(step, processStep());
+        }
+        return step;
+    }
+
+    double m_last[2] = {0.0, 0.0};
+    bool m_haveLast = false;
+    double m_peak = 0.0;
+};
+
+TEST_F(EngineBufferContinuityTest, TheBoundCatchesAHardCut) {
+    // The detector is only useful if a cut between two tone samples can
+    // exceed it: the bound must be well below the tone's peak.
+    const double bound = playAndCalibrate();
+    EXPECT_LT(bound, 0.5 * m_peak);
+}
+
+TEST_F(EngineBufferContinuityTest, AJumpWhilePlayingHasNoStep) {
+    const double bound = playAndCalibrate();
+    // A whole number of tone periods away plus 37 frames: a hard cut here
+    // would step by about 0.9 of the peak.
+    m_pChannel1->getEngineBuffer()->queueNewPlaypos(
+            mixxx::audio::FramePos(std::floor(pos() + 44100.0 + 37.0)),
+            EngineBuffer::SEEK_EXACT);
+    EXPECT_LT(maxStep(3), bound);
+}
+
+TEST_F(EngineBufferContinuityTest, LoopWrapsHaveNoStepAndKeepTime) {
+    const double bound = playAndCalibrate();
+    // A loop length that is not a whole number of tone periods.
+    const double start = std::floor(pos()) - 100.0;
+    const double length = 10007.0;
+    set("loop_start_position", start * 2.0);
+    set("loop_end_position", (start + length) * 2.0);
+    set("reloop_toggle", 1.0);
+    set("reloop_toggle", 0.0);
+    processStep();
+    const double first = pos();
+    const int buffers = 100; // about 5 wraps
+    EXPECT_LT(maxStep(buffers), bound);
+    const double expected =
+            start + std::fmod(first - start + buffers * framesPerBuffer(), length);
+    EXPECT_NEAR(expected, pos(), 2.0);
+}
+
+TEST_F(EngineBufferContinuityTest, ReverseOnAndOffHaveNoStep) {
+    const double bound = playAndCalibrate();
+    set("reverse", 1.0);
+    EXPECT_LT(maxStep(3), bound);
+    maxStep(10);
+    set("reverse", 0.0);
+    EXPECT_LT(maxStep(3), bound);
+}
+
+TEST_F(EngineBufferContinuityTest, SlipReturnHasNoStep) {
+    set("slip_enabled", 1.0);
+    const double bound = playAndCalibrate();
+    ASSERT_TRUE(m_pChannel1->getEngineBuffer()->getSlipPos().isValid());
+    set("reverse", 1.0);
+    maxStep(20);
+    set("reverse", 0.0); // the reverse ends: back to the background
+    EXPECT_LT(maxStep(4), bound);
+    EXPECT_DOUBLE_EQ(1.0, ControlObject::get(ConfigKey(m_sGroup1, "slip_enabled")));
+}
+
+TEST_F(EngineBufferContinuityTest, PauseAndPlayHaveNoStep) {
+    const double bound = playAndCalibrate();
+    set("play", 0.0);
+    EXPECT_LT(maxStep(3), bound);
+    maxStep(5);
+    set("play", 1.0);
+    EXPECT_LT(maxStep(3), bound);
+}
+
+TEST_F(EngineBufferContinuityTest, KeylockOnAndOffHaveNoStep) {
+    set("rate", 0.5);
+    const double bound = playAndCalibrate();
+    set("keylock", 1.0);
+    EXPECT_LT(maxStep(3), bound);
+    maxStep(20);
+    set("keylock", 0.0);
+    EXPECT_LT(maxStep(3), bound);
+}
+
+TEST_F(EngineBufferContinuityTest, ScratchAlgorithmChangeHasNoStep) {
+    const ConfigKey algorithm(QStringLiteral("[App]"), QStringLiteral("scratch_algorithm"));
+    const double bound = playAndCalibrate();
+    ControlObject::set(algorithm, ControlObject::get(algorithm) > 0 ? 0.0 : 1.0);
+    EXPECT_LT(maxStep(3), bound);
+}
+
+} // namespace
+// End of AI-generated text.
