@@ -160,6 +160,128 @@ TEST_F(EngineBufferSlipTest, SlipOffAfterAReverseReturnsToTheBackground) {
     EXPECT_NEAR(before + 21 * kFrames, pos(), kFrames + 1);
 }
 
+// Slip returns: the track plays on from the background when the deviation
+// ends, and slip mode stays on (DDJ-800 manual p.58 to p.61).
+class EngineBufferSlipReturnTest : public EngineBufferSlipTest {
+  protected:
+    enum State { kIdle = 0, kScratch = 1, kSpin = 2, kDisable = 3, kBend = 4 };
+    static constexpr double kSecondsPerRevolution = 1.8; // 33 1/3 rpm
+
+    void touch(bool touched) {
+        set("platter_touch", touched ? 1.0 : 0.0);
+    }
+    static double turnAt(double speed) {
+        const double bufferSeconds = kFrames /
+                ControlObject::get(ConfigKey(QStringLiteral("[App]"),
+                        QStringLiteral("samplerate")));
+        return speed * bufferSeconds / kSecondsPerRevolution;
+    }
+    void turnFor(double speed, int buffers) {
+        for (int i = 0; i < buffers; ++i) {
+            set("platter_turn", turnAt(speed));
+            ProcessBuffer();
+        }
+    }
+    int state() const {
+        return static_cast<int>(get("platter_state"));
+    }
+};
+
+TEST_F(EngineBufferSlipReturnTest, ScratchReleaseReturnsToTheBackground) {
+    const double before = playInSlip(20);
+    touch(true);
+    process(20);
+    EXPECT_GT(slip() - pos(), 10 * kFrames); // held, the background runs on
+    touch(false);
+    process(3);
+    EXPECT_DOUBLE_EQ(1.0, get("slip_enabled"));
+    EXPECT_DOUBLE_EQ(before + 23 * kFrames, slip());
+    EXPECT_DOUBLE_EQ(slip(), pos());
+}
+
+TEST_F(EngineBufferSlipReturnTest, AfterASpinTheReturnComesWhenTheSpinEnds) {
+    playInSlip(20);
+    touch(true);
+    process(10); // > 60 ms dead zone
+    turnFor(2.0, 10);
+    touch(false);
+    turnFor(2.0, 10);
+    ASSERT_EQ(kSpin, state());
+    EXPECT_GT(std::fabs(slip() - pos()), kFrames); // spinning: no return yet
+    process(10); // the platter stops, the spin ends
+    EXPECT_NE(kSpin, state());
+    EXPECT_DOUBLE_EQ(slip(), pos());
+}
+
+TEST_F(EngineBufferSlipReturnTest, SlipReverseKeepsLatchedSlipOn) {
+    const double before = playInSlip(20);
+    set("reverseroll", 1.0);
+    process(20);
+    set("reverseroll", 0.0);
+    process(3);
+    EXPECT_DOUBLE_EQ(1.0, get("slip_enabled"));
+    EXPECT_DOUBLE_EQ(before + 23 * kFrames, slip());
+    EXPECT_DOUBLE_EQ(slip(), pos());
+}
+
+TEST_F(EngineBufferSlipReturnTest, SlipReverseWithoutSlipTurnsItOffAgain) {
+    set("play", 1.0);
+    process(20);
+    const double before = pos();
+    set("reverseroll", 1.0);
+    process(20);
+    set("reverseroll", 0.0);
+    process(1);
+    EXPECT_DOUBLE_EQ(0.0, get("slip_enabled"));
+    EXPECT_NEAR(before + 21 * kFrames, pos(), kFrames + 1);
+}
+
+TEST_F(EngineBufferSlipReturnTest, PlayAfterASlipPauseReturnsToTheBackground) {
+    const double before = playInSlip(20);
+    set("play", 0.0);
+    process(30);
+    set("play", 1.0);
+    process(1);
+    EXPECT_DOUBLE_EQ(before + 31 * kFrames, pos());
+    EXPECT_DOUBLE_EQ(slip(), pos());
+}
+
+TEST_F(EngineBufferSlipReturnTest, RequestAfterAHotCueReturnsToTheBackground) {
+    const double before = playInSlip(20);
+    seek(before - 20000.0);
+    process(10);
+    buffer()->requestSlipReturn();
+    process(1);
+    EXPECT_DOUBLE_EQ(1.0, get("slip_enabled"));
+    EXPECT_DOUBLE_EQ(before + 11 * kFrames, pos());
+    EXPECT_DOUBLE_EQ(slip(), pos());
+    // Back on the background: the next buffers follow it.
+    process(5);
+    EXPECT_DOUBLE_EQ(slip(), pos());
+}
+
+TEST_F(EngineBufferSlipReturnTest, RequestDoesNothingWhileOnTheBackground) {
+    const double before = playInSlip(20);
+    buffer()->requestSlipReturn();
+    process(1);
+    EXPECT_DOUBLE_EQ(before + kFrames, pos());
+    EXPECT_DOUBLE_EQ(slip(), pos());
+}
+
+TEST_F(EngineBufferSlipReturnTest, RequestWithSlipOffIsDropped) {
+    set("play", 1.0);
+    process(20);
+    buffer()->requestSlipReturn();
+    process(1);
+    set("slip_enabled", 1.0);
+    process(1);
+    const double before = pos();
+    seek(before - 20000.0);
+    process(5);
+    // The old request must not pull the track back now.
+    EXPECT_NEAR(before - 20000.0 + 5 * kFrames, pos(), kFrames + 1);
+}
+
 /// Loops need the real read-ahead, so these run through the signal path.
 class EngineBufferSlipLoopTest : public SignalPathTest {
   protected:

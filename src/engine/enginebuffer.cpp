@@ -1,6 +1,7 @@
 #include "engine/enginebuffer.h"
 
 #include <QtDebug>
+#include <utility>
 
 #include "control/controllinpotmeter.h"
 #include "control/controlpotmeter.h"
@@ -941,6 +942,13 @@ void EngineBuffer::slipQuitAndAdopt() {
     m_pSlipButton->set(0);
 }
 
+void EngineBuffer::requestSlipReturn() {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The engine thread takes the request in the next buffer (processSlip).
+    m_slipReturnRequested.storeRelease(1);
+    // End of AI-generated text.
+}
+
 void EngineBuffer::processTrackLocked(
         CSAMPLE* pOutput, const std::size_t bufferSize, mixxx::audio::SampleRate sampleRate) {
     ScopedTimer t(QStringLiteral("EngineBuffer::process_pauselock"));
@@ -998,9 +1006,19 @@ void EngineBuffer::processTrackLocked(
 
     // AI-generated (Claude Code). Start of AI-generated text.
     // Mix Two: a scratch or reverse in slip mode leaves the background.
-    if (m_bSlipEnabledProcessing && (is_scratching || is_reverse)) {
-        m_slipDeviated = true;
+    // When it ends on a playing deck (touch release without spin, the end of
+    // a spin, SLIP REVERSE released), the track plays on from the background.
+    if (m_bSlipEnabledProcessing) {
+        if (m_slipDeviated && !paused &&
+                ((m_scratching_old && !is_scratching) ||
+                        (m_slipReverseOld && !is_reverse))) {
+            requestSlipReturn();
+        }
+        if (is_scratching || is_reverse) {
+            m_slipDeviated = true;
+        }
     }
+    m_slipReverseOld = is_reverse;
     // End of AI-generated text.
 
     bool useIndependentPitchAndTempoScaling = false;
@@ -1370,10 +1388,20 @@ void EngineBuffer::processSlip(std::size_t bufferSize, bool paused, double backg
         if (!m_slipBackgroundPlayed) {
             m_slipDeviated = false;
         }
+        // A return: asked for (hot cue or loop end, scratch or reverse end),
+        // or PLAY after a slip pause (DDJ-800 manual p.60, slip braking).
+        const bool returnRequested = m_slipReturnRequested.fetchAndStoreAcquire(0) != 0;
+        const bool slipReturn = m_slipDeviated &&
+                (returnRequested || (m_slipPausedOld && !paused));
         if (!paused) {
             m_slipBackgroundPlayed = true;
         }
-        if (!m_slipDeviated) {
+        if (slipReturn) {
+            // m_slipPos is still the background at the start of this buffer.
+            seekExact(m_slipPos.toNearestFrameBoundary());
+            m_slipReturnSeekPending = true;
+            m_slipDeviated = false;
+        } else if (!m_slipDeviated) {
             const bool loopMadeInSlip =
                     m_pLoopingControl->isLoopingEnabled() &&
                     !m_pLoopingControl->loopOrRepeatWasEnabledBeforeSlipEnable();
@@ -1422,7 +1450,10 @@ void EngineBuffer::processSlip(std::size_t bufferSize, bool paused, double backg
         }
     } else {
         m_slipModeState = SlipModeState::Disabled;
+        // Mix Two: a return asked for with slip mode off is dropped.
+        m_slipReturnRequested.storeRelaxed(0);
     }
+    m_slipPausedOld = paused;
 }
 
 void EngineBuffer::processSyncRequests() {
@@ -1454,6 +1485,8 @@ void EngineBuffer::processSyncRequests() {
 
 void EngineBuffer::processSeek(bool paused) {
     m_previousBufferSeek = false;
+    // Mix Two: the seek of a slip return is not a new jump.
+    const bool slipReturnSeek = std::exchange(m_slipReturnSeekPending, false);
 
     const QueuedSeek queuedSeek = m_queuedSeek.getValue();
 
@@ -1526,7 +1559,7 @@ void EngineBuffer::processSeek(bool paused) {
         // jump, needle) leaves the background. A phase correction by sync moves
         // the background with the track. A jump of the paused deck starts the
         // background anew at the new position (as if slip mode went on there).
-        if (m_bSlipEnabledProcessing) {
+        if (m_bSlipEnabledProcessing && !slipReturnSeek) {
             if (paused) {
                 m_slipDeviated = false;
                 m_slipBackgroundPlayed = false;

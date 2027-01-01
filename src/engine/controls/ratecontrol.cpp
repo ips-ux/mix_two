@@ -864,12 +864,21 @@ void RateControl::updateTempoSlider() {
 }
 
 void RateControl::slotReverseRollActivate(double v) {
+    // Mix Two: SLIP REVERSE turns slip mode on only for itself. With slip
+    // mode already on, it stays on, and the engine returns to the background
+    // when the reverse ends.
     if (v > 0.0) {
-        m_slipEnabled.set(1);
+        m_reverseRollOwnsSlip = m_slipEnabled.get() <= 0.0;
+        if (m_reverseRollOwnsSlip) {
+            m_slipEnabled.set(1);
+        }
         m_pReverseButton->set(1);
     } else {
         m_pReverseButton->set(0);
-        m_slipEnabled.set(0);
+        if (m_reverseRollOwnsSlip) {
+            m_slipEnabled.set(0);
+        }
+        m_reverseRollOwnsSlip = false;
     }
 }
 

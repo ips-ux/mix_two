@@ -285,6 +285,14 @@ class EngineBuffer : public EngineObject {
 
     void slipQuitAndAdopt();
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// Mix Two: with slip mode on, play on from the background position
+    /// in the next buffer, as Pioneer players do when a hot cue or a loop
+    /// ends. Slip mode stays on. Callable from any thread; does nothing when
+    /// slip mode is off or the track has not left the background.
+    void requestSlipReturn();
+    // End of AI-generated text.
+
   public slots:
     void slotControlPlayRequest(double);
     void slotControlPlayFromStart(double);
@@ -462,6 +470,13 @@ class EngineBuffer : public EngineObject {
     bool m_slipBackgroundPlayed = false;
     // Mix Two: the previous buffer's paused state.
     bool m_slipPausedOld = false;
+    // Mix Two: the previous buffer's reverse state, for the return when a
+    // reverse ends.
+    bool m_slipReverseOld = false;
+    // Mix Two: the seek queued by a slip return, so that it does not count as
+    // a new jump.
+    bool m_slipReturnSeekPending = false;
+    QAtomicInt m_slipReturnRequested;
     // End of AI-generated text.
 
     // Track samples are always given assuming a stereo track

@@ -244,6 +244,8 @@ private:
 
   PollingControlProxy m_syncMode;
   PollingControlProxy m_slipEnabled;
+  // Mix Two: SLIP REVERSE turned slip mode on, so it turns it off again.
+  bool m_reverseRollOwnsSlip = false;
 
   // Values used when temp and perm rate buttons are pressed
   static ControlValueAtomic<double> m_dTemporaryRateChangeCoarse;
