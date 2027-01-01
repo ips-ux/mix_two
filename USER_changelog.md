@@ -22,6 +22,18 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Beat FX: 33 of the 34 rekordbox effects
+
+- New: REV ROLL, REV DELAY and STRETCH. Their sound is the choice of Mix Two.
+  ROBOT is the only effect that is not there.
+- UP ECHO, DOWN ECHO, SPIRAL UP and SPIRAL DOWN repeat on the beat. Before,
+  each repeat came later than the one before it. The repeats fade faster now.
+- When you turn a Beat FX on or off, it does less work in the audio thread.
+- When you turn PITCH on again, the changed pitch starts after approximately
+  a quarter of a second.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Slip hot cue, slip loop and Vinyl Speed Adjust
 
 - With SLIP on, a hot cue, loop or loop roll goes back to the background
