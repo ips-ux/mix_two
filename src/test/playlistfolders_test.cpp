@@ -19,6 +19,7 @@
 #include "mixer/playerinfo.h"
 #include "library/trackset/playlistdrop.h"
 #include "test/librarytest.h"
+#include "track/track.h"
 
 // AI-generated (Claude Code). Start of AI-generated text.
 /// Lets a test give the model a real playlist id while it shows a folder, so

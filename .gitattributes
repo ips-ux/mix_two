@@ -27,5 +27,8 @@
 # shell scripts will always have LF line endings on checkout.
 *.sh text eol=lf
 
+# The keyboard mappings are the same bytes on every system.
+*.kbd.cfg text eol=lf
+
 # Windows batch scripts will always have CRLF line endings.
 *.bat text eol=crlf

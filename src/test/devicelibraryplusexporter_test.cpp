@@ -2775,8 +2775,10 @@ TEST_F(DeviceLibraryPlusExporterTest, ExportsHotCueBankListWithThreeBanks) {
                                     // Track C has no hot cue D: left out.
                                     DlpExportHotCueBank{5, pC->getId(), 3},
                                     DlpExportHotCueBank{7, pC->getId(), 0}},
-                            {}}}},
-            DlpExportHotCueBankList{QStringLiteral("Loose"), false, {}, {}},
+                            {},
+                            {}}},
+                    {}},
+            DlpExportHotCueBankList{QStringLiteral("Loose"), false, {}, {}, {}},
     };
 
     QList<DlpTrackResult> results;
@@ -2846,7 +2848,7 @@ TEST_F(DeviceLibraryPlusExporterTest, HotCueBankListExportedAgainIsNotDuplicated
         ASSERT_TRUE(exporter.exportTrack(itemFor(pB)).contentId);
         ASSERT_TRUE(exporter.exportPlaylists({}, {}, &error)) << qPrintable(error);
         ASSERT_TRUE(exporter.exportHotCueBankLists(
-                {DlpExportHotCueBankList{QStringLiteral("Banks"), false, banks, {}}}, &error))
+                {DlpExportHotCueBankList{QStringLiteral("Banks"), false, banks, {}, {}}}, &error))
                 << qPrintable(error);
         ASSERT_TRUE(exporter.finish(&error)) << qPrintable(error);
     };

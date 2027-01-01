@@ -11,6 +11,7 @@
 #include "library/trackcollection.h"
 #include "library/trackcollectionmanager.h"
 #include "test/librarytest.h"
+#include "track/track.h"
 #include "widget/wtrackmenu.h"
 
 namespace {

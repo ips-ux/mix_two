@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 #include <sqlite3.h>
 
+#include <QContextMenuEvent>
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
@@ -10,6 +11,7 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QListView>
 #include <QMap>
 #include <QSignalSpy>
 #include <QSqlQuery>
@@ -32,6 +34,7 @@
 #include "library/treeitem.h"
 #include "library/trackcollectionmanager.h"
 #include "test/mixxxtest.h"
+#include "track/track.h"
 #include "util/cmdlineargs.h"
 #include "util/versionstore.h"
 #include "widget/wdrillsidebar.h"

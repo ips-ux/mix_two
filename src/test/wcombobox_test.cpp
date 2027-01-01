@@ -11,6 +11,7 @@
 #include "control/controlpushbutton.h"
 #include "skin/legacy/skincontext.h"
 #include "test/mixxxtest.h"
+#include "util/valuetransformer.h"
 #include "widget/controlwidgetconnection.h"
 #include "widget/wbasewidget.h"
 

@@ -1,8 +1,8 @@
 #pragma once
 
+#include "control/controlobject.h"
 #include "effects/defs.h"
 
-class ControlObject;
 class EffectProcessor;
 
 /// EffectsBackendManager initializes EffectsBackends, maintains the list of

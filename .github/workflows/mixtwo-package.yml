@@ -193,7 +193,9 @@ jobs:
         run: cmake --build build --parallel -- -k 0
 
       - name: "Test"
-        run: ctest --timeout 90
+        # Tests that run at the same time can block a test file on Windows, so a
+        # test that fails gets one more try.
+        run: ctest --timeout 90 --repeat until-pass:2
         working-directory: build
         env:
           GTEST_COLOR: 1

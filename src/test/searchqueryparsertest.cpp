@@ -1600,12 +1600,6 @@ std::string tagTestText(const QString& text) {
     return text.toStdString();
 }
 
-std::string tagTestText(const QStringList& texts) {
-    const QString joined = QStringLiteral("[") + texts.join(QStringLiteral(", ")) +
-            QStringLiteral("]");
-    return joined.toStdString();
-}
-
 } // namespace
 
 class SearchQueryParserTagTest : public SearchQueryParserTest {
@@ -1723,8 +1717,8 @@ TEST_F(SearchQueryParserTagTest, PlainTextMatchesTagNamesWhenTheColumnsHaveTag) 
 
 TEST_F(SearchQueryParserTest, TagPrefixesAreKnown) {
     const QStringList known = SearchQueryParser::knownSearchPrefixNames();
-    for (const QString& name : {"tag", "tag1", "tag2", "tag3", "tag4"}) {
-        EXPECT_TRUE(known.contains(name)) << qPrintable(name);
+    for (const char* name : {"tag", "tag1", "tag2", "tag3", "tag4"}) {
+        EXPECT_TRUE(known.contains(QString::fromLatin1(name))) << name;
     }
     EXPECT_TRUE(SearchQueryParser::searchableColumns().contains("tag"));
     EXPECT_EQ(tagTestText(QStringLiteral("tag:")), tagTestText(SearchQueryParser::searchPrefixForColumn("tag")));

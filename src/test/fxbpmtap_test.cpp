@@ -3,6 +3,9 @@
 // the tap average and the override of the group feature state.
 #include <gtest/gtest.h>
 
+#include <QtGlobal>
+#include <initializer_list>
+
 #include "effects/fxbpmtap.h"
 #include "engine/effects/groupfeaturestate.h"
 
