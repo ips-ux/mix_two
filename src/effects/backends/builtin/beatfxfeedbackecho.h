@@ -6,8 +6,9 @@
 // each repeat passes the insert once more. The feedback goes through the
 // soft limit. Everything is allocation-free after resize().
 //
-// An insert is a class with clear(), prepare(sampleRate) (once per buffer)
-// and process(&left, &right, sampleRate) (once per frame).
+// An insert is a class with resize(engineParameters) (outside the audio
+// thread), clear(), prepare(sampleRate) (once per buffer) and
+// process(&left, &right, sampleRate) (once per frame).
 
 #include <algorithm>
 
@@ -18,6 +19,8 @@ namespace beatfx {
 
 /// An insert that does nothing: a plain echo.
 struct NoInsert {
+    void resize(const mixxx::EngineParameters&) {
+    }
     void clear() {
     }
     void prepare(double) {
@@ -34,6 +37,7 @@ class FeedbackEcho {
 
     void resize(const mixxx::EngineParameters& engineParameters) {
         line.resize(engineParameters, kMaxSeconds);
+        insert.resize(engineParameters);
         clear();
     }
     void clear() {

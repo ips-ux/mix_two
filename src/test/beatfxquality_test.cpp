@@ -25,6 +25,7 @@
 #endif
 #ifndef __MACAPPSTORE__
 #include "effects/backends/builtin/beatfxreverbeffect.h"
+#include "effects/backends/builtin/beatfxshimmerreverbeffect.h"
 #endif
 #include "effects/backends/builtin/beatfxrolleffect.h"
 #include "effects/backends/builtin/beatfxspiraleffect.h"
@@ -83,7 +84,17 @@ using AllBeatFx = ::testing::Types<BeatFxLowCutEcho,
         BeatFxHpfEcho,
         BeatFxLpfEcho,
         BeatFxBpfEcho,
-        BeatFxCrushEcho>;
+        BeatFxCrushEcho,
+        BeatFxUpEcho,
+        BeatFxDownEcho,
+        BeatFxSpiralUp,
+        BeatFxSpiralDown
+#ifndef __MACAPPSTORE__
+        ,
+        BeatFxReverbUp,
+        BeatFxReverbDown
+#endif
+        >;
 
 class BeatFxNames {
   public:
@@ -204,7 +215,7 @@ TYPED_TEST(BeatFxQualityTest, FiniteAtThreeSampleRates) {
 TYPED_TEST(BeatFxQualityTest, MonoInGivesEqualChannels) {
     const QString id = TypeParam::getId();
     if (id == QStringLiteral("org.mixtwo.beatfx.pingpong") ||
-            id == QStringLiteral("org.mixtwo.beatfx.reverb")) {
+            id.startsWith(QStringLiteral("org.mixtwo.beatfx.reverb"))) {
         GTEST_SKIP() << "stereo by design";
     }
     Rig<TypeParam> rig(kHalf, 1.0);

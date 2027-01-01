@@ -38,6 +38,9 @@
 #include "effects/backends/builtin/beatfxenigmajeteffect.h"
 #include "effects/backends/builtin/beatfxfilterechoeffect.h"
 #include "effects/backends/builtin/beatfxfiltereffect.h"
+#ifndef __MACAPPSTORE__
+#include "effects/backends/builtin/beatfxshimmerreverbeffect.h"
+#endif
 #include "effects/backends/builtin/beatfxmobiuseffect.h"
 #include "effects/backends/builtin/beatfxflangereffect.h"
 #include "effects/backends/builtin/beatfxmtdelayeffect.h"
@@ -131,6 +134,14 @@ BuiltInBackend::BuiltInBackend() {
     registerEffect<BeatFxLpfEcho>();
     registerEffect<BeatFxBpfEcho>();
     registerEffect<BeatFxCrushEcho>();
+    registerEffect<BeatFxUpEcho>();
+    registerEffect<BeatFxDownEcho>();
+    registerEffect<BeatFxSpiralUp>();
+    registerEffect<BeatFxSpiralDown>();
+#ifndef __MACAPPSTORE__
+    registerEffect<BeatFxReverbUp>();
+    registerEffect<BeatFxReverbDown>();
+#endif
     // End of AI-generated text.
     registerEffect<AutoGainControlEffect>();
     registerEffect<GainEffect>();

@@ -1312,6 +1312,7 @@ add_library(
   src/effects/backends/builtin/beatfxflangereffect.cpp
   src/effects/backends/builtin/beatfxmtdelayeffect.cpp
   src/effects/backends/builtin/beatfxreverbeffect.cpp
+  src/effects/backends/builtin/beatfxshimmerreverbeffect.cpp
   src/effects/backends/builtin/beatfxrolleffect.cpp
   src/effects/backends/builtin/beatfxspiraleffect.cpp
   src/effects/backends/builtin/beatfxtranseffect.cpp

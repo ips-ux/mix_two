@@ -281,5 +281,49 @@ class Crusher {
     CSAMPLE m_right = 0;
 };
 
+/// A pitch shifter for inserts (UP / DOWN ECHO, SPIRAL UP / DOWN, REVERB UP
+/// / DOWN): two read voices on a short delay line, half a window apart,
+/// each faded with a Hann window (the two windows add up to 1). A voice
+/// whose delay changes by (1 - ratio) per frame reads at `ratio` times the
+/// speed, so the pitch moves by that ratio. The latency is about half the
+/// window (20 ms).
+class DopplerPitchShifter {
+  public:
+    static constexpr double kWindowSeconds = 0.040;
+
+    void resize(const mixxx::EngineParameters& engineParameters) {
+        m_line.resize(engineParameters, kWindowSeconds + 0.010);
+        clear();
+    }
+    void clear() {
+        m_line.clear();
+        m_phase = 0;
+    }
+    void process(double ratio, double sampleRate, CSAMPLE* pLeft, CSAMPLE* pRight) {
+        m_line.write(*pLeft, *pRight);
+        const double window = kWindowSeconds * sampleRate;
+        m_phase += (1.0 - ratio) / window;
+        m_phase -= std::floor(m_phase);
+        CSAMPLE left = 0;
+        CSAMPLE right = 0;
+        for (int v = 0; v < 2; ++v) {
+            double p = m_phase + 0.5 * v;
+            p -= std::floor(p);
+            const double s = std::sin(M_PI * p);
+            const auto gain = static_cast<CSAMPLE>(s * s);
+            CSAMPLE l, r;
+            m_line.read(1.0 + p * window, &l, &r);
+            left += l * gain;
+            right += r * gain;
+        }
+        *pLeft = left;
+        *pRight = right;
+    }
+
+  private:
+    DelayLine m_line;
+    double m_phase = 0;
+};
+
 } // namespace beatfx
 // End of AI-generated text.

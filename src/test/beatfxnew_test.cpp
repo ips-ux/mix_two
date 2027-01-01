@@ -12,6 +12,10 @@
 #include "effects/backends/builtin/beatfxechoeffect.h"
 #include "effects/backends/builtin/beatfxfilterechoeffect.h"
 #include "effects/backends/builtin/beatfxfiltereffect.h"
+#ifndef __MACAPPSTORE__
+#include "effects/backends/builtin/beatfxreverbeffect.h"
+#include "effects/backends/builtin/beatfxshimmerreverbeffect.h"
+#endif
 #include "test/beatfxtestrig.h"
 
 namespace {
@@ -155,6 +159,79 @@ TEST(BeatFxNewEffectTest, CrushEchoRepeatsAreHeldSamples) {
     // one before.
     EXPECT_GT(static_cast<double>(equal) / counted, 0.6);
 }
+
+// ---- The pitch family (S7) ----
+
+// The frequency of the left channel from its zero crossings in [from, to).
+double frequencyOf(const std::vector<float>& heard, int from, int to) {
+    int crossings = 0;
+    for (int f = from + 1; f < to; ++f) {
+        if ((heard[f * 2] >= 0) != (heard[(f - 1) * 2] >= 0)) {
+            ++crossings;
+        }
+    }
+    return crossings / 2.0 / ((to - from) / 48000.0);
+}
+
+// The first repeat (the second beat) against the 440 Hz input. The window
+// leaves out 50 ms at each end. The bound is 25 cents: the two voices of
+// the shifter blend, which moves single zero crossings a little.
+template<class Effect>
+void expectFirstRepeatShiftedBy(double semitones) {
+    const auto heard = burstThenSilence<Effect>(440, 1.0);
+    const double measured = frequencyOf(heard, 24000 + 2400, 48000 - 2400);
+    const double expected = 440 * std::exp2(semitones / 12.0);
+    EXPECT_NEAR(0.0, 1200 * std::log2(measured / expected), 25.0)
+            << measured << " Hz, expected " << expected << " Hz";
+}
+
+TEST(BeatFxNewEffectTest, UpEchoRepeatRisesTwoSemitones) {
+    expectFirstRepeatShiftedBy<BeatFxUpEcho>(2.0);
+}
+
+TEST(BeatFxNewEffectTest, DownEchoRepeatFallsTwoSemitones) {
+    expectFirstRepeatShiftedBy<BeatFxDownEcho>(-2.0);
+}
+
+TEST(BeatFxNewEffectTest, SpiralUpRepeatRisesOneSemitone) {
+    expectFirstRepeatShiftedBy<BeatFxSpiralUp>(1.0);
+}
+
+TEST(BeatFxNewEffectTest, SpiralDownRepeatFallsOneSemitone) {
+    expectFirstRepeatShiftedBy<BeatFxSpiralDown>(-1.0);
+}
+
+#ifndef __MACAPPSTORE__
+// Energy of the left channel at `hz` (Goertzel) in [from, end).
+double energyAt(const std::vector<float>& heard, double hz, int from) {
+    const int frames = static_cast<int>(heard.size() / 2);
+    const double w = 2 * M_PI * hz / 48000.0;
+    const double c = 2 * std::cos(w);
+    double s1 = 0, s2 = 0;
+    for (int f = from; f < frames; ++f) {
+        const double s = heard[f * 2] + c * s1 - s2;
+        s2 = s1;
+        s1 = s;
+    }
+    return s1 * s1 + s2 * s2 - c * s1 * s2;
+}
+
+// After a 440 Hz burst, REVERB UP rings with 880 Hz (REVERB DOWN with
+// 220 Hz) much more than REVERB does.
+template<class Effect>
+double octaveShare(double octaveHz) {
+    const auto heard = burstThenSilence<Effect>(440, 1.0);
+    return energyAt(heard, octaveHz, 24000) / energyAt(heard, 440, 24000);
+}
+
+TEST(BeatFxNewEffectTest, ReverbUpAddsTheOctaveAbove) {
+    EXPECT_GT(octaveShare<BeatFxReverbUp>(880), 10 * octaveShare<BeatFxReverbEffect>(880));
+}
+
+TEST(BeatFxNewEffectTest, ReverbDownAddsTheOctaveBelow) {
+    EXPECT_GT(octaveShare<BeatFxReverbDown>(220), 10 * octaveShare<BeatFxReverbEffect>(220));
+}
+#endif
 
 } // namespace
 // End of AI-generated text.
