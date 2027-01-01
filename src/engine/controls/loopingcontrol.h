@@ -262,6 +262,11 @@ class LoopingControl : public EngineControl {
     void startRollSlip();
     // True when slip mode was on before the first active loop roll.
     bool m_bSlipOnBeforeRoll = false;
+    /// Mix Two: Quantize Mode not SNAP. A loop that goes on behind its end
+    /// (reloop, saved loop) jumps to its start at the next grid point.
+    QuantizedWaitJump m_loopInWait;
+    /// Arms m_loopInWait when the jump must wait. False: jump now.
+    bool waitForLoopIn();
     // End of AI-generated text.
     QAtomicPointer<BeatLoopingControl> m_pActiveBeatLoop;
 

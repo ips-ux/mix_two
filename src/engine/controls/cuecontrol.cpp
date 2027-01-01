@@ -243,23 +243,18 @@ mixxx::audio::FramePos CueControl::nextTrigger(bool reverse,
     // AI-generated (Claude Code). Start of AI-generated text.
     // Mix Two: a hot cue call that waits for the next beat (Quantize Mode not
     // SNAP). It wins when it comes before the next saved jump.
-    const PendingJump pending = m_pendingJump.getValue();
-    if (!reverse && pending.id != m_pendingJumpDoneId.load(std::memory_order_acquire) &&
-            pending.trigger.isValid() && pending.target.isValid() &&
-            currentPosition.isValid()) {
-        mixxx::audio::FramePos pendingTrigger = pending.trigger;
-        if (pendingTrigger < currentPosition && pending.stepLength > 0) {
-            // The point went by before the engine saw it: use the next one.
-            pendingTrigger += std::ceil((currentPosition - pendingTrigger) / pending.stepLength) *
-                    pending.stepLength;
-        }
-        if (pendingTrigger >= currentPosition &&
+    if (!reverse) {
+        mixxx::audio::FramePos pendingTarget;
+        int pendingId = 0;
+        const mixxx::audio::FramePos pendingTrigger =
+                m_pendingJump.peek(currentPosition, &pendingTarget, &pendingId);
+        if (pendingTrigger.isValid() &&
                 (!triggerPosition.isValid() || pendingTrigger <= triggerPosition)) {
             if (currentPosition + lookAheadFrames >= pendingTrigger) {
                 // This read reaches the point and makes the jump.
-                m_pendingJumpDoneId.store(pending.id, std::memory_order_release);
+                m_pendingJump.markDone(pendingId);
             }
-            *pTargetPosition = pending.target;
+            *pTargetPosition = pendingTarget;
             return pendingTrigger;
         }
     }
@@ -2623,13 +2618,27 @@ void CueControl::callMemoryCue(const CuePointer& pCue, const TrackPointer& pTrac
         m_pCalledMemoryCue = pCue;
     }
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: Quantize Mode not SNAP: during playback the jump waits for
+    // the next grid point of the quantize beat value.
+    refreshQuantizeSettings();
+    const bool wait = waitForBeat();
+    // End of AI-generated text.
     if (pos.endPosition.isValid() && pos.endPosition > pos.startPosition) {
-        seekAbs(pos.startPosition);
+        // Mix Two: behind the loop end, the loop itself waits for the beat
+        // (LoopingControl::setLoop()).
+        if (wait && frameInfo().currentPosition > pos.endPosition) {
+            // No seek here.
+        } else if (!wait || !setPendingJump(pos.startPosition)) {
+            seekAbs(pos.startPosition);
+        }
         setLoop(pos.startPosition, pos.endPosition, true);
     } else {
         // As on a CDJ, the called memory cue becomes the cue point.
         pTrack->setMainCuePosition(pos.startPosition);
-        seekAbs(pos.startPosition);
+        if (!wait || !setPendingJump(quantizeCuePoint(pos.startPosition))) {
+            seekAbs(pos.startPosition);
+        }
     }
 }
 
@@ -3628,27 +3637,16 @@ bool CueControl::setPendingJump(mixxx::audio::FramePos target) {
             pBeats = m_pLoadedTrack->getBeats();
         }
     }
-    const mixxx::audio::FramePos currentPosition = frameInfo().currentPosition;
-    if (!pBeats || !currentPosition.isValid()) {
-        return false;
-    }
-    mixxx::audio::FramePos prevBeat;
-    mixxx::audio::FramePos nextBeat;
-    if (!pBeats->findPrevNextBeats(currentPosition, &prevBeat, &nextBeat, false)) {
-        return false;
-    }
     const double stepBeats = m_pQuantizeBeats ? m_pQuantizeBeats->get() : 1.0;
-    PendingJump pending;
-    pending.id = m_pendingJumpLastId.fetch_add(1) + 1;
-    pending.trigger = nextSubdivision(prevBeat, nextBeat, currentPosition, stepBeats);
-    pending.stepLength = (nextBeat - prevBeat) * std::min(stepBeats, 1.0);
-    pending.target = target;
-    m_pendingJump.setValue(pending);
-    return true;
+    return m_pendingJump.arm(pBeats, frameInfo().currentPosition, stepBeats, target);
 }
 
 void CueControl::clearPendingJump() {
-    m_pendingJumpDoneId.store(m_pendingJump.getValue().id, std::memory_order_release);
+    m_pendingJump.cancel();
+}
+
+bool CueControl::waitForBeat() const {
+    return cueQuantizeEnabled() && !m_quantizeSnap.get() && m_pPlay->toBool();
 }
 
 CueMode cueModeFromConfig(const UserSettingsPointer& pConfig) {

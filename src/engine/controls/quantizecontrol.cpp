@@ -70,6 +70,60 @@ mixxx::audio::FramePos nextSubdivision(mixxx::audio::FramePos prevBeat,
     return prevBeat + steps * stepLength;
 }
 
+bool QuantizedWaitJump::arm(const mixxx::BeatsPointer& pBeats,
+        mixxx::audio::FramePos currentPosition,
+        double stepBeats,
+        mixxx::audio::FramePos target) {
+    if (!pBeats || !currentPosition.isValid() || !target.isValid()) {
+        return false;
+    }
+    mixxx::audio::FramePos prevBeat;
+    mixxx::audio::FramePos nextBeat;
+    if (!pBeats->findPrevNextBeats(currentPosition, &prevBeat, &nextBeat, false)) {
+        return false;
+    }
+    State state;
+    state.id = m_lastId.fetch_add(1) + 1;
+    state.trigger = nextSubdivision(prevBeat, nextBeat, currentPosition, stepBeats);
+    state.stepLength = (nextBeat - prevBeat) * std::min(stepBeats, 1.0);
+    state.target = target;
+    m_state.setValue(state);
+    return true;
+}
+
+void QuantizedWaitJump::cancel() {
+    markDone(m_state.getValue().id);
+}
+
+bool QuantizedWaitJump::isArmed() const {
+    return m_state.getValue().id != m_doneId.load(std::memory_order_acquire);
+}
+
+mixxx::audio::FramePos QuantizedWaitJump::peek(mixxx::audio::FramePos currentPosition,
+        mixxx::audio::FramePos* pTarget,
+        int* pId) const {
+    const State state = m_state.getValue();
+    *pId = state.id;
+    if (state.id == m_doneId.load(std::memory_order_acquire) || !state.trigger.isValid() ||
+            !state.target.isValid() || !currentPosition.isValid()) {
+        return mixxx::audio::kInvalidFramePos;
+    }
+    mixxx::audio::FramePos trigger = state.trigger;
+    if (trigger < currentPosition && state.stepLength > 0) {
+        // The point went by before the engine saw it: use the next one.
+        trigger += std::ceil((currentPosition - trigger) / state.stepLength) * state.stepLength;
+    }
+    if (trigger < currentPosition) {
+        return mixxx::audio::kInvalidFramePos;
+    }
+    *pTarget = state.target;
+    return trigger;
+}
+
+void QuantizedWaitJump::markDone(int id) {
+    m_doneId.store(id, std::memory_order_release);
+}
+
 namespace {
 const QString kAppGroup = QStringLiteral("[App]");
 const ConfigKey kAllDecksKey(kAppGroup, QStringLiteral("quantize_all_decks"));

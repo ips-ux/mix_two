@@ -474,6 +474,24 @@ mixxx::audio::FramePos LoopingControl::nextTrigger(bool reverse,
         }
     }
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: a loop start that waits for the beat (waitForLoopIn()). Done
+    // once the play position is in the loop.
+    if (m_loopInWait.isArmed()) {
+        mixxx::audio::FramePos waitTarget;
+        int waitId = 0;
+        const mixxx::audio::FramePos waitTrigger =
+                m_loopInWait.peek(currentPosition, &waitTarget, &waitId);
+        if (reverse || !m_bLoopingEnabled || !loopInfo.endPosition.isValid() ||
+                currentPosition <= loopInfo.endPosition) {
+            m_loopInWait.markDone(waitId);
+        } else if (waitTrigger.isValid()) {
+            *pTargetPosition = waitTarget;
+            return waitTrigger;
+        }
+    }
+    // End of AI-generated text.
+
     if (m_bLoopingEnabled &&
             loopInfo.startPosition.isValid() &&
             loopInfo.endPosition.isValid()) {
@@ -731,7 +749,11 @@ void LoopingControl::setLoop(mixxx::audio::FramePos startPosition,
     // See https://github.com/mixxxdj/mixxx/pull/2194#issuecomment-721847833
     // for details.
     if (enabled && m_currentPosition.getValue() > loopInfo.endPosition) {
-        slotLoopInGoto(1);
+        // Mix Two: or at the next beat (waitForLoopIn()).
+        refreshQuantizeSettings();
+        if (!waitForLoopIn()) {
+            slotLoopInGoto(1);
+        }
     }
 
     double loaded_loop_size = findBeatloopSizeForLoop(startPosition, endPosition);
@@ -1119,7 +1141,11 @@ void LoopingControl::slotReloopToggle(double val) {
                 loopInfo.startPosition <= loopInfo.endPosition) {
             setLoopingEnabled(true);
             if (m_currentPosition.getValue() > loopInfo.endPosition) {
-                slotLoopInGoto(1);
+                // Mix Two: or at the next beat (waitForLoopIn()).
+                refreshQuantizeSettings();
+                if (!waitForLoopIn()) {
+                    slotLoopInGoto(1);
+                }
             }
         }
         //qDebug() << "reloop_toggle looping on";
@@ -1212,6 +1238,10 @@ void LoopingControl::slotLoopEndPos(double positionSamples) {
 
 // This is called from the engine thread
 void LoopingControl::notifySeek(mixxx::audio::FramePos newPosition) {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: any seek ends a loop start that waits for the beat.
+    m_loopInWait.cancel();
+    // End of AI-generated text.
     // Leave loop alone if we're in slip mode and if it was turned on
     // by something that was not a rolling beatloop.
     if (m_pSlipEnabled->toBool() && !m_bLoopRollActive) {
@@ -1249,6 +1279,11 @@ void LoopingControl::notifySeek(mixxx::audio::FramePos newPosition) {
 }
 
 void LoopingControl::setLoopingEnabled(bool enabled) {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    if (!enabled) {
+        m_loopInWait.cancel();
+    }
+    // End of AI-generated text.
     m_bloopOrRepeatWasEnabledBeforeSlipEnable =
             !m_pSlipEnabled->toBool() && enabled && !m_bLoopRollActive;
     if (m_bLoopingEnabled == enabled) {
@@ -1518,6 +1553,18 @@ void LoopingControl::exitLoop() {
     if (slipReturn && pEngineBuffer) {
         pEngineBuffer->requestSlipReturn();
     }
+}
+
+bool LoopingControl::waitForLoopIn() {
+    const LoopInfo loopInfo = m_loopInfo.getValue();
+    if (!quantizeEnabledAndHasTrueTrackBeats() || m_quantizeSnap.get() ||
+            !m_pPlayButton->toBool() || !loopInfo.startPosition.isValid()) {
+        return false;
+    }
+    return m_loopInWait.arm(m_pBeats,
+            m_currentPosition.getValue(),
+            quantizeBeats(),
+            loopInfo.startPosition);
 }
 
 void LoopingControl::startRollSlip() {

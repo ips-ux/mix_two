@@ -4,6 +4,7 @@
 #include <QSharedPointer>
 #include <atomic>
 
+#include "control/controlvalue.h"
 #include "engine/controls/enginecontrol.h"
 #include "preferences/usersettings.h"
 #include "track/beats.h"
@@ -54,6 +55,42 @@ class AppQuantizeSetting {
     std::atomic<ControlDoublePrivate*> m_pControl;
 };
 // End of AI-generated text.
+
+/// Mix Two: a jump that waits for the next grid point (rekordbox Quantize
+/// Mode not SNAP). The thread of the push arms it; the engine thread reads it
+/// and marks it done, without a lock. The engine never writes the armed
+/// value, so a newer push is never lost.
+class QuantizedWaitJump {
+  public:
+    /// Not in the engine thread. Arms a jump to `target` at the grid point of
+    /// `stepBeats` that comes next after `currentPosition`. False when there
+    /// is no beat grid there.
+    bool arm(const mixxx::BeatsPointer& pBeats,
+            mixxx::audio::FramePos currentPosition,
+            double stepBeats,
+            mixxx::audio::FramePos target);
+    /// Any thread.
+    void cancel();
+    bool isArmed() const;
+    /// Engine thread. The trigger at or after `currentPosition` (the next
+    /// step when the point went by), or an invalid position. `pId` gets the
+    /// id for markDone().
+    mixxx::audio::FramePos peek(mixxx::audio::FramePos currentPosition,
+            mixxx::audio::FramePos* pTarget,
+            int* pId) const;
+    void markDone(int id);
+
+  private:
+    struct State {
+        int id = 0;
+        mixxx::audio::FramePos trigger;
+        mixxx::audio::FrameDiff_t stepLength = 0;
+        mixxx::audio::FramePos target;
+    };
+    ControlValueAtomic<State> m_state;
+    std::atomic<int> m_doneId{0};
+    std::atomic<int> m_lastId{0};
+};
 
 class QuantizeControl : public EngineControl {
     Q_OBJECT

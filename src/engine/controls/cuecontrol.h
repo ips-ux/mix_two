@@ -410,19 +410,12 @@ class CueControl : public EngineControl {
     /// Press (true) or release of a hot cue pad: the slip hot cue rule.
     /// Returns true when the release ends a slip hot cue.
     bool slipHotcuePad(HotcueControl* pControl, const CuePointer& pCue, bool pressed);
-    /// A hot cue call that waits for the next beat (Quantize Mode not SNAP).
-    /// Written by the thread of the push, read in the engine thread; the
-    /// engine marks a jump as done with m_pendingJumpDoneId and never writes
-    /// m_pendingJump, so a newer push is never lost.
-    struct PendingJump {
-        int id = 0;
-        mixxx::audio::FramePos trigger;
-        mixxx::audio::FrameDiff_t stepLength = 0;
-        mixxx::audio::FramePos target;
-    };
-    ControlValueAtomic<PendingJump> m_pendingJump;
-    std::atomic<int> m_pendingJumpDoneId{0};
-    std::atomic<int> m_pendingJumpLastId{0};
+    /// A hot cue or memory cue call that waits for the next beat (Quantize
+    /// Mode not SNAP).
+    QuantizedWaitJump m_pendingJump;
+    /// True when a call during playback waits for the next beat: quantize on
+    /// (Type HOT CUE), SNAP off and the deck plays.
+    bool waitForBeat() const;
     // End of AI-generated text.
     parented_ptr<ControlProxy> m_pLoopStartPosition;
     parented_ptr<ControlProxy> m_pLoopEndPosition;

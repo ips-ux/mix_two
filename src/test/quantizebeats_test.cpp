@@ -424,6 +424,146 @@ TEST_F(QuantizeModeTest, WaitBeatloopStartsAtNextBeat) {
     EXPECT_FRAMEPOS_EQ_CONTROL(mixxx::audio::FramePos(9 * beat), m_pLoopStartPosition);
 }
 
+TEST_F(QuantizeModeTest, WaitSavedLoopHotcueJumpsAtNextBeat) {
+    TrackPointer pTrack = loadTestTrackWithBpm(120.0);
+    const auto beat = beatLengthFrames(pTrack);
+    pTrack->createAndAddCue(mixxx::CueType::Loop,
+            2,
+            mixxx::audio::FramePos(2 * beat),
+            mixxx::audio::FramePos(3 * beat));
+    ProcessBuffer();
+    m_pQuantizeEnabled->set(1);
+    m_pSnap->set(0);
+    setCurrentFramePosition(mixxx::audio::FramePos(8.3 * beat));
+    m_pPlay->set(1);
+    ControlProxy hotcue3(m_sGroup1, "hotcue_3_activate");
+    hotcue3.set(1);
+    hotcue3.set(0);
+    const double start = 8.3 * beat;
+    double played = playFrames(0.5 * beat);
+    EXPECT_NEAR(start + played, playPosFrames(), 2.0);
+    played += playFrames(0.4 * beat);
+    EXPECT_NEAR(2 * beat + (start + played - 9 * beat), playPosFrames(), 2.0);
+    EXPECT_DOUBLE_EQ(1.0, ControlObject::get(ConfigKey(m_sGroup1, "loop_enabled")));
+}
+
+TEST_F(QuantizeModeTest, WaitReloopJumpsAtNextBeat) {
+    TrackPointer pTrack = loadTestTrackWithBpm(120.0);
+    const auto beat = beatLengthFrames(pTrack);
+    m_pQuantizeEnabled->set(1);
+    setCurrentFramePosition(mixxx::audio::FramePos(2 * beat));
+    m_pBeatloopSize->set(1);
+    m_pBeatloopActivate->set(1);
+    m_pBeatloopActivate->set(0);
+    ControlProxy loopExit(m_sGroup1, "loop_exit");
+    loopExit.set(1);
+    loopExit.set(0);
+    ControlProxy loopEnabled(m_sGroup1, "loop_enabled");
+    ASSERT_DOUBLE_EQ(0.0, loopEnabled.get());
+    m_pSnap->set(0);
+    setCurrentFramePosition(mixxx::audio::FramePos(8.3 * beat));
+    m_pPlay->set(1);
+    ControlProxy reloop(m_sGroup1, "reloop_toggle");
+    reloop.set(1);
+    reloop.set(0);
+    EXPECT_DOUBLE_EQ(1.0, loopEnabled.get());
+    const double start = 8.3 * beat;
+    double played = playFrames(0.5 * beat);
+    EXPECT_NEAR(start + played, playPosFrames(), 2.0);
+    played += playFrames(0.4 * beat);
+    EXPECT_NEAR(2 * beat + (start + played - 9 * beat), playPosFrames(), 2.0);
+}
+
+TEST_F(QuantizeModeTest, WaitReloopCancelledByLoopExit) {
+    TrackPointer pTrack = loadTestTrackWithBpm(120.0);
+    const auto beat = beatLengthFrames(pTrack);
+    m_pQuantizeEnabled->set(1);
+    setCurrentFramePosition(mixxx::audio::FramePos(2 * beat));
+    m_pBeatloopSize->set(1);
+    m_pBeatloopActivate->set(1);
+    m_pBeatloopActivate->set(0);
+    ControlProxy loopExit(m_sGroup1, "loop_exit");
+    loopExit.set(1);
+    loopExit.set(0);
+    m_pSnap->set(0);
+    setCurrentFramePosition(mixxx::audio::FramePos(8.3 * beat));
+    m_pPlay->set(1);
+    ControlProxy reloop(m_sGroup1, "reloop_toggle");
+    reloop.set(1);
+    reloop.set(0);
+    playFrames(0.2 * beat);
+    loopExit.set(1);
+    loopExit.set(0);
+    const double before = playPosFrames();
+    const double played = playFrames(1.0 * beat);
+    EXPECT_NEAR(before + played, playPosFrames(), 2.0);
+}
+
+TEST_F(QuantizeModeTest, SnapReloopJumpsAtOnce) {
+    TrackPointer pTrack = loadTestTrackWithBpm(120.0);
+    const auto beat = beatLengthFrames(pTrack);
+    m_pQuantizeEnabled->set(1);
+    setCurrentFramePosition(mixxx::audio::FramePos(2 * beat));
+    m_pBeatloopSize->set(1);
+    m_pBeatloopActivate->set(1);
+    m_pBeatloopActivate->set(0);
+    ControlProxy loopExit(m_sGroup1, "loop_exit");
+    loopExit.set(1);
+    loopExit.set(0);
+    setCurrentFramePosition(mixxx::audio::FramePos(8.3 * beat));
+    m_pPlay->set(1);
+    ControlProxy reloop(m_sGroup1, "reloop_toggle");
+    reloop.set(1);
+    reloop.set(0);
+    ProcessBuffer();
+    EXPECT_LT(playPosFrames(), 3 * beat);
+}
+
+TEST_F(QuantizeModeTest, WaitMemoryCueCallAtNextBeat) {
+    TrackPointer pTrack = loadTestTrackWithBpm(120.0);
+    const auto beat = beatLengthFrames(pTrack);
+    pTrack->createAndAddCue(mixxx::CueType::MemoryCue,
+            Cue::kNoHotCue,
+            mixxx::audio::FramePos(2 * beat),
+            mixxx::audio::kInvalidFramePos);
+    ProcessBuffer();
+    m_pQuantizeEnabled->set(1);
+    m_pSnap->set(0);
+    setCurrentFramePosition(mixxx::audio::FramePos(8.3 * beat));
+    m_pPlay->set(1);
+    ControlProxy memoryCue1(m_sGroup1, "memory_cue_1_activate");
+    memoryCue1.set(1);
+    memoryCue1.set(0);
+    const double start = 8.3 * beat;
+    double played = playFrames(0.5 * beat);
+    EXPECT_NEAR(start + played, playPosFrames(), 2.0);
+    played += playFrames(0.4 * beat);
+    EXPECT_NEAR(2 * beat + (start + played - 9 * beat), playPosFrames(), 2.0);
+}
+
+TEST_F(QuantizeModeTest, WaitMemoryLoopCallAtNextBeat) {
+    TrackPointer pTrack = loadTestTrackWithBpm(120.0);
+    const auto beat = beatLengthFrames(pTrack);
+    pTrack->createAndAddCue(mixxx::CueType::MemoryCue,
+            Cue::kNoHotCue,
+            mixxx::audio::FramePos(12 * beat),
+            mixxx::audio::FramePos(13 * beat));
+    ProcessBuffer();
+    m_pQuantizeEnabled->set(1);
+    m_pSnap->set(0);
+    setCurrentFramePosition(mixxx::audio::FramePos(8.3 * beat));
+    m_pPlay->set(1);
+    ControlProxy memoryCue1(m_sGroup1, "memory_cue_1_activate");
+    memoryCue1.set(1);
+    memoryCue1.set(0);
+    const double start = 8.3 * beat;
+    double played = playFrames(0.5 * beat);
+    EXPECT_NEAR(start + played, playPosFrames(), 2.0);
+    played += playFrames(0.4 * beat);
+    EXPECT_NEAR(12 * beat + (start + played - 9 * beat), playPosFrames(), 2.0);
+    EXPECT_DOUBLE_EQ(1.0, ControlObject::get(ConfigKey(m_sGroup1, "loop_enabled")));
+}
+
 TEST_F(QuantizeModeTest, AllDecksOffKeepsDecksIndependent) {
     ControlProxy quantize2(m_sGroup2, "quantize");
     m_pQuantizeEnabled->set(1);
