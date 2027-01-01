@@ -347,6 +347,21 @@ PioneerDDJ800.stopBlinkTimer = function() {
     }
 };
 
+// Stops the flashing of every pad LED of a deck, without a message: the pads
+// of the new pad mode get their state from refreshPads. The pads of the old
+// mode do not show while the deck is in another mode.
+PioneerDDJ800.stopPadBlinks = function(deck) {
+    const padStatus = PioneerDDJ800.STATUS.padNote + deck * 2;
+    for (const id in PioneerDDJ800.blinkingLeds) {
+        const status = Math.floor(id / 0x80);
+        if (status === padStatus || status === padStatus + 1) {
+            delete PioneerDDJ800.blinkingLeds[id];
+            PioneerDDJ800.blinkCount--;
+        }
+    }
+    PioneerDDJ800.updateBlinkTimer();
+};
+
 PioneerDDJ800.updateBlinkTimer = function() {
     if (!PioneerDDJ800.blinkCount) {
         PioneerDDJ800.stopBlinkTimer();
@@ -1365,6 +1380,7 @@ PioneerDDJ800.initPads = function(deck) {
 PioneerDDJ800.selectPadMode = function(deck, mode) {
     const note = PioneerDDJ800.STATUS.deckNote + deck;
     PioneerDDJ800.decks[deck].padMode = mode;
+    PioneerDDJ800.stopPadBlinks(deck);
     PioneerDDJ800.padModeButtons.forEach(function(midino, buttonMode) {
         PioneerDDJ800.setLed(note, midino, buttonMode === mode);
     });
@@ -1589,8 +1605,13 @@ PioneerDDJ800.refreshPads = function(deck, mode) {
             on = true;
             break;
         case M.sampler: {
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // Empty: off. Loaded: lit. Playing: flashing (Mix Two's choice).
             const sampler = PioneerDDJ800.samplerGroup(deck, pad);
-            on = sampler !== null && engine.getValue(sampler, "track_loaded") > 0;
+            if (sampler !== null && engine.getValue(sampler, "track_loaded") > 0) {
+                on = engine.getValue(sampler, "play") > 0 ? PioneerDDJ800.BLINK : true;
+            }
+            // End of AI-generated text.
             break;
         }
         case M.keyboard:

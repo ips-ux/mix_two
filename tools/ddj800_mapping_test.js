@@ -1136,6 +1136,42 @@ check("instant double checks leave both sides at 0", values["[Skin],left_deck_al
 }
 // End of AI-generated text.
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// Sampler pad LEDs (Mix Two's choice; rekordbox is not known): an empty slot
+// is off, a loaded slot is lit, a playing slot flashes.
+{
+    const padId = (deck, pad) => (0x97 + deck * 2) * 0x80 + 0x30 + pad;
+    const blinks = (deck, pad) => !!(P.blinkingLeds || {})[padId(deck, pad)];
+    const lastLed = (deck, pad) => {
+        const m = leds.filter(x => x[0] === 0x97 + deck * 2 && x[1] === 0x30 + pad).pop();
+        return m ? m[2] : null;
+    };
+    resetSamplers(16);
+    check("sampler pad: off when empty", lastLed(1, 0) === P.LED_OFF && !blinks(1, 0));
+    engine.setValue("[Sampler9]", "track_loaded", 1);
+    check("sampler pad: lit when loaded", lastLed(1, 0) === P.LED_ON && !blinks(1, 0));
+    engine.setValue("[Sampler9]", "play", 1);
+    check("sampler pad: flashes while playing", blinks(1, 0) && !!timers[P.blinkTimer]);
+    check("sampler pad: the right decks flash slot 9, the left decks do not", blinks(3, 0) && !blinks(0, 0) && !blinks(2, 0));
+    const l = leds.length;
+    if (timers[P.blinkTimer]) {
+        timers[P.blinkTimer].cb();
+    }
+    check("sampler pad: the blink timer turns the playing pad off for a moment",
+            leds.slice(l).some(m => m[0] === 0x99 && m[1] === 0x30 && m[2] === P.LED_OFF));
+    engine.setValue("[Sampler9]", "play", 0);
+    check("sampler pad: steady after stop", lastLed(1, 0) === P.LED_ON && !blinks(1, 0));
+    check("sampler pad: no flash, no blink timer", P.blinkTimer === 0);
+    engine.setValue("[Sampler9]", "play", 1);
+    send(0x91, 0x1B, 0x7F); // deck 2 to HOT CUE mode
+    check("sampler pad: leaving sampler mode stops the flash of that deck", !blinks(1, 0) && blinks(3, 0));
+    send(0x93, 0x1B, 0x7F);
+    check("sampler pad: no deck in sampler mode -> no blink timer", P.blinkTimer === 0);
+    engine.setValue("[Sampler9]", "play", 0);
+    resetSamplers(16);
+}
+// End of AI-generated text.
+
 // Every bound handler runs without throwing (press and release).
 let thrown = 0;
 for (const k of Object.keys(handlers)) {
