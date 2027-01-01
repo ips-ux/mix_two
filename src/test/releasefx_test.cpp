@@ -57,7 +57,8 @@ float largestStep(const std::vector<float>& v) {
 // A PadFxHostEffect for one deck, with the main and headphone outputs.
 class HostRig {
   public:
-    explicit HostRig(const QString& deck = kDeck) {
+    explicit HostRig(const QString& deck = kDeck, int sampleRate = 48000)
+            : m_parameters(mixxx::audio::SampleRate(sampleRate), kFrames) {
         m_deck = m_factory.getOrCreateHandle(deck);
         m_main = m_factory.getOrCreateHandle(QStringLiteral("[Master]"));
         m_headphone = m_factory.getOrCreateHandle(QStringLiteral("[Headphone]"));
@@ -648,12 +649,15 @@ TEST_F(PadFxTest, AnEchoTailIsNotCutAtTheRelease) {
     EXPECT_GT(rms(rig.out, from, rig.out.size()), 1e-3);
 }
 
-// ROLL 8 beats at 128 BPM (3.75 s) does not fit in the 2 s of the Pad FX:
-// it repeats 4 beats (1.875 s = 90000 frames), not 2 s, which is off the beat.
+// ROLL 8 beats at 128 BPM at 96 kHz (3.75 s = 360000 frames) does not fit in
+// the 3 s of the Pad FX ROLL at 96 kHz: it repeats 4 beats (1.875 s = 180000
+// frames), not 3 s, which is off the beat.
+// Mix Two: this test played at 48 kHz with 2 s of memory before ROLL got 6 s
+// at 48 kHz; at 96 kHz it keeps testing the halving.
 TEST_F(PadFxTest, ARollThatDoesNotFitStaysOnTheBeat) {
-    constexpr int kFourBeats = 90000;
+    constexpr int kFourBeats = 180000;
     choose(1, 1);
-    HostRig rig;
+    HostRig rig(kDeck, 96000);
     rig.setBeatSeconds(60.0 / 128.0);
     const auto noise = [](int frame) {
         const double x = std::sin(frame * 12.9898) * 43758.5453;
@@ -678,6 +682,79 @@ TEST_F(PadFxTest, ARollThatDoesNotFitStaysOnTheBeat) {
     }
     EXPECT_LT(smallest, 1e-4f);
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// ROLL and SLIP ROLL hold 8 beats at 80 BPM at 48 kHz (6 s): 8 beats is a
+// default preset. What still does not fit (at 96 kHz) is halved, so the
+// repeat stays on the beat. Pad 8 of bank 1, page 1 holds ROLL 8 beats.
+void expectRollRepeatsAfter(PadFxTest* pTest,
+        int sampleRate,
+        double bpm,
+        double expectedBeats) {
+    SCOPED_TRACE(QStringLiteral("%1 Hz, %2 BPM").arg(sampleRate).arg(bpm).toStdString());
+    HostRig rig(kDeck, sampleRate);
+    const double beatSeconds = 60.0 / bpm;
+    rig.setBeatSeconds(beatSeconds);
+    const auto noise = [](int frame) {
+        const double x = std::sin(frame * 12.9898) * 43758.5453;
+        return static_cast<float>(x - std::floor(x) - 0.5);
+    };
+    rig.run(noise);
+    const int start = rig.frame;
+    ControlObject::set(ConfigKey(PadFxHostEffect::deckGroup(kDeck), QStringLiteral("pad8")), 1);
+    const int loop = static_cast<int>(std::lround(expectedBeats * beatSeconds * sampleRate));
+    while (rig.frame < start + loop + 8 * kFrames) {
+        rig.run(noise);
+    }
+    ControlObject::set(ConfigKey(PadFxHostEffect::deckGroup(kDeck), QStringLiteral("pad8")), 0);
+    // The repeat is where the beat is, within 2 frames. Noise matches itself
+    // at one shift only.
+    float smallest = 1;
+    for (int shift = -2; shift <= 2; ++shift) {
+        float largest = 0;
+        for (int f = 2 * kFrames; f < 7 * kFrames; ++f) {
+            largest = std::max(largest,
+                    std::abs(noise(start + f) - rig.left(start + loop + shift + f)));
+        }
+        smallest = std::min(smallest, largest);
+    }
+    EXPECT_LT(smallest, 1e-4f);
+    // And not earlier: half the loop later the sound is still the live
+    // sound, not the recording (a halved loop would repeat here).
+    float halfSmallest = 1;
+    for (int shift = -2; shift <= 2; ++shift) {
+        float largest = 0;
+        for (int f = 2 * kFrames; f < 7 * kFrames; ++f) {
+            largest = std::max(largest,
+                    std::abs(noise(start + f) - rig.left(start + loop / 2 + shift + f)));
+        }
+        halfSmallest = std::min(halfSmallest, largest);
+    }
+    EXPECT_GT(halfSmallest, 0.1f);
+    Q_UNUSED(pTest);
+}
+
+TEST_F(PadFxTest, ARollOf8BeatsStaysOnTheBeatAt80And128And174Bpm) {
+    choose(1, 1);
+    expectRollRepeatsAfter(this, 48000, 80, 8);
+    expectRollRepeatsAfter(this, 48000, 128, 8);
+    expectRollRepeatsAfter(this, 48000, 174, 8);
+}
+
+TEST_F(PadFxTest, ARollOf8BeatsIsHalvedAt96kHzWhenItDoesNotFit) {
+    choose(1, 1);
+    expectRollRepeatsAfter(this, 96000, 80, 4);  // 6 s does not fit: 3 s
+    expectRollRepeatsAfter(this, 96000, 128, 4); // 3.75 s does not fit
+    expectRollRepeatsAfter(this, 96000, 174, 8); // 2.76 s fits
+}
+
+TEST_F(PadFxTest, ASlipRollHolds6SecondsAt48kHz) {
+    // Pad 8 of bank 1 becomes SLIP ROLL with its 8 beats.
+    set(QStringLiteral("[PadFX]"), QStringLiteral("bank1_pad8_type"), padfx::kSlipRoll);
+    choose(1, 1);
+    expectRollRepeatsAfter(this, 48000, 80, 8);
+}
+// End of AI-generated text.
 
 TEST_F(PadFxTest, TwoPadsPlayAtOnce) {
     choose(2, 1);
@@ -723,7 +800,8 @@ TEST_F(PadFxTest, EveryPresetOfBothBanksStaysFinite) {
     }
 }
 
-TEST_F(PadFxTest, MemoryWithAllTypesIsAtMost25MegabytesPerDeck) {
+TEST_F(PadFxTest, MemoryWithAllTypesIsAtMost32MegabytesPerDeck) {
+    // Mix Two: the limit is 32 MB since ROLL and SLIP ROLL hold 6 s.
     // The most of three tries: freed memory of earlier tests that the
     // process still holds can make one try read too low.
     std::size_t bytes = 0;
@@ -737,7 +815,7 @@ TEST_F(PadFxTest, MemoryWithAllTypesIsAtMost25MegabytesPerDeck) {
     }
     std::cout << "[ MEMORY   ] Pad FX and Release FX per deck (process): " << bytes
               << " bytes; Release FX buffers alone: " << hostBuffers << " bytes" << std::endl;
-    EXPECT_LE(bytes, 25u * 1024u * 1024u);
+    EXPECT_LE(bytes, 32u * 1024u * 1024u);
 }
 
 } // namespace

@@ -26,8 +26,9 @@
 // Each effect fades in and out in 5 ms; an effect that adds to the dry
 // sound (ECHO, SPIRAL, ...) keeps ringing after the release until its tail
 // is silent or 16 beats have passed. To fit the memory limit, the delay
-// memory of ROLL, SLIP ROLL, ECHO, PING PONG and SPIRAL is sized for
-// kPadDelaySizingRate (choice): their 8 s become 2 s at 48 kHz. A longer
+// memory of ROLL, SLIP ROLL, ECHO, PING PONG and SPIRAL is sized down
+// (choice): ECHO, PING PONG and SPIRAL hold 2 s at 48 kHz, ROLL and SLIP
+// ROLL 6 s (8 beats at 80 BPM). A longer
 // beat is halved until it fits.
 
 #include <QList>

@@ -18,11 +18,14 @@
 #include "util/sample.h"
 
 namespace {
-// Choice: the delay memory of the PAD FX ROLL, SLIP ROLL, ECHO, PING PONG
-// and SPIRAL is sized for this rate (their 8 s hold 96000 frames: 2 s at
-// 48 kHz, 1 s at 96 kHz), so all types of both banks fit in 25 MB per
-// deck. A longer beat is halved until it fits, so it stays on the beat.
+// Choice: the delay memory of the PAD FX ECHO, PING PONG and SPIRAL is sized
+// for this rate (their 8 s hold 96000 frames: 2 s at 48 kHz, 1 s at 96 kHz).
+// ROLL and SLIP ROLL hold 8 beats at 80 BPM at 48 kHz (6 s), a default
+// preset: their 8 s are sized for kPadRollSizingRate (288800 frames: 6 s at
+// 48 kHz, 3 s at 96 kHz). All types of both banks fit in 32 MB per deck. A
+// longer beat is halved until it fits, so it stays on the beat.
 constexpr int kPadDelaySizingRate = 12000;
+constexpr int kPadRollSizingRate = 36100;
 constexpr double kPadDelaySeconds = 8.0;
 static_assert(kPadDelaySeconds == BeatFxRollState::kMaxSeconds);
 // Room for the seam and the read point of the effects.
@@ -204,13 +207,19 @@ bool hasLongDelay(int type) {
     return type == padfx::kRoll || type == padfx::kSlipRoll || type == padfx::kEcho ||
             type == padfx::kPingPong || type == padfx::kSpiral;
 }
+
+/// The rate that a long-delay type's memory is sized for.
+int delaySizingRate(int type) {
+    return type == padfx::kRoll || type == padfx::kSlipRoll ? kPadRollSizingRate
+                                                            : kPadDelaySizingRate;
+}
 } // namespace
 
 void PadFxHostEffect::createInner(const QSet<ChannelHandleAndGroup>& activeInputChannels,
         const QSet<ChannelHandleAndGroup>& registeredOutputChannels) {
-    const mixxx::EngineParameters delaySizing(
-            mixxx::audio::SampleRate(kPadDelaySizingRate), kMaxEngineFrames);
     for (int type = padfx::kFirstEffectType; type <= padfx::kLastEffectType; ++type) {
+        const mixxx::EngineParameters delaySizing(
+                mixxx::audio::SampleRate(delaySizingRate(type)), kMaxEngineFrames);
         Inner& inner = m_inner[type];
         EffectManifestPointer pManifest;
         inner.pEffect = makeInner(type, &pManifest);
@@ -308,7 +317,7 @@ const CSAMPLE* PadFxHostEffect::padStage(PadFxHostState* pState,
                     // go up while the pad is held, so a tempo change does
                     // not switch the length to and fro.
                     const double maxFrames =
-                            kPadDelaySeconds * kPadDelaySizingRate - kPadDelayMarginFrames;
+                            kPadDelaySeconds * delaySizingRate(type) - kPadDelayMarginFrames;
                     while (beat - voice.beatHalvings > 0 &&
                             beatfx::beatFraction(beat - voice.beatHalvings) *
                                             beatfx::beatSeconds(groupFeatures) * sampleRate >
