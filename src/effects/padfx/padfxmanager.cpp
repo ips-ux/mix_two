@@ -4,6 +4,7 @@
 #include <QMetaObject>
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 #include "control/controlobject.h"
 #include "control/controlpushbutton.h"
@@ -19,7 +20,51 @@ constexpr int kTableType = 0;
 constexpr int kTableBeat = 1;
 constexpr int kTableLevel = 2;
 constexpr int kTableHold = 3;
+
+// The state of one pad in one word: the press number (bits 0 to 31), the
+// preset (32 to 39), HOLD ON toggled (40) and cancelled by a Release FX
+// (41).
+struct Press {
+    unsigned order = 0;
+    int preset = 0;
+    bool toggled = false;
+    bool cancelled = false;
+
+    std::uint64_t pack() const {
+        return static_cast<std::uint64_t>(order) |
+                (static_cast<std::uint64_t>(preset & 0xff) << 32) |
+                (static_cast<std::uint64_t>(toggled ? 1 : 0) << 40) |
+                (static_cast<std::uint64_t>(cancelled ? 1 : 0) << 41);
+    }
+    static Press unpack(std::uint64_t word) {
+        Press state;
+        state.order = static_cast<unsigned>(word & 0xffffffffu);
+        state.preset = static_cast<int>((word >> 32) & 0xff);
+        state.toggled = ((word >> 40) & 1) != 0;
+        state.cancelled = ((word >> 41) & 1) != 0;
+        return state;
+    }
+};
+
+// Writes `change(state)` into a pad's word unless a later press (a higher
+// press number than `order`) wrote it first. Returns true if it wrote.
+template<typename Change>
+bool writeIfNotLater(std::atomic<std::uint64_t>* pWord, unsigned order, Change change) {
+    std::uint64_t old = pWord->load();
+    for (;;) {
+        const Press state = Press::unpack(old);
+        if (state.order > order) {
+            return false;
+        }
+        const Press next = change(state);
+        if (pWord->compare_exchange_weak(old, next.pack())) {
+            return true;
+        }
+    }
+}
 } // namespace
+
+std::atomic<void (*)(unsigned)> PadFxManager::s_pressHookForTest{nullptr};
 
 struct PadFxManager::Deck {
     QString group;
@@ -37,15 +82,15 @@ struct PadFxManager::Deck {
     std::array<std::unique_ptr<ControlObject>, padfx::kPadsPerPage> padActive;
     std::unique_ptr<ControlPushButton> pBeatUp;
     std::unique_ptr<ControlPushButton> pBeatDown;
-    // The state of each pad, written by its press in any thread.
-    std::array<std::atomic<int>, padfx::kPadsPerPage> latched;   // the preset
-    std::array<std::atomic<unsigned>, padfx::kPadsPerPage> order; // press count
-    std::array<std::atomic<bool>, padfx::kPadsPerPage> toggled;   // HOLD ON
-    std::array<std::atomic<bool>, padfx::kPadsPerPage> cancelled; // by a Release FX
+    // The state of each pad, written by its press in any thread. One word,
+    // so a press writes it at once; a press with a lower press number than
+    // the one in the word does not write (see Press).
+    std::array<std::atomic<std::uint64_t>, padfx::kPadsPerPage> press;
     std::atomic<int> beatOffset{0};
 
     bool held(int pad) const {
-        return (pads[pad]->get() > 0 || toggled[pad].load()) && !cancelled[pad].load();
+        const Press state = Press::unpack(press[pad].load());
+        return (pads[pad]->get() > 0 || state.toggled) && !state.cancelled;
     }
 };
 
@@ -130,10 +175,7 @@ void PadFxManager::addDeck(const QString& deckGroup) {
     pDeck->pBank = make(QStringLiteral("bank"), 1);
     pDeck->pPage = make(QStringLiteral("page"), 1);
     for (int k = 0; k < padfx::kPadsPerPage; ++k) {
-        pDeck->latched[k].store(0);
-        pDeck->order[k].store(0);
-        pDeck->toggled[k].store(false);
-        pDeck->cancelled[k].store(false);
+        pDeck->press[k].store(Press().pack());
         pDeck->padActive[k] = make(QStringLiteral("pad%1_active").arg(k + 1));
         pDeck->pads[k] = std::make_unique<ControlPushButton>(
                 ConfigKey(group, QStringLiteral("pad%1").arg(k + 1)));
@@ -187,6 +229,9 @@ void PadFxManager::holdChanged(double value) {
 
 void PadFxManager::padChanged(Deck* pDeck, int pad, double value) {
     if (value > 0) {
+        // The press number comes first: of presses on several threads, the
+        // one with the highest number is the last and decides.
+        const unsigned order = m_pressCount.fetch_add(1) + 1;
         const int bank = std::clamp(static_cast<int>(std::lround(pDeck->pBank->get())),
                 1,
                 padfx::kNumBanks);
@@ -196,23 +241,36 @@ void PadFxManager::padChanged(Deck* pDeck, int pad, double value) {
         const int preset = padfx::presetIndex(bank, page, pad + 1);
         const int type = tableValue(preset, kTableType);
         const bool holdOn = padfx::isReleaseType(type) && tableValue(preset, kTableHold) > 0;
-        if (holdOn && pDeck->toggled[pad].load() && pDeck->latched[pad].load() == preset) {
-            // HOLD ON: the second press turns it off.
-            pDeck->toggled[pad].store(false);
-            pDeck->cancelled[pad].store(true);
-        } else {
-            pDeck->latched[pad].store(preset);
-            pDeck->order[pad].store(m_pressCount.fetch_add(1) + 1);
-            pDeck->toggled[pad].store(holdOn);
-            pDeck->cancelled[pad].store(false);
-            if (padfx::isReleaseType(type)) {
-                // A Release FX turns the other pads off until they are
-                // pressed again.
-                for (int k = 0; k < padfx::kPadsPerPage; ++k) {
-                    if (k != pad) {
-                        pDeck->cancelled[k].store(true);
-                        pDeck->toggled[k].store(false);
-                    }
+        if (auto* pHook = s_pressHookForTest.load()) {
+            pHook(order);
+        }
+        bool turnedOn = false;
+        writeIfNotLater(&pDeck->press[pad], order, [&](const Press& state) {
+            Press next;
+            next.order = order;
+            next.preset = preset;
+            if (holdOn && state.toggled && state.preset == preset) {
+                // HOLD ON: the second press turns it off.
+                next.toggled = false;
+                next.cancelled = true;
+                turnedOn = false;
+            } else {
+                next.toggled = holdOn;
+                next.cancelled = false;
+                turnedOn = true;
+            }
+            return next;
+        });
+        if (turnedOn && padfx::isReleaseType(type)) {
+            // A Release FX turns the other pads off until they are pressed
+            // again (a later press of them stays on).
+            for (int k = 0; k < padfx::kPadsPerPage; ++k) {
+                if (k != pad) {
+                    writeIfNotLater(&pDeck->press[k], order, [](Press state) {
+                        state.cancelled = true;
+                        state.toggled = false;
+                        return state;
+                    });
                 }
             }
         }
@@ -263,13 +321,14 @@ void PadFxManager::updateDeck(Deck* pDeck) {
     bool anyHeld = false;
     for (int k = 0; k < padfx::kPadsPerPage; ++k) {
         isHeld[k] = pDeck->held(k);
-        presetOf[k] = std::clamp(pDeck->latched[k].load(), 0, padfx::kNumPresets - 1);
+        const Press state = Press::unpack(pDeck->press[k].load());
+        presetOf[k] = std::clamp(state.preset, 0, padfx::kNumPresets - 1);
         if (!isHeld[k]) {
             continue;
         }
         anyHeld = true;
         const int type = tableValue(presetOf[k], kTableType);
-        const unsigned order = pDeck->order[k].load();
+        const unsigned order = state.order;
         if (padfx::isReleaseType(type)) {
             if (releasePreset < 0 || order > releaseOrder) {
                 releasePreset = presetOf[k];

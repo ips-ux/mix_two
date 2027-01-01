@@ -128,6 +128,10 @@ void ColorFxSpaceEffect::processChannel(ColorFxSpaceState* pState,
         pState->running = false;
     } else {
         if (pState->sampleRate != static_cast<float>(sampleRate)) {
+            // MixxxPlateX2::setSamplerate() does not allocate: it stores the
+            // rate and calls activate(), which clears the delay lines
+            // (memset) and sets the LFOs. The lines keep the lengths of the
+            // rate at init().
             pState->sampleRate = static_cast<float>(sampleRate);
             pState->pReverb->setSamplerate(pState->sampleRate);
         }

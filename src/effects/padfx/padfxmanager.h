@@ -55,6 +55,10 @@ class PadFxManager {
     /// PadFxChain is made. A deck may be added at any time.
     void addDeck(const QString& deckGroup);
 
+    /// Tests only: called in a press after its press number and preset are
+    /// known and before they are written, so a test can hold one press.
+    static std::atomic<void (*)(unsigned order)> s_pressHookForTest;
+
   private:
     struct Deck;
     // Any thread.

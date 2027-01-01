@@ -33,6 +33,7 @@
 #include <psapi.h>
 #endif
 
+#include "effects/padfx/padfxmanager.h"
 #include "effects/padfx/padfxtable.h"
 namespace {
 
@@ -597,6 +598,46 @@ TEST_F(PadFxTest, APadPushAndReleaseOnTwoThreadsEndConsistent) {
         pad(1, 0);
     }
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+namespace {
+std::atomic<int> s_hookCalls{0};
+std::atomic<bool> s_firstMayGo{false};
+// Holds the first press that reaches the hook until the test lets it go.
+void holdFirstPress(unsigned order) {
+    Q_UNUSED(order);
+    if (s_hookCalls.fetch_add(1) == 0) {
+        while (!s_firstMayGo.load()) {
+            std::this_thread::yield();
+        }
+    }
+}
+} // namespace
+
+// A push, a release and a new push of one pad on three threads: the first
+// push writes last, but the new push (page 2: preset 8) is what plays.
+TEST_F(PadFxTest, APushAReleaseAndANewPushOnThreeThreadsPlayTheNewPush) {
+    choose(1, 1);
+    s_hookCalls.store(0);
+    s_firstMayGo.store(false);
+    PadFxManager::s_pressHookForTest.store(&holdFirstPress);
+    std::thread first([]() { pad(1, 1); }); // page 1: preset 0, held in the hook
+    while (s_hookCalls.load() < 1) {
+        std::this_thread::yield();
+    }
+    std::thread release([]() { pad(1, 0); });
+    release.join();
+    choose(1, 2);
+    std::thread second([]() { pad(1, 1); });
+    second.join();
+    s_firstMayGo.store(true);
+    first.join();
+    PadFxManager::s_pressHookForTest.store(nullptr);
+    EXPECT_EQ(bit(8), mask());
+    pad(1, 0);
+    EXPECT_EQ(0.0, mask());
+}
+// End of AI-generated text.
 
 TEST_F(PadFxTest, ADeckAddedLaterHasPads) {
     const QString deck2 = QStringLiteral("[Channel2]");
