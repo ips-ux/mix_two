@@ -247,4 +247,34 @@ inline CSAMPLE clampSample(CSAMPLE value) {
     return value > 1.0f ? 1.0f : (value < -1.0f ? -1.0f : value);
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+/// The fade of an effect that makes the original sound itself (the engine
+/// does not add the dry sound for it). When the effect goes off (Disabling,
+/// its last buffer), the output moves from the effect sound to the original
+/// sound over the buffer, so the next buffer, which is the original sound,
+/// joins without a step. When the effect comes on (Enabling), the output
+/// moves from the original sound to the effect sound. The last sample of a
+/// Disabling buffer is the original sound exactly.
+inline void fadeWetToDry(const CSAMPLE* pDry,
+        CSAMPLE* pOutput,
+        int frames,
+        EffectEnableState enableState) {
+    if (frames <= 0) {
+        return;
+    }
+    const bool disabling = enableState == EffectEnableState::Disabling;
+    if (!disabling && enableState != EffectEnableState::Enabling) {
+        return;
+    }
+    for (int f = 0; f < frames; ++f) {
+        const auto t = static_cast<CSAMPLE>(f + 1) / static_cast<CSAMPLE>(frames);
+        const CSAMPLE wet = disabling ? 1 - t : t;
+        for (int c = 0; c < 2; ++c) {
+            const int i = f * 2 + c;
+            pOutput[i] = pOutput[i] * wet + pDry[i] * (1 - wet);
+        }
+    }
+}
+// End of AI-generated text.
+
 } // namespace beatfx

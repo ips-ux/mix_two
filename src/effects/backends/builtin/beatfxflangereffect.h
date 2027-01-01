@@ -8,6 +8,7 @@
 // PHASER a chain of all-pass stages.
 
 #include "effects/backends/builtin/beatfxcommon.h"
+#include "effects/backends/builtin/beatfxdsp.h"
 #include "util/class.h"
 
 class BeatFxSweepState : public EffectState {
@@ -33,6 +34,10 @@ class BeatFxSweepState : public EffectState {
         for (auto& s : apR) {
             s = 0;
         }
+        // AI-generated (Claude Code). Start of AI-generated text.
+        delaySlew.clear();
+        cornerSlew.clear();
+        // End of AI-generated text.
     }
 
     beatfx::DelayLine line;
@@ -40,6 +45,13 @@ class BeatFxSweepState : public EffectState {
     CSAMPLE_GAIN prevDepth;
     CSAMPLE feedbackL, feedbackR;
     std::array<CSAMPLE, kPhaserStages> apL, apR;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // A new BEAT value moves the sweep phase at once: these limit how fast the
+    // FLANGER delay and the PHASER corner may move, so the jump does not
+    // click. The sweep itself is slower than the limits.
+    beatfx::SlewLimiter delaySlew;
+    beatfx::SlewLimiter cornerSlew;
+    // End of AI-generated text.
 };
 
 // AI-generated (Claude Code). Start of AI-generated text.

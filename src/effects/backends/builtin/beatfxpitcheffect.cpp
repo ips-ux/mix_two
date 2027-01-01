@@ -79,6 +79,11 @@ void BeatFxPitchEffect::processChannel(BeatFxPitchState* pState,
         SampleUtil::clear(pOutput + received * 2, (frames - received) * 2);
     }
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Fade between the original sound and the shifted sound at on and off,
+    // so neither edge clicks.
+    beatfx::fadeWetToDry(pInput, pOutput, static_cast<int>(frames), enableState);
+    // End of AI-generated text.
     if (enableState == EffectEnableState::Disabling) {
         pState->pStretcher->reset();
     }

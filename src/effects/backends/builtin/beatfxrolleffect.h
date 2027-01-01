@@ -7,6 +7,7 @@
 // is the balance between the original sound and the roll.
 
 #include "effects/backends/builtin/beatfxcommon.h"
+#include "effects/backends/builtin/beatfxdsp.h"
 #include "util/class.h"
 
 class BeatFxRollState : public EffectState {
@@ -28,6 +29,11 @@ class BeatFxRollState : public EffectState {
         position = 0;
         loopFrames = 0;
         prevDepth = 0;
+        // AI-generated (Claude Code). Start of AI-generated text.
+        declicker.clear();
+        lastRollLeft = lastRollRight = 0;
+        jumped = false;
+        // End of AI-generated text.
     }
 
     mixxx::SampleBuffer buffer;
@@ -36,6 +42,14 @@ class BeatFxRollState : public EffectState {
     int position;   // playback position in the loop
     int loopFrames; // the loop length in use
     CSAMPLE_GAIN prevDepth;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // A new recording or a loop that starts again early makes the roll sound
+    // jump: the declicker removes the step.
+    beatfx::Declicker declicker;
+    CSAMPLE lastRollLeft;
+    CSAMPLE lastRollRight;
+    bool jumped;
+    // End of AI-generated text.
 };
 
 template<bool Slip>

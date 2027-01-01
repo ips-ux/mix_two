@@ -11,6 +11,14 @@ constexpr CSAMPLE_GAIN kFlangerFeedback = 0.55f;
 constexpr double kPhaserMinHz = 180.0;
 constexpr double kPhaserMaxHz = 3200.0;
 constexpr CSAMPLE_GAIN kPhaserFeedback = 0.4f;
+// AI-generated (Claude Code). Start of AI-generated text.
+// Fastest movement after a new BEAT value (choice): the FLANGER delay by
+// 0.75 ms per ms, the PHASER corner by 500 octaves per second. The fastest
+// sweep (1/16 beat at 180 BPM) moves 0.63 ms per ms and 400 octaves per
+// second, so the sweep itself is not limited up to about 210 BPM.
+constexpr double kFlangerMaxMsPerSecond = 750.0;
+constexpr double kPhaserMaxOctavesPerSecond = 500.0;
+// End of AI-generated text.
 } // namespace
 
 template<bool Phaser>
@@ -70,7 +78,13 @@ void BeatFxSweepEffect<Phaser>::processChannel(BeatFxSweepState* pState,
         CSAMPLE wetL, wetR;
         if (Phaser) {
             // Six first-order all-pass stages, corner swept on a log scale.
-            const double hz = kPhaserMinHz * std::pow(kPhaserMaxHz / kPhaserMinHz, tri);
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // The corner moves at a limited speed (in octaves).
+            // End of AI-generated text.
+            const double octaves = pState->cornerSlew.next(
+                    tri * std::log2(kPhaserMaxHz / kPhaserMinHz),
+                    kPhaserMaxOctavesPerSecond / sampleRate);
+            const double hz = kPhaserMinHz * std::exp2(octaves);
             const double t = std::tan(M_PI * hz / sampleRate);
             const CSAMPLE a = static_cast<CSAMPLE>((t - 1.0) / (t + 1.0));
             CSAMPLE xL = inL + pState->feedbackL * kPhaserFeedback;
@@ -88,7 +102,12 @@ void BeatFxSweepEffect<Phaser>::processChannel(BeatFxSweepState* pState,
             wetL = 0.5f * (inL + xL);
             wetR = 0.5f * (inR + xR);
         } else {
-            const double ms = kFlangerMinMs + (kFlangerMaxMs - kFlangerMinMs) * tri;
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // The delay moves at a limited speed.
+            // End of AI-generated text.
+            const double ms = pState->delaySlew.next(
+                    kFlangerMinMs + (kFlangerMaxMs - kFlangerMinMs) * tri,
+                    kFlangerMaxMsPerSecond / sampleRate);
             CSAMPLE dL, dR;
             pState->line.read(ms * 0.001 * sampleRate, &dL, &dR);
             pState->line.write(beatfx::clampSample(inL + dL * kFlangerFeedback),
@@ -102,6 +121,10 @@ void BeatFxSweepEffect<Phaser>::processChannel(BeatFxSweepState* pState,
     }
     pState->phase = phase;
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Fade to the original sound at off, so it does not click.
+    beatfx::fadeWetToDry(pInput, pOutput, frames, enableState);
+    // End of AI-generated text.
     if (enableState == EffectEnableState::Disabling) {
         pState->clear();
     } else {

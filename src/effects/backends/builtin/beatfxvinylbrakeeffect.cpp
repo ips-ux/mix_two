@@ -119,6 +119,9 @@ void BeatFxVinylBrakeEffect::processChannel(BeatFxVinylBrakeState* pState,
         }
     }
 
+    // Fade to the input at off, so a slowed or stopped sound does not jump
+    // to the live sound.
+    beatfx::fadeWetToDry(pInput, pOutput, frames, enableState);
     if (enableState == EffectEnableState::Disabling) {
         pState->clear();
     } else {

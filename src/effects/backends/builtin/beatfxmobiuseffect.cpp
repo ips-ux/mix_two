@@ -84,6 +84,11 @@ void BeatFxMobiusEffect<Triangle>::processChannel(BeatFxMobiusState* pState,
         pOutput[f * 2 + 1] = beatfx::clampSample(pInput[f * 2 + 1] + mixed);
     }
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Fade to the original sound at off, so the wave does not stop with a
+    // click.
+    // End of AI-generated text.
+    beatfx::fadeWetToDry(pInput, pOutput, frames, enableState);
     if (enableState == EffectEnableState::Disabling) {
         pState->clear();
     } else {

@@ -11,6 +11,7 @@
 // With the fader down the repeats still sound.
 
 #include "effects/backends/builtin/beatfxcommon.h"
+#include "effects/backends/builtin/beatfxdsp.h"
 #include "util/class.h"
 
 class BeatFxDelayState : public EffectState {
@@ -27,12 +28,12 @@ class BeatFxDelayState : public EffectState {
     }
     void clear() {
         line.clear();
-        delayFrames = 0;
+        tap.clear();
         prevDepth = 0;
     }
 
     beatfx::DelayLine line;
-    double delayFrames;
+    beatfx::TapCrossfader tap;
     CSAMPLE_GAIN prevDepth;
 };
 
@@ -52,13 +53,14 @@ class BeatFxPingPongState : public EffectState {
     void clear() {
         leftLine.clear();
         rightLine.clear();
-        delayFrames = 0;
+        tap.clear();
         prevDepth = 0;
     }
 
     beatfx::DelayLine leftLine;
     beatfx::DelayLine rightLine;
-    double delayFrames;
+    // The two lines share one crossfade, so left and right stay in step.
+    beatfx::TapCrossfader tap;
     CSAMPLE_GAIN prevDepth;
 };
 

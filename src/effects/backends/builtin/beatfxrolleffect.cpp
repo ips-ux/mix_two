@@ -5,8 +5,11 @@
 #include "util/sample.h"
 
 namespace {
-// Short fade at the loop seam so the repeats do not click.
-constexpr int kSeamFrames = 64;
+// AI-generated (Claude Code). Start of AI-generated text.
+// Short fade at the loop seam so the repeats do not click: 64 frames at
+// 48 kHz, given in seconds so that it is the same at every sample rate.
+constexpr double kSeamSeconds = 64.0 / 48000.0;
+// End of AI-generated text.
 } // namespace
 
 template<bool Slip>
@@ -47,13 +50,15 @@ void BeatFxRollEffect<Slip>::processChannel(BeatFxRollState* pState,
         const mixxx::EngineParameters& engineParameters,
         const EffectEnableState enableState,
         const GroupFeatureState& groupFeatures) {
+    const double sampleRate = engineParameters.sampleRate();
+    const int seamFrames = beatfx::framesFor(kSeamSeconds, sampleRate);
     const double seconds = beatfx::beatFraction(m_pBeat->value()) * beatfx::beatSeconds(groupFeatures);
-    int wantFrames = static_cast<int>(seconds * engineParameters.sampleRate());
+    int wantFrames = static_cast<int>(seconds * sampleRate);
     if (wantFrames > pState->maxFrames) {
         wantFrames = pState->maxFrames;
     }
-    if (wantFrames < kSeamFrames * 2) {
-        wantFrames = kSeamFrames * 2;
+    if (wantFrames < seamFrames * 2) {
+        wantFrames = seamFrames * 2;
     }
 
     if (enableState == EffectEnableState::Enabling) {
@@ -66,8 +71,10 @@ void BeatFxRollEffect<Slip>::processChannel(BeatFxRollState* pState,
             // SLIP ROLL: a new beat fraction records again.
             pState->recorded = 0;
             pState->position = 0;
+            pState->jumped = true;
         } else if (pState->position >= wantFrames) {
             pState->position = 0;
+            pState->jumped = true;
         }
         pState->loopFrames = wantFrames;
     }
@@ -99,19 +106,34 @@ void BeatFxRollEffect<Slip>::processChannel(BeatFxRollState* pState,
             rollL = pState->buffer[p * 2];
             rollR = pState->buffer[p * 2 + 1];
             // Fade the seam: the end of the loop crossfades into its start.
-            if (p >= loop - kSeamFrames) {
-                const CSAMPLE t = static_cast<CSAMPLE>(loop - p) / kSeamFrames;
-                const int q = p - (loop - kSeamFrames);
+            if (p >= loop - seamFrames) {
+                const CSAMPLE t = static_cast<CSAMPLE>(loop - p) / seamFrames;
+                const int q = p - (loop - seamFrames);
                 rollL = rollL * t + pState->buffer[q * 2] * (1 - t);
                 rollR = rollR * t + pState->buffer[q * 2 + 1] * (1 - t);
             }
             ++pState->position;
         }
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // A new recording or an early restart of the loop: no step.
+        if (pState->jumped) {
+            pState->declicker.jump(pState->lastRollLeft, pState->lastRollRight, rollL, rollR);
+            pState->jumped = false;
+        }
+        pState->declicker.apply(&rollL, &rollR, sampleRate);
+        pState->lastRollLeft = rollL;
+        pState->lastRollRight = rollR;
+        // End of AI-generated text.
         const CSAMPLE_GAIN m = mix.getNth(f);
         pOutput[f * 2] = inL * (1 - m) + rollL * m;
         pOutput[f * 2 + 1] = inR * (1 - m) + rollR * m;
     }
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Fade to the original sound at off, so the roll does not stop with a
+    // click.
+    // End of AI-generated text.
+    beatfx::fadeWetToDry(pInput, pOutput, frames, enableState);
     if (enableState == EffectEnableState::Disabling) {
         pState->clear();
     } else {

@@ -5,6 +5,7 @@
 // raises the odd taps, from centre to MAX the even taps.
 
 #include "effects/backends/builtin/beatfxcommon.h"
+#include "effects/backends/builtin/beatfxdsp.h"
 #include "util/class.h"
 
 class BeatFxMtDelayState : public EffectState {
@@ -21,10 +22,15 @@ class BeatFxMtDelayState : public EffectState {
     }
     void clear() {
         line.clear();
+        tap.clear();
         prevOdd = prevEven = 0;
     }
 
     beatfx::DelayLine line;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The tap spacing, crossfaded on a new BEAT value.
+    // End of AI-generated text.
+    beatfx::TapCrossfader tap;
     CSAMPLE_GAIN prevOdd, prevEven;
 };
 

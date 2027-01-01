@@ -6,6 +6,7 @@
 // keeps fading out.
 
 #include "effects/backends/builtin/beatfxcommon.h"
+#include "effects/backends/builtin/beatfxdsp.h"
 #include "util/class.h"
 
 class BeatFxEchoState : public EffectState {
@@ -22,14 +23,17 @@ class BeatFxEchoState : public EffectState {
     }
     void clear() {
         line.clear();
-        delayFrames = 0;
+        tap.clear();
         prevDepth = 0;
         hpLeft = hpRight = 0;
         lastInLeft = lastInRight = 0;
     }
 
     beatfx::DelayLine line;
-    double delayFrames;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // A new BEAT value crossfades to the new delay time.
+    // End of AI-generated text.
+    beatfx::TapCrossfader tap;
     CSAMPLE_GAIN prevDepth;
     CSAMPLE hpLeft, hpRight, lastInLeft, lastInRight;
 };

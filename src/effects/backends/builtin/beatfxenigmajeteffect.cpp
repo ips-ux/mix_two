@@ -84,6 +84,10 @@ void BeatFxEnigmaJetEffect::processChannel(BeatFxEnigmaJetState* pState,
         pOutput[f * 2 + 1] = inR * (1 - m) + 0.5f * (inR + wetR) * m;
     }
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Fade to the original sound at off, so it does not click.
+    // End of AI-generated text.
+    beatfx::fadeWetToDry(pInput, pOutput, frames, enableState);
     if (enableState == EffectEnableState::Disabling) {
         pState->clear();
     } else {

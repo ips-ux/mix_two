@@ -3264,6 +3264,7 @@ if(BUILD_TESTING)
     src/test/wcombobox_test.cpp
     src/test/beatfxbeat_test.cpp
     src/test/beatfxdelay_test.cpp
+    src/test/beatfxquality_test.cpp
     src/test/fxbpmtap_test.cpp
     src/test/beatfxvinylbrake_test.cpp
     src/test/visibleeffectslist_test.cpp
@@ -5125,6 +5126,10 @@ target_include_directories(Reverb PRIVATE src)
 target_link_libraries(Reverb PRIVATE Qt${QT_VERSION_MAJOR}::Core)
 target_include_directories(mixxx-lib SYSTEM PRIVATE lib/reverb)
 target_link_libraries(mixxx-lib PRIVATE Reverb)
+if(BUILD_TESTING)
+  # Mix Two: the BEAT FX quality tests build the REVERB state.
+  target_include_directories(mixxx-test SYSTEM PRIVATE lib/reverb)
+endif()
 
 # Rubberband
 option(RUBBERBAND "Enable the rubberband engine for pitch-bending" ON)

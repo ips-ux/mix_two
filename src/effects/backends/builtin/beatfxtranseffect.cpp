@@ -78,6 +78,10 @@ void BeatFxTransEffect::processChannel(BeatFxTransState* pState,
         pOutput[f * 2 + 1] = pInput[f * 2 + 1] * g;
     }
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Fade to the original sound at off, so a closed gate does not click.
+    // End of AI-generated text.
+    beatfx::fadeWetToDry(pInput, pOutput, frames, enableState);
     if (enableState == EffectEnableState::Disabling) {
         pState->clear();
     } else {

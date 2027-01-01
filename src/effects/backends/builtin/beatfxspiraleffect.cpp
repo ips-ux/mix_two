@@ -1,14 +1,19 @@
 #include "effects/backends/builtin/beatfxspiraleffect.h"
 
+#include "effects/backends/builtin/beatfxdsp.h"
 #include "engine/effects/engineeffectparameter.h"
 #include "util/rampingvalue.h"
 #include "util/sample.h"
 
 namespace {
-// The read point moves towards a new delay time at this fraction of the
-// distance per frame: slow enough that the pitch glide is audible, as on
-// the DJM, where SPIRAL's pitch changes with the delay time.
-constexpr double kGlide = 0.00025;
+// AI-generated (Claude Code). Start of AI-generated text.
+// The read point moves towards a new delay time with this time constant:
+// slow enough that the pitch glide is audible, as on the DJM, where SPIRAL's
+// pitch changes with the delay time. It is in seconds, so the glide is the
+// same at every sample rate (83 ms, the old per-frame step of 0.00025 at
+// 48 kHz).
+constexpr double kGlideSeconds = 1.0 / (0.00025 * 48000.0);
+// End of AI-generated text.
 constexpr CSAMPLE_GAIN kMinFeedback = 0.35f;
 constexpr CSAMPLE_GAIN kMaxFeedback = 0.92f;
 } // namespace
@@ -59,9 +64,10 @@ void BeatFxSpiralEffect::processChannel(BeatFxSpiralState* pState,
     const RampingValue<CSAMPLE_GAIN> wet(pState->prevDepth, depth, engineParameters.framesPerBuffer());
 
     double delayFrames = pState->delayFrames;
+    const double glide = beatfx::onePoleCoefficient(kGlideSeconds, engineParameters.sampleRate());
     const int frames = engineParameters.framesPerBuffer();
     for (int f = 0; f < frames; ++f) {
-        delayFrames += (targetFrames - delayFrames) * kGlide;
+        delayFrames += (targetFrames - delayFrames) * glide;
         CSAMPLE l, r;
         pState->line.read(delayFrames, &l, &r);
         pState->line.write(beatfx::clampSample(pInput[f * 2] + l * feedback),

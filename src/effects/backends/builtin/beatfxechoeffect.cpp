@@ -53,14 +53,16 @@ void BeatFxEchoEffect<LowCut>::processChannel(BeatFxEchoState* pState,
     if (targetFrames > maxFrames) {
         targetFrames = maxFrames;
     }
-    if (pState->delayFrames <= 0) {
-        pState->delayFrames = targetFrames;
-    }
     const auto depth = static_cast<CSAMPLE_GAIN>(m_pDepth->value());
     const RampingValue<CSAMPLE_GAIN> wet(pState->prevDepth, depth, engineParameters.framesPerBuffer());
-    // A changed beat fraction moves the read point over one buffer, so the
-    // repeats do not click.
-    const RampingValue<double> delay(pState->delayFrames, targetFrames, engineParameters.framesPerBuffer());
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // A new beat fraction crossfades from the old read point to the new one
+    // (20 ms), so the repeats do not click or chirp. A small change (the
+    // tempo moves) glides.
+    // End of AI-generated text.
+    pState->tap.beginBuffer(targetFrames,
+            engineParameters.framesPerBuffer(),
+            engineParameters.sampleRate());
 
     const CSAMPLE hpCoef = static_cast<CSAMPLE>(
             std::exp(-2.0 * M_PI * kLowCutHz / engineParameters.sampleRate()));
@@ -68,7 +70,7 @@ void BeatFxEchoEffect<LowCut>::processChannel(BeatFxEchoState* pState,
     const int frames = engineParameters.framesPerBuffer();
     for (int f = 0; f < frames; ++f) {
         CSAMPLE echoL, echoR;
-        pState->line.read(delay.getNth(f), &echoL, &echoR);
+        pState->tap.read(pState->line, &echoL, &echoR);
         if (LowCut) {
             // y[n] = a * (y[n-1] + x[n] - x[n-1])
             const CSAMPLE outL = hpCoef * (pState->hpLeft + echoL - pState->lastInLeft);
@@ -94,7 +96,6 @@ void BeatFxEchoEffect<LowCut>::processChannel(BeatFxEchoState* pState,
         pState->clear();
     } else {
         pState->prevDepth = depth;
-        pState->delayFrames = targetFrames;
     }
 }
 

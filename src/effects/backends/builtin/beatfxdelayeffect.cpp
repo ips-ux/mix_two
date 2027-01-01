@@ -60,21 +60,20 @@ void BeatFxDelayEffect::processChannel(BeatFxDelayState* pState,
         const GroupFeatureState& groupFeatures) {
     const double targetFrames = targetDelayFrames(
             m_pBeat->value(), groupFeatures, engineParameters, pState->line.frames());
-    if (pState->delayFrames <= 0) {
-        pState->delayFrames = targetFrames;
-    }
     const auto depth = static_cast<CSAMPLE_GAIN>(m_pDepth->value());
     // The same gain law as ECHO: the output is the repeat times DEPTH. The
     // engine adds the dry sound.
     const RampingValue<CSAMPLE_GAIN> wet(pState->prevDepth, depth, engineParameters.framesPerBuffer());
-    // A changed beat fraction moves the read point over one buffer, so the
-    // repeat does not click.
-    const RampingValue<double> delay(pState->delayFrames, targetFrames, engineParameters.framesPerBuffer());
+    // A changed beat fraction crossfades from the old read point to the new
+    // one (20 ms), so the repeat does not click or chirp.
+    pState->tap.beginBuffer(targetFrames,
+            engineParameters.framesPerBuffer(),
+            engineParameters.sampleRate());
 
     const int frames = engineParameters.framesPerBuffer();
     for (int f = 0; f < frames; ++f) {
         CSAMPLE repeatL, repeatR;
-        pState->line.read(delay.getNth(f), &repeatL, &repeatR);
+        pState->tap.read(pState->line, &repeatL, &repeatR);
         // No feedback: the line holds the input only, so there is one repeat.
         pState->line.write(pInput[f * 2], pInput[f * 2 + 1]);
         const CSAMPLE_GAIN w = wet.getNth(f);
@@ -87,7 +86,6 @@ void BeatFxDelayEffect::processChannel(BeatFxDelayState* pState,
         pState->clear();
     } else {
         pState->prevDepth = depth;
-        pState->delayFrames = targetFrames;
     }
 }
 
@@ -124,20 +122,29 @@ void BeatFxPingPongEffect::processChannel(BeatFxPingPongState* pState,
         const GroupFeatureState& groupFeatures) {
     const double targetFrames = targetDelayFrames(
             m_pBeat->value(), groupFeatures, engineParameters, pState->leftLine.frames());
-    if (pState->delayFrames <= 0) {
-        pState->delayFrames = targetFrames;
-    }
     const auto depth = static_cast<CSAMPLE_GAIN>(m_pDepth->value());
     const RampingValue<CSAMPLE_GAIN> wet(pState->prevDepth, depth, engineParameters.framesPerBuffer());
-    const RampingValue<double> delay(pState->delayFrames, targetFrames, engineParameters.framesPerBuffer());
+    pState->tap.beginBuffer(targetFrames,
+            engineParameters.framesPerBuffer(),
+            engineParameters.sampleRate());
 
     const int frames = engineParameters.framesPerBuffer();
     for (int f = 0; f < frames; ++f) {
         // Both lines are one beat long. The echoes come out left at 1, right
         // at 2, left at 3 beat times, each one quieter.
-        CSAMPLE leftOut, unusedL, rightOut, unusedR;
-        pState->leftLine.read(delay.getNth(f), &leftOut, &unusedL);
-        pState->rightLine.read(delay.getNth(f), &rightOut, &unusedR);
+        double delayNow, delayNext;
+        CSAMPLE gainNow, gainNext;
+        pState->tap.next(&delayNow, &delayNext, &gainNow, &gainNext);
+        CSAMPLE leftOut, rightOut, unused;
+        pState->leftLine.read(delayNow, &leftOut, &unused);
+        pState->rightLine.read(delayNow, &rightOut, &unused);
+        if (gainNext > 0) {
+            CSAMPLE leftNext, rightNext;
+            pState->leftLine.read(delayNext, &leftNext, &unused);
+            pState->rightLine.read(delayNext, &rightNext, &unused);
+            leftOut = leftOut * gainNow + leftNext * gainNext;
+            rightOut = rightOut * gainNow + rightNext * gainNext;
+        }
         // The mono sum of the input goes into the left line, with the
         // right line's output fed back.
         const CSAMPLE mono = 0.5f * (pInput[f * 2] + pInput[f * 2 + 1]);
@@ -155,7 +162,6 @@ void BeatFxPingPongEffect::processChannel(BeatFxPingPongState* pState,
         pState->clear();
     } else {
         pState->prevDepth = depth;
-        pState->delayFrames = targetFrames;
     }
 }
 // End of AI-generated text.

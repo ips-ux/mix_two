@@ -55,6 +55,13 @@ void BeatFxMtDelayEffect::processChannel(BeatFxMtDelayState* pState,
     const CSAMPLE_GAIN evenTarget = std::max(0.0f, (depth - 0.5f) * 2.0f);
     const RampingValue<CSAMPLE_GAIN> odd(pState->prevOdd, oddTarget, engineParameters.framesPerBuffer());
     const RampingValue<CSAMPLE_GAIN> even(pState->prevEven, evenTarget, engineParameters.framesPerBuffer());
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // A new beat fraction crossfades all taps from the old spacing to the new
+    // one (20 ms), so the taps do not click.
+    // End of AI-generated text.
+    pState->tap.beginBuffer(tapFrames,
+            engineParameters.framesPerBuffer(),
+            engineParameters.sampleRate());
 
     const int frames = engineParameters.framesPerBuffer();
     for (int f = 0; f < frames; ++f) {
@@ -63,9 +70,18 @@ void BeatFxMtDelayEffect::processChannel(BeatFxMtDelayState* pState,
         CSAMPLE_GAIN gain = kTapGain;
         const CSAMPLE_GAIN oddGain = odd.getNth(f);
         const CSAMPLE_GAIN evenGain = even.getNth(f);
+        double spacingNow, spacingNext;
+        CSAMPLE fadeNow, fadeNext;
+        pState->tap.next(&spacingNow, &spacingNext, &fadeNow, &fadeNext);
         for (int tap = 1; tap <= kTaps; ++tap) {
             CSAMPLE l, r;
-            pState->line.read(tapFrames * tap, &l, &r);
+            pState->line.read(spacingNow * tap, &l, &r);
+            if (fadeNext > 0) {
+                CSAMPLE nextL, nextR;
+                pState->line.read(spacingNext * tap, &nextL, &nextR);
+                l = l * fadeNow + nextL * fadeNext;
+                r = r * fadeNow + nextR * fadeNext;
+            }
             const CSAMPLE_GAIN level = gain * ((tap % 2 == 1) ? oddGain : evenGain);
             sumL += l * level;
             sumR += r * level;
