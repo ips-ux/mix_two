@@ -5,6 +5,8 @@
 
 #include <gtest/gtest.h>
 
+#include <thread>
+
 #include "control/controlproxy.h"
 #include "mixer/sampler.h"
 #include "test/signalpathtest.h"
@@ -87,6 +89,17 @@ TEST_F(SamplerPadTest, ControlsExist) {
     EXPECT_TRUE(ControlObject::exists(ConfigKey(kSampler1, QStringLiteral("sampler_gate"))));
     EXPECT_TRUE(ControlObject::exists(ConfigKey(kSampler1, QStringLiteral("sampler_pad"))));
     EXPECT_DOUBLE_EQ(0.0, get(kSampler1, "sampler_gate"));
+}
+
+// A controller pushes the pad in its own thread. The main thread does not run
+// its event loop here, as when the screen is busy.
+TEST_F(SamplerPadTest, PadActsInTheThreadOfThePush) {
+    set(kSampler1, "sampler_gate", 1.0);
+    std::thread([] { set(kSampler1, "sampler_pad", 1.0); }).join();
+    EXPECT_DOUBLE_EQ(1.0, get(kSampler1, "play"));
+    ProcessBuffer();
+    std::thread([] { set(kSampler1, "sampler_pad", 0.0); }).join();
+    EXPECT_DOUBLE_EQ(0.0, get(kSampler1, "play"));
 }
 
 TEST_F(SamplerPadTest, PadPlaysFromStart) {

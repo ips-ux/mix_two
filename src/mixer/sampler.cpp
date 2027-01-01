@@ -63,9 +63,15 @@ Sampler::Sampler(PlayerManager* pParent,
           m_slot(slotFromGroup(handleGroup.name())),
           m_playing(false) {
     m_pGate->setButtonMode(mixxx::control::ButtonMode::Toggle);
-    // The pad press and release come from the screen or a controller; the
-    // play changes also from the engine thread. Both run in the main thread.
-    connect(m_pPad.get(), &ControlObject::valueChanged, this, &Sampler::slotPad);
+    // A pad press acts at once in the thread of the press (screen or
+    // controller): a busy screen must not delay a sample. slotPad() only reads
+    // and sets controls. The play changes also come from the engine thread;
+    // they run in the main thread.
+    connect(m_pPad.get(),
+            &ControlObject::valueChanged,
+            this,
+            &Sampler::slotPad,
+            Qt::DirectConnection);
     m_pPlay->connectValueChanged(this, &Sampler::slotPlayChanged);
     // End of AI-generated text.
 }
