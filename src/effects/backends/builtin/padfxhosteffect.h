@@ -4,21 +4,25 @@
 // Mix Two: the per-deck host of the hold-to-apply effects. It sits in its
 // own chain on each deck (PadFxChain) and plays the RELEASE FX that the
 // main thread asks for in [PadFX_<deck>],release (0 = none, 1 = ECHO,
-// 2 = VINYL BRAKE, 3 = BACKSPIN) with the length [ReleaseFX],beat. It reads
-// both controls at the start of each buffer (lock-free), so a push acts in
-// the next buffer. With nothing asked and nothing ringing, the output is
-// the input, sample for sample.
+// 2 = VINYL BRAKE, 3 = BACKSPIN) with the beat step
+// [PadFX_<deck>],release_beat. It reads both controls at the start of each
+// buffer (lock-free), so a push acts in the next buffer. With nothing
+// asked and nothing ringing, the output is the input, sample for sample.
 //
 // ECHO (choice, rekordbox's behaviour is not known): the deck's sound is
-// cut within 5 ms and its last beat (the beat length) repeats, each pass at
-// 0.6 of the one before. At the release the sound comes back within 5 ms and
-// the repeats ring out. VINYL BRAKE is the BEAT FX VINYL BRAKE at full depth.
-// BACKSPIN (choice): the sound runs backwards through what was just heard,
-// at 3 times normal speed slowing to 0 in the beat length, and fades out in
-// the last 20 % of it. At the release of VINYL BRAKE or BACKSPIN the sound
-// comes back within 5 ms.
+// cut within 5 ms and its last beat (the beat length, at most 2 s) repeats,
+// each pass at 0.6 of the one before. At the release the sound comes back
+// within 5 ms and the repeats ring out. A new ECHO push while repeats ring
+// fades the old repeats out and the new ones in, both in 5 ms.
+// VINYL BRAKE is the BEAT FX VINYL BRAKE at full depth. BACKSPIN (choice):
+// the sound runs backwards through what was just heard, at 3 times normal
+// speed slowing to 0 in the beat length, and fades out in the last 20 % of
+// it. At the release of VINYL BRAKE or BACKSPIN the sound comes back within
+// 5 ms.
 
+#include <QList>
 #include <QString>
+#include <array>
 #include <memory>
 #include <vector>
 
@@ -41,12 +45,19 @@ class PadFxHostState {
     std::unique_ptr<PollingControlProxy> pBeat;
     releasefx::History history;
 
-    // ECHO
-    mixxx::SampleBuffer echo;
-    int echoFrames = 0;
-    int echoPos = 0;
-    CSAMPLE echoGain = 0;
-    bool echoRunning = false;
+    // ECHO: two voices, so a new push can fade in while the old repeats
+    // fade out.
+    struct EchoVoice {
+        mixxx::SampleBuffer buffer;
+        int frames = 0;
+        int pos = 0;
+        CSAMPLE gain = 0;        // the level of this pass
+        CSAMPLE level = 0;       // the 5 ms fade of the voice
+        CSAMPLE levelTarget = 0;
+        bool running = false;
+    };
+    std::array<EchoVoice, 2> echo;
+    int echoCurrent = 0;
     CSAMPLE dryGain = 1;
     CSAMPLE dryTarget = 1;
 
@@ -104,6 +115,7 @@ class PadFxHostEffect : public EffectProcessor {
 
   private:
     void addStates(ChannelHandle input, const QString& group);
+    void startEcho(PadFxHostState* pState, double lengthFrames, double sampleRate);
     void processState(PadFxHostState* pState,
             const CSAMPLE* pInput,
             CSAMPLE* pOutput,

@@ -31,19 +31,30 @@ const mixxx::EngineParameters& maxParameters() {
             mixxx::audio::SampleRate(releasefx::kMaxSampleRate), kMaxEngineFrames);
     return kParameters;
 }
+
+CSAMPLE moveTowards(CSAMPLE value, CSAMPLE target, CSAMPLE step) {
+    if (value < target) {
+        return std::min(target, value + step);
+    }
+    return std::max(target, value - step);
+}
 } // namespace
 
 PadFxHostState::PadFxHostState(const QString& deckGroup)
         : history(static_cast<int>(releasefx::kHistorySeconds * releasefx::kMaxSampleRate)),
-          echo(static_cast<int>(releasefx::kEchoSeconds * releasefx::kMaxSampleRate) * 2),
           brakeState(maxParameters(), releasefx::kBrakeSeconds),
           brakeOut(kMaxEngineSamples) {
+    const int echoFrames = static_cast<int>(releasefx::kEchoSeconds * releasefx::kMaxSampleRate);
+    for (auto& voice : echo) {
+        voice.buffer = mixxx::SampleBuffer(echoFrames * 2);
+        voice.buffer.clear();
+    }
     if (!deckGroup.isEmpty()) {
+        const QString group = PadFxHostEffect::deckGroup(deckGroup);
         pRelease = std::make_unique<PollingControlProxy>(
-                ConfigKey(PadFxHostEffect::deckGroup(deckGroup), QStringLiteral("release")),
-                ControlFlag::AllowMissingOrInvalid);
+                ConfigKey(group, QStringLiteral("release")), ControlFlag::AllowMissingOrInvalid);
         pBeat = std::make_unique<PollingControlProxy>(
-                ConfigKey(QStringLiteral("[ReleaseFX]"), QStringLiteral("beat")),
+                ConfigKey(group, QStringLiteral("release_beat")),
                 ControlFlag::AllowMissingOrInvalid);
     }
     const auto pManifest = BeatFxVinylBrakeEffect::getManifest();
@@ -61,11 +72,12 @@ PadFxHostState::PadFxHostState(const QString& deckGroup)
 }
 
 std::size_t PadFxHostState::bytes() const {
-    return sizeof(*this) + history.bytes() +
-            (static_cast<std::size_t>(echo.size()) +
-                    static_cast<std::size_t>(brakeOut.size()) +
-                    static_cast<std::size_t>(brakeState.buffer.size())) *
-            sizeof(CSAMPLE);
+    std::size_t samples = static_cast<std::size_t>(brakeOut.size()) +
+            static_cast<std::size_t>(brakeState.buffer.size());
+    for (const auto& voice : echo) {
+        samples += static_cast<std::size_t>(voice.buffer.size());
+    }
+    return sizeof(*this) + history.bytes() + samples * sizeof(CSAMPLE);
 }
 
 // static
@@ -179,6 +191,28 @@ void PadFxHostEffect::process(const ChannelHandle& inputHandle,
     processState(pState, pInput, pOutput, engineParameters, groupFeatures);
 }
 
+void PadFxHostEffect::startEcho(PadFxHostState* pState, double lengthFrames, double sampleRate) {
+    // The repeats that still ring fade out; the new ones fade in.
+    const int old = pState->echoCurrent;
+    if (pState->echo[old].running) {
+        pState->echo[old].levelTarget = 0;
+    }
+    const int next = 1 - old;
+    auto& voice = pState->echo[next];
+    const int maxFrames = std::min(static_cast<int>(voice.buffer.size() / 2),
+            pState->history.frames() - 2);
+    const int n = std::clamp(static_cast<int>(lengthFrames), 1, maxFrames);
+    pState->history.copyLast(voice.buffer.data(), n);
+    voice.frames = n;
+    voice.pos = 0;
+    voice.gain = kEchoFeedback;
+    voice.level = 0;
+    voice.levelTarget = 1;
+    voice.running = true;
+    pState->echoCurrent = next;
+    Q_UNUSED(sampleRate);
+}
+
 void PadFxHostEffect::processState(PadFxHostState* pState,
         const CSAMPLE* pInput,
         CSAMPLE* pOutput,
@@ -187,23 +221,17 @@ void PadFxHostEffect::processState(PadFxHostState* pState,
     const int frames = engineParameters.framesPerBuffer();
     const double sampleRate = engineParameters.sampleRate();
     const int command = static_cast<int>(std::lround(pState->pRelease->get()));
-    const double beatIndex = pState->pBeat ? pState->pBeat->get() : beatfx::kDefaultBeatIndex;
-    const double lengthFrames = std::max(1.0,
-            beatfx::beatFraction(beatIndex) * beatfx::beatSeconds(groupFeatures) * sampleRate);
 
     if (command != pState->lastCommand) {
+        const double beatIndex = pState->pBeat ? pState->pBeat->get() : beatfx::kDefaultBeatIndex;
+        const double lengthFrames = std::max(1.0,
+                beatfx::beatFraction(beatIndex) * beatfx::beatSeconds(groupFeatures) *
+                        sampleRate);
         // What ran stops: the sound comes back, an echo rings out.
         pState->dryTarget = 1;
         pState->fadeTarget = 0;
         if (command == kCommandEcho) {
-            const int maxFrames = std::min(static_cast<int>(pState->echo.size() / 2),
-                    pState->history.frames() - 2);
-            const int n = std::clamp(static_cast<int>(lengthFrames), 1, maxFrames);
-            pState->history.copyLast(pState->echo.data(), n);
-            pState->echoFrames = n;
-            pState->echoPos = 0;
-            pState->echoGain = kEchoFeedback;
-            pState->echoRunning = true;
+            startEcho(pState, lengthFrames, sampleRate);
             pState->dryTarget = 0;
         } else if (command == kCommandBrake || command == kCommandSpin) {
             // A new replace effect starts at once; one that was fading out
@@ -212,6 +240,9 @@ void PadFxHostEffect::processState(PadFxHostState* pState,
             pState->fade = 0;
             pState->fadeTarget = 1;
             if (command == kCommandBrake) {
+                if (pState->pBrakeBeat) {
+                    pState->pBrakeBeat->setValue(beatIndex);
+                }
                 pState->brakeState.clear();
                 pState->brakeFirst = true;
             } else {
@@ -224,8 +255,8 @@ void PadFxHostEffect::processState(PadFxHostState* pState,
         pState->lastCommand = command;
     }
 
-    const bool idle = pState->type == 0 && !pState->echoRunning && pState->dryGain == 1 &&
-            pState->dryTarget == 1;
+    const bool idle = pState->type == 0 && !pState->echo[0].running &&
+            !pState->echo[1].running && pState->dryGain == 1 && pState->dryTarget == 1;
     if (idle) {
         SampleUtil::copy(pOutput, pInput, engineParameters.samplesPerBuffer());
         pState->history.write(pInput, frames);
@@ -233,9 +264,6 @@ void PadFxHostEffect::processState(PadFxHostState* pState,
     }
 
     if (pState->type == kCommandBrake) {
-        if (pState->pBrakeBeat) {
-            pState->pBrakeBeat->setValue(beatIndex);
-        }
         pState->brake.processChannel(&pState->brakeState,
                 pInput,
                 pState->brakeOut.data(),
@@ -275,37 +303,32 @@ void PadFxHostEffect::processState(PadFxHostState* pState,
                 }
                 pState->spinTime += 1.0;
             }
-            if (pState->fade < pState->fadeTarget) {
-                pState->fade = std::min(pState->fadeTarget, pState->fade + step);
-            } else if (pState->fade > pState->fadeTarget) {
-                pState->fade = std::max(pState->fadeTarget, pState->fade - step);
-            }
+            pState->fade = moveTowards(pState->fade, pState->fadeTarget, step);
             y0 = x0 + pState->fade * (fx0 - x0);
             y1 = x1 + pState->fade * (fx1 - x1);
         }
 
-        if (pState->dryGain < pState->dryTarget) {
-            pState->dryGain = std::min(pState->dryTarget, pState->dryGain + step);
-        } else if (pState->dryGain > pState->dryTarget) {
-            pState->dryGain = std::max(pState->dryTarget, pState->dryGain - step);
-        }
+        pState->dryGain = moveTowards(pState->dryGain, pState->dryTarget, step);
         y0 *= pState->dryGain;
         y1 *= pState->dryGain;
 
-        if (pState->echoRunning) {
-            const int pos = pState->echoPos;
-            const auto window = static_cast<CSAMPLE>(std::min({1.0,
-                    (pos + 1) / seam,
-                    (pState->echoFrames - pos) / seam}));
-            const CSAMPLE g = pState->echoGain * window;
-            y0 += pState->echo[pos * 2] * g;
-            y1 += pState->echo[pos * 2 + 1] * g;
-            if (++pState->echoPos >= pState->echoFrames) {
-                pState->echoPos = 0;
-                pState->echoGain *= kEchoFeedback;
-                if (pState->echoGain < kSilent) {
-                    pState->echoRunning = false;
-                }
+        for (auto& voice : pState->echo) {
+            if (!voice.running) {
+                continue;
+            }
+            voice.level = moveTowards(voice.level, voice.levelTarget, step);
+            const int pos = voice.pos;
+            const auto window = static_cast<CSAMPLE>(
+                    std::min({1.0, (pos + 1) / seam, (voice.frames - pos) / seam}));
+            const CSAMPLE g = voice.gain * window * voice.level;
+            y0 += voice.buffer[pos * 2] * g;
+            y1 += voice.buffer[pos * 2 + 1] * g;
+            if (++voice.pos >= voice.frames) {
+                voice.pos = 0;
+                voice.gain *= kEchoFeedback;
+            }
+            if (voice.gain < kSilent || (voice.level == 0 && voice.levelTarget == 0)) {
+                voice.running = false;
             }
         }
         pOutput[f * 2] = y0;

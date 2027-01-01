@@ -56,10 +56,15 @@ class VisibleEffectsListTest : public MixxxTest {
     // Every id must be in the list once, and the list must hold exactly the
     // effects of the built-in backend (taken from the backend, not from the
     // list under test).
+    // Mix Two: without the internal effects, which no list shows.
     void expectAllBuiltInsOnce(const VisibleEffectsList& visible) const {
-        const QStringList builtInIds =
-                idsOf(m_pBackendManager->getManifestsForBackend(
-                        EffectBackendType::BuiltIn));
+        QStringList builtInIds;
+        for (const auto& pManifest :
+                m_pBackendManager->getManifestsForBackend(EffectBackendType::BuiltIn)) {
+            if (!pManifest->id().startsWith(QStringLiteral("org.mixtwo.internal."))) {
+                builtInIds.append(pManifest->id());
+            }
+        }
         const QStringList ids = idsOf(visible.getList());
         EXPECT_EQ(builtInIds.size(), ids.size());
         EXPECT_EQ(ids.size(), QSet<QString>(ids.begin(), ids.end()).size());

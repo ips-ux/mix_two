@@ -21,6 +21,11 @@ class VisibleEffectsList : public QObject {
     const EffectManifestPointer previous(const EffectManifestPointer pManifest) const;
 
     void setList(const QList<EffectManifestPointer>& newList);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// True for an effect that Mix Two loads by itself: no list, page or
+    /// menu shows it.
+    static bool isInternal(const EffectManifestPointer& pManifest);
+    // End of AI-generated text.
     void readEffectsXml(const QDomDocument& doc,
             EffectsBackendManagerPointer pBackendManager);
     void saveEffectsXml(QDomDocument* pDoc,

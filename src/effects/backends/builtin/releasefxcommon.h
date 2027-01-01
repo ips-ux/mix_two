@@ -14,12 +14,13 @@ namespace releasefx {
 // Choice: every buffer is sized for this rate when the state is made (on
 // the main thread) and never again, so the audio thread never allocates.
 constexpr int kMaxSampleRate = 96000;
-// Choice: the recording holds 4 seconds; BACKSPIN goes back at most this far.
-constexpr double kHistorySeconds = 4.0;
+// Choice: the recording holds 2 seconds; BACKSPIN goes back at most this far
+// (4 s at 48 kHz, as the buffer is sized for 96 kHz).
+constexpr double kHistorySeconds = 2.0;
 // Choice: the ECHO loop holds at most 2 seconds (4 beats at 120 BPM).
 constexpr double kEchoSeconds = 2.0;
-// Choice: VINYL BRAKE records at most 4 seconds.
-constexpr double kBrakeSeconds = 4.0;
+// Choice: VINYL BRAKE records at most 2 seconds.
+constexpr double kBrakeSeconds = 2.0;
 
 /// A stereo (interleaved) ring of the last frames of a deck's sound.
 class History {

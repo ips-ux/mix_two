@@ -1,5 +1,6 @@
 #include "preferences/dialog/dlgprefeffects.h"
 
+#include <algorithm>
 #include <QFocusEvent>
 #include <QMimeData>
 
@@ -123,6 +124,11 @@ void DlgPrefEffects::slotUpdate() {
     for (const auto& pManifest : std::as_const(visibleEffects)) {
         hiddenEffects.removeAll(pManifest);
     }
+    // Mix Two: effects that Mix Two loads by itself are not offered.
+    hiddenEffects.erase(std::remove_if(hiddenEffects.begin(),
+                                hiddenEffects.end(),
+                                &VisibleEffectsList::isInternal),
+            hiddenEffects.end());
     m_pHiddenEffectsModel->setList(hiddenEffects);
     updateHideUnhideButtons();
 

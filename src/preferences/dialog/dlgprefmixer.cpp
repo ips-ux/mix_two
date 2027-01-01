@@ -1,5 +1,8 @@
 #include "preferences/dialog/dlgprefmixer.h"
 
+#include <algorithm>
+
+#include "effects/visibleeffectslist.h"
 #include <QButtonGroup>
 #include <QPainterPath>
 #include <QStandardItemModel>
@@ -1394,6 +1397,11 @@ void DlgPrefMixer::slotMainEQToDefault() {
 const QList<EffectManifestPointer> DlgPrefMixer::getDeckEqManifests() const {
     QList<EffectManifestPointer> allManifests =
             m_pBackendManager->getManifests();
+    // Mix Two: effects that Mix Two loads by itself are not offered.
+    allManifests.erase(std::remove_if(allManifests.begin(),
+                               allManifests.end(),
+                               &VisibleEffectsList::isInternal),
+            allManifests.end());
     auto nonEqsStartIt = std::stable_partition(allManifests.begin(),
             allManifests.end(),
             [](const auto& pManifest) { return isMixingEQ(pManifest.data()); });

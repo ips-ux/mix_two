@@ -102,12 +102,21 @@ void VisibleEffectsList::readEffectsXml(
         }
     }
     for (const EffectManifestPointer& pManifest : std::as_const(visibleEffects)) {
-        if (!ordered.contains(pManifest)) {
+        if (!ordered.contains(pManifest) && !isInternal(pManifest)) {
             ordered.append(pManifest);
         }
     }
     setList(ordered);
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// static
+bool VisibleEffectsList::isInternal(const EffectManifestPointer& pManifest) {
+    // Mix Two: effects that Mix Two loads by itself (the Pad FX host) are
+    // never offered to the DJ.
+    return pManifest && pManifest->id().startsWith(QStringLiteral("org.mixtwo.internal."));
+}
+// End of AI-generated text.
 
 QList<EffectManifestPointer> VisibleEffectsList::readEffectsList(
         const QDomDocument& doc,
