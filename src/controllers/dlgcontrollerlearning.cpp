@@ -495,7 +495,7 @@ void DlgControllerLearning::loadControl(const ConfigKey& key,
 void DlgControllerLearning::controlPicked(const ConfigKey& control) {
     if (!ControlObject::exists(control)) {
         QMessageBox msg(QMessageBox::Warning,
-                VersionStore::applicationName(),
+                VersionStore::displayName(),
                 tr("The selected control does not exist.<br>"
                    "This likely a bug. Please report it on the Mixxx bug "
                    "tracker.<br>"
@@ -521,7 +521,7 @@ void DlgControllerLearning::controlClicked(const ConfigKey& controlKey) {
                    << controlKey.group << " " << controlKey.item;
         QMessageBox::warning(
                 this,
-                VersionStore::applicationName(),
+                VersionStore::displayName(),
                 tr("The control you clicked in Mixxx is not learnable.\n"
                    "This could be because you are either using an old skin"
                    " and this control is no longer supported, "

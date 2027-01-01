@@ -4,12 +4,15 @@ IDI_ICON1               ICON    DISCARDABLE     "res/images/icons/ic_mixxx.ico"
 
 #include "mixxx.rc.include"
 
-#define VER_PRODUCTNAME_STR         "Mixxx\0"
-#define VER_FILEDESCRIPTION_STR     "Mixxx digital DJ software"
-#define VER_COMPANYNAME_STR         "The Mixxx Development Team"
+// Mix Two: the names of the program. Mix Two is a modified version of Mixxx.
+#define VER_PRODUCTNAME_STR         "Mix Two\0"
+#define VER_FILEDESCRIPTION_STR     "Mix Two digital DJ software (based on Mixxx)"
+#define VER_COMPANYNAME_STR         "ips-ux"
 // \xA9 for (c) symbol. The Microsoft Resource Compiler compiler assumes Latin-1 strings
-#define VER_LEGALCOPYRIGHT_STR      "\xA9 2001-" CUR_YEAR " Mixxx Development Team\0"
-#define VER_ORIGINALFILENAME_STR    "Mixxx.exe"
+// Mix Two: one literal; rc.exe keeps only the first of adjacent strings
+// (the upstream text showed "(c) 2001-" and nothing more).
+#define VER_LEGALCOPYRIGHT_STR      "\xA9 2001-2026 Mixxx Development Team; \xA9 2026 ips-ux\0"
+#define VER_ORIGINALFILENAME_STR    "mixtwo.exe"
 
 #if defined(AMD64) || defined(INTEL64) || defined(EM64T) || defined(x86_64)
     #define BITS                    " x64"

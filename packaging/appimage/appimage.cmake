@@ -16,7 +16,7 @@ file(
 string(
   REGEX REPLACE
   "\nExec=[^\n]*"
-  "\nExec=mixxx"
+  "\nExec=${MIXTWO_EXE_NAME}"
   MIXXX_APPIMAGE_DESKTOP_CONTENT
   "${MIXXX_APPIMAGE_DESKTOP_CONTENT}"
 )

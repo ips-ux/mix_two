@@ -116,7 +116,7 @@ CALL "%MIXTWO_BUILDTOOLS%\VC\Auxiliary\Build\vcvars64.bat" >NUL 2>&1 || GOTO :RU
 "%NINJA%" -C "%BUILD_DIR%"
 IF ERRORLEVEL 1 GOTO :RUN_BUILD_FAILED
 :RUN_START
-IF NOT EXIST "%BUILD_DIR%\mixxx.exe" GOTO :RUN_NOT_BUILT
+IF NOT EXIST "%BUILD_DIR%\mixtwo.exe" GOTO :RUN_NOT_BUILT
 REM Keep Mix Two away from an installed Mixxx's profile in %%LOCALAPPDATA%%\Mixxx.
 IF NOT EXIST "%MIXTWO_PROFILE%" MKDIR "%MIXTWO_PROFILE%"
 SET PATH=%DEPS%\bin;%DEPS%\Qt6\bin;%PATH%
@@ -124,7 +124,7 @@ SET QT_PLUGIN_PATH=%DEPS%\Qt6\plugins
 SET QML_IMPORT_PATH=%DEPS%\Qt6\qml
 SET QML2_IMPORT_PATH=%DEPS%\Qt6\qml
 ECHO Profile: %MIXTWO_PROFILE%
-"%BUILD_DIR%\mixxx.exe" --settings-path "%MIXTWO_PROFILE%" %RUN_ARGS%
+"%BUILD_DIR%\mixtwo.exe" --settings-path "%MIXTWO_PROFILE%" %RUN_ARGS%
 IF ERRORLEVEL 1 GOTO :RUN_FAILED
 EXIT /B 0
 
@@ -140,7 +140,7 @@ IF DEFINED DOUBLECLICK PAUSE
 EXIT /B 1
 
 :RUN_NOT_BUILT
-ECHO mixxx.exe not found. Build it first: %~nx0 build mixxx
+ECHO mixtwo.exe not found. Build it first: %~nx0 build mixxx
 IF DEFINED DOUBLECLICK PAUSE
 EXIT /B 1
 

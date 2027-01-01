@@ -107,15 +107,15 @@ do_run() {
         echo 'Building Mix Two. Use "run --nobuild" to start the current build instead.'
         do_build
     fi
-    if [ "${DRY_RUN}" -eq 0 ] && [ ! -x "${BUILD_DIR}/mixxx" ]; then
-        echo "mixxx not found. Build it first: $(basename "$0") build mixxx" >&2
+    if [ "${DRY_RUN}" -eq 0 ] && [ ! -x "${BUILD_DIR}/mixtwo" ]; then
+        echo "mixtwo not found. Build it first: $(basename "$0") build mixxx" >&2
         return 1
     fi
     # Keep Mix Two away from the profile of an installed Mixxx in ~/.mixxx.
     run_cmd mkdir -p "${MIXTWO_PROFILE}"
     echo "Profile: ${MIXTWO_PROFILE}"
     # With "set -u", an empty array needs the ${args[@]+...} form in old bash.
-    run_cmd "${BUILD_DIR}/mixxx" --settings-path "${MIXTWO_PROFILE}" ${args[@]+"${args[@]}"}
+    run_cmd "${BUILD_DIR}/mixtwo" --settings-path "${MIXTWO_PROFILE}" ${args[@]+"${args[@]}"}
 }
 
 COMMAND="${1:-run}"

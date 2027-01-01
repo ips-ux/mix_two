@@ -65,10 +65,6 @@ constexpr const char* kStreamICQ = "StreamICQ";
 constexpr const char* kStreamPublic = "StreamPublic";
 constexpr const char* kStreamWebsite = "StreamWebsite";
 
-#ifdef __QTKEYCHAIN__
-constexpr const char* kKeychainPrefix = "Mixxx - ";
-#endif
-
 constexpr int kDefaultBitrate = 128;
 constexpr int kDefaultChannels = 2;
 constexpr bool kDefaultEnableMetadata = false;
@@ -529,7 +525,8 @@ bool BroadcastProfile::setSecurePassword(const QString& login, const QString& pa
         qWarning() << "BroadcastProfile::setSecurePassword: password contains invalid characters!";
     }
 #ifdef __QTKEYCHAIN__
-    QString serviceName = QString(kKeychainPrefix) + getProfileName();
+    // Mix Two: write only the new entry; an old "Mixxx - " entry stays.
+    const QString serviceName = keychainServiceName(getProfileName());
 
     WritePasswordJob writeJob(serviceName);
     writeJob.setAutoDelete(false);
@@ -560,20 +557,29 @@ bool BroadcastProfile::setSecurePassword(const QString& login, const QString& pa
 
 QString BroadcastProfile::getSecurePassword(const QString& login) {
 #ifdef __QTKEYCHAIN__
-    QString serviceName = QString(kKeychainPrefix) + getProfileName();
+    // Mix Two: read "Mix Two - <profile>", then the entry that Mixxx saved.
+    QString lastError;
+    const auto read = [&login, &lastError](const QString& serviceName) -> std::optional<QString> {
+        ReadPasswordJob readJob(serviceName);
+        readJob.setAutoDelete(false);
+        readJob.setKey(login);
 
-    ReadPasswordJob readJob(serviceName);
-    readJob.setAutoDelete(false);
-    readJob.setKey(login);
+        QEventLoop loop;
+        readJob.connect(&readJob, &ReadPasswordJob::finished, &loop, &QEventLoop::quit);
+        readJob.start();
+        loop.exec();
 
-    QEventLoop loop;
-    readJob.connect(&readJob, &ReadPasswordJob::finished, &loop, &QEventLoop::quit);
-    readJob.start();
-    loop.exec();
+        if (readJob.error() == Error::NoError) {
+            return readJob.textData();
+        }
+        lastError = readJob.errorString();
+        return std::nullopt;
+    };
+    const std::optional<QString> found = readKeychainPassword(getProfileName(), read);
 
-    if (readJob.error() == Error::NoError) {
+    if (found.has_value()) {
         kLogger.debug() << "getSecureValue: read successful";
-        const QString password = readJob.textData();
+        const QString& password = *found;
         if (!validPassword(password)) {
             // Don't alter the password. user will get notified when trying to connect
             // and when entering invalid characters in the preferences
@@ -583,15 +589,37 @@ QString BroadcastProfile::getSecurePassword(const QString& login) {
         return password;
     } else {
         kLogger.warning() << "getSecureValue: read job failed with error:"
-                        << readJob.errorString();
+                        << lastError;
         errorDialog(tr("Secure password retrieval unsuccessful: keychain access failed."),
-                        readJob.errorString());
+                        lastError);
     }
 #else
     Q_UNUSED(login);
 #endif
     return QString();
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// static
+QString BroadcastProfile::keychainServiceName(const QString& profileName) {
+    return QStringLiteral("Mix Two - ") + profileName;
+}
+
+// static
+QString BroadcastProfile::legacyKeychainServiceName(const QString& profileName) {
+    return QStringLiteral("Mixxx - ") + profileName;
+}
+
+// static
+std::optional<QString> BroadcastProfile::readKeychainPassword(const QString& profileName,
+        const std::function<std::optional<QString>(const QString& serviceName)>& read) {
+    std::optional<QString> password = read(keychainServiceName(profileName));
+    if (!password.has_value()) {
+        password = read(legacyKeychainServiceName(profileName));
+    }
+    return password;
+}
+// End of AI-generated text.
 
 void BroadcastProfile::errorDialog(const QString& text, const QString& detailedError) {
     ErrorDialogProperties* props = ErrorDialogHandler::instance()->newDialogProperties();

@@ -3,6 +3,8 @@
 #include <QSharedPointer>
 #include <QObject>
 #include <QString>
+#include <functional>
+#include <optional>
 
 class BroadcastProfile;
 class QDomElement;
@@ -34,6 +36,17 @@ class BroadcastProfile : public QObject {
     bool validPassword();
     // static so they're accessible for BroadcastProfileTest
     static bool validPassword(const QString& password);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: keychain entries are "Mix Two - <profile>". Passwords that
+    // Mixxx saved are "Mixxx - <profile>": they are read when no new entry
+    // exists, never written and never deleted.
+    static QString keychainServiceName(const QString& profileName);
+    static QString legacyKeychainServiceName(const QString& profileName);
+    /// Reads the new entry, then the old one. `read` returns the password
+    /// of a service name, or nothing if that entry does not exist.
+    static std::optional<QString> readKeychainPassword(const QString& profileName,
+            const std::function<std::optional<QString>(const QString& serviceName)>& read);
+    // End of AI-generated text.
     static QString stripForbiddenChars(const QString& str);
     static QString removeControlCharacters(
             const QString& str,

@@ -25,7 +25,7 @@ DlgAbout::DlgAbout()
                     : QString(MIXXX_LOGO_PATH));
     // End of AI-generated text.
 
-    version_label->setText(VersionStore::applicationName() +
+    version_label->setText(VersionStore::displayName() +
             QStringLiteral(" ") + VersionStore::version());
     git_version_label->setText(VersionStore::gitVersion());
     qt_version_label->setText(VersionStore::qtVersion());

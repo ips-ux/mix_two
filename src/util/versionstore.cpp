@@ -80,6 +80,13 @@ QString VersionStore::applicationName() {
     return kMixxx;
 }
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// static
+QString VersionStore::displayName() {
+    return QStringLiteral("Mix Two");
+}
+// End of AI-generated text.
+
 // MSVC doesn't properly evaluate #if in macro arguments (such as QStringLiteral)
 // So I work around that using these #defines.
 // static

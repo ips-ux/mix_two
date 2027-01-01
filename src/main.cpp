@@ -246,6 +246,9 @@ int main(int argc, char * argv[]) {
     // organization name blank.
     //QCoreApplication::setOrganizationName("Mixxx");
 
+    // Mix Two: the Qt application name stays "Mixxx". Qt makes the settings
+    // folder from it (%LOCALAPPDATA%\Mixxx); the shown name is
+    // VersionStore::displayName().
     QCoreApplication::setApplicationName(VersionStore::applicationName());
     QCoreApplication::setApplicationVersion(VersionStore::version());
 

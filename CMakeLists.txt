@@ -547,6 +547,16 @@ elseif(APPLE)
 endif()
 
 project(mixxx VERSION 2.7.0 LANGUAGES C CXX)
+# AI-generated (Claude Code). Start of AI-generated text.
+# Mix Two: the names of the app and its packages. The CMake project and the
+# targets stay "mixxx" (upstream merges). The internal version stays 2.7.x.
+set(MIXTWO_DISPLAY_NAME "Mix Two")
+set(MIXTWO_EXE_NAME "mixtwo")
+set(MIXTWO_PACKAGE_NAME "mix-two")
+set(MIXTWO_APP_ID "io.github.ips_ux.MixTwo")
+set(MIXTWO_VENDOR "ips-ux")
+set(MIXTWO_URL "https://github.com/ips-ux/mix_two")
+# End of AI-generated text.
 # Work around missing version suffixes support https://gitlab.kitware.com/cmake/cmake/-/issues/16716
 set(MIXXX_VERSION_PRERELEASE "alpha") # set to "alpha" "beta" or ""
 
@@ -2636,6 +2646,12 @@ else()
   add_executable(mixxx WIN32 src/main.cpp)
 endif()
 
+# Mix Two: the program file is mixtwo.exe (Windows) and mixtwo (Linux). The
+# target keeps its name "mixxx".
+if(NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
+  set_target_properties(mixxx PROPERTIES OUTPUT_NAME "${MIXTWO_EXE_NAME}")
+endif()
+
 if(NOT QML)
   target_sources(
     mixxx-lib
@@ -3151,6 +3167,7 @@ if(BUILD_TESTING)
     src/test/vinylramp_test.cpp
     src/test/keylockquality_test.cpp
     src/test/dlgprefdeckvinyl_test.cpp
+    src/test/mixtwoidentity_test.cpp
     src/test/platterrender_test.cpp
     src/test/queuedlist_test.cpp
     src/test/legacyextpdb_test.cpp
@@ -5863,13 +5880,13 @@ set(
   "${CMAKE_CURRENT_SOURCE_DIR}/packaging/CPackPackageDescription.txt"
 )
 set(CPACK_PACKAGE_INSTALL_DIRECTORY "Mixxx")
-set(CPACK_PACKAGE_EXECUTABLES "mixxx;Mixxx")
+set(CPACK_PACKAGE_EXECUTABLES "${MIXTWO_EXE_NAME};${MIXTWO_DISPLAY_NAME}")
 set(CPACK_PACKAGE_ICON "${CMAKE_SOURCE_DIR}/res/images/mixxx_install_logo.bmp")
 set(CPACK_PACKAGE_HOMEPAGE_URL "https://www.mixxx.org/")
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
 set(CPACK_RESOURCE_FILE_README "${CMAKE_CURRENT_SOURCE_DIR}/README.md")
 set(CPACK_STRIP_FILES ON)
-set(CPACK_CREATE_DESKTOP_LINKS "mixxx")
+set(CPACK_CREATE_DESKTOP_LINKS "${MIXTWO_EXE_NAME}")
 set(CPACK_MIXXX_VERSION "${MIXXX_VERSION}")
 # Save GIT values just in case they have been set manual via cmake
 set(CPACK_GIT_DESCRIBE "${GIT_DESCRIBE}")

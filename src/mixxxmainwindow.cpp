@@ -871,7 +871,7 @@ QDialog::DialogCode MixxxMainWindow::noOutputDlg(bool* continueClicked) {
 }
 
 void MixxxMainWindow::slotUpdateWindowTitle(TrackPointer pTrack) {
-    QString appTitle = VersionStore::applicationName();
+    QString appTitle = VersionStore::displayName();
     QString filePath;
 
     // If we have a track, use getInfo() to format a summary string and prepend
@@ -1144,7 +1144,7 @@ void MixxxMainWindow::slotFileLoadSongPlayer(int deck) {
 
     if (ControlObject::get(ConfigKey(group, "play")) > 0.0) {
         int ret = QMessageBox::warning(this,
-                VersionStore::applicationName(),
+                VersionStore::displayName(),
                 deckWarningMessage + "\n" + areYouSure,
                 QMessageBox::Yes | QMessageBox::No,
                 QMessageBox::No);
@@ -1237,7 +1237,7 @@ void MixxxMainWindow::slotNoVinylControlInputConfigured() {
     if (!m_noVinylInputDialog) {
         m_noVinylInputDialog = make_parented<QMessageBox>(
                 QMessageBox::Warning,
-                VersionStore::applicationName(),
+                VersionStore::displayName(),
                 tr("There is no input device selected for this vinyl control.\n"
                    "Please select an input device in the sound hardware preferences first."),
                 QMessageBox::Ok | QMessageBox::Cancel,
@@ -1264,7 +1264,7 @@ void MixxxMainWindow::slotNoDeckPassthroughInputConfigured() {
     if (!m_noPassthroughInputDialog) {
         m_noPassthroughInputDialog = make_parented<QMessageBox>(
                 QMessageBox::Warning,
-                VersionStore::applicationName(),
+                VersionStore::displayName(),
                 tr("There is no input device selected for this passthrough control.\n"
                    "Please select an input device in the sound hardware preferences first."),
                 QMessageBox::Ok | QMessageBox::Cancel,
@@ -1291,7 +1291,7 @@ void MixxxMainWindow::slotNoMicrophoneInputConfigured() {
     if (!m_noMicInputDialog) {
         m_noMicInputDialog = make_parented<QMessageBox>(
                 QMessageBox::Warning,
-                VersionStore::applicationName(),
+                VersionStore::displayName(),
                 tr("There is no input device selected for this microphone.\n"
                    "Do you want to select an input device?"),
                 QMessageBox::Ok | QMessageBox::Cancel,
@@ -1318,7 +1318,7 @@ void MixxxMainWindow::slotNoAuxiliaryInputConfigured() {
     if (!m_noAuxInputDialog) {
         m_noAuxInputDialog = make_parented<QMessageBox>(
                 QMessageBox::Warning,
-                VersionStore::applicationName(),
+                VersionStore::displayName(),
                 tr("There is no input device selected for this auxiliary.\n"
                    "Do you want to select an input device?"),
                 QMessageBox::Ok | QMessageBox::Cancel,

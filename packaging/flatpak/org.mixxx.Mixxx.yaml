@@ -2,7 +2,7 @@ app-id: org.mixxx.Mixxx
 runtime: org.kde.Platform
 runtime-version: "6.10"
 sdk: org.kde.Sdk
-command: mixxx
+command: mixtwo
 rename-icon: mixxx
 finish-args:
   - --socket=wayland
@@ -83,8 +83,8 @@ modules:
       - /share/icons/hicolor/scalable/apps/mixxx_ios.svg
       - /share/icons/hicolor/scalable/apps/mixxx_macos.svg
     post-install:
-      - desktop-file-edit --set-key="Exec" --set-value="mixxx %U" ${FLATPAK_DEST}/share/applications/org.mixxx.Mixxx.desktop
-      - mv ${FLATPAK_DEST}/bin/mixxx ${FLATPAK_DEST}/bin/mixxx.bin
-      - install -Dm755 mixxx.sh ${FLATPAK_DEST}/bin/mixxx
+      - desktop-file-edit --set-key="Exec" --set-value="mixtwo %U" ${FLATPAK_DEST}/share/applications/org.mixxx.Mixxx.desktop
+      - mv ${FLATPAK_DEST}/bin/mixtwo ${FLATPAK_DEST}/bin/mixxx.bin
+      - install -Dm755 mixxx.sh ${FLATPAK_DEST}/bin/mixtwo
       - install -Dm644 ./res/linux/org.mixxx.Mixxx.metainfo.xml /app/share/metainfo/org.mixxx.Mixxx.metainfo.xml
       - install -d /app/extensions/Plugins

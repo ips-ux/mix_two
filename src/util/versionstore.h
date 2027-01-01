@@ -19,6 +19,13 @@ QString versionSuffix();
 
 /// Returns the application name. (e.g. "Mixxx")
 QString applicationName();
+// AI-generated (Claude Code). Start of AI-generated text.
+// Mix Two: the name that the user sees (window title, dialogs, About box).
+// applicationName() stays "Mixxx": it is the Qt application name, and Qt
+// makes the settings folder from it. Do not change it before the owner
+// decides where Mix Two keeps its settings.
+QString displayName();
+// End of AI-generated text.
 
 /// Returns the last change date
 QDateTime date();
