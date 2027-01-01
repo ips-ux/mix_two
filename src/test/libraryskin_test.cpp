@@ -256,7 +256,7 @@ TEST_P(LibrarySkinTest, TheExportDialogUnderTheMainWindowSheetHasTheDarkFrameAnd
 // frame and title colours from its own colours.
 TEST_P(LibrarySkinTest, TheExportDialogGroupBoxesTakeTheColoursOfTheDialog) {
     QString sheet = m_skin.styleSheet();
-    sheet.remove(QRegularExpression(QStringLiteral("[^{}]*QGroupBox[^{}]*\{[^}]*\}")));
+    sheet.remove(QRegularExpression(QStringLiteral("[^{}]*QGroupBox[^{}]*\\{[^}]*\\}")));
     ASSERT_FALSE(sheet.contains(QStringLiteral("QGroupBox")));
     ASSERT_TRUE(sheet.contains(QStringLiteral("#DlgDeviceExport")));
     m_skin.setStyleSheet(sheet);

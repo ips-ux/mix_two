@@ -139,6 +139,15 @@ RateControl::RateControl(const QString& group, UserSettingsPointer pConfig)
                   ConfigKey(group, QStringLiteral("rate_physical")))),
           m_pRateRangeNext(std::make_unique<ControlPushButton>(
                   ConfigKey(group, QStringLiteral("rate_range_next")))),
+          m_pTempoSliderBpm(std::make_unique<ControlObject>(
+                  ConfigKey(group, QStringLiteral("tempo_slider_bpm")))),
+          m_pTempoSliderMatched(std::make_unique<ControlObject>(
+                  ConfigKey(group, QStringLiteral("tempo_slider_matched")),
+                  true,
+                  false,
+                  false,
+                  1.0)),
+          m_ratePhysicalKnown(false),
           m_pPlatterTouch(std::make_unique<ControlPushButton>(
                   ConfigKey(group, QStringLiteral("platter_touch")))),
           m_pPlatterTurn(std::make_unique<ControlObject>(
@@ -174,15 +183,6 @@ RateControl::RateControl(const QString& group, UserSettingsPointer pConfig)
           m_platterTurned(0.0),
           m_platterDeadTurn(0.0),
           m_platterSinceTouch(0.0),
-          m_pTempoSliderBpm(std::make_unique<ControlObject>(
-                  ConfigKey(group, QStringLiteral("tempo_slider_bpm")))),
-          m_pTempoSliderMatched(std::make_unique<ControlObject>(
-                  ConfigKey(group, QStringLiteral("tempo_slider_matched")),
-                  true,
-                  false,
-                  false,
-                  1.0)),
-          m_ratePhysicalKnown(false),
           // Temporary rate-change buttons
           m_pButtonRateTempDown(std::make_unique<ControlPushButton>(
                   ConfigKey(group, QStringLiteral("rate_temp_down")))),

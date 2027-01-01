@@ -189,7 +189,8 @@ jobs:
           -DMIXTWO_ALLOW_PACKAGE=${{ inputs.allow_package && 'ON' || 'OFF' }}
 
       - name: "Build"
-        run: cmake --build build --parallel
+        # -k 0: go on after an error, so that one run shows all the errors.
+        run: cmake --build build --parallel -- -k 0
 
       - name: "Test"
         run: ctest --timeout 90

@@ -5,6 +5,7 @@
 #include "widget/wwidget.h"
 
 class ControlProxy;
+class SkinContext;
 
 /// Mix Two: the BEAT fraction of a Beat FX slot, shown as "◀  1/2  ▶".
 /// The arrows step the slot's first parameter (the Mix Two BEAT FX put

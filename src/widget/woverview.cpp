@@ -1013,7 +1013,7 @@ void WOverview::drawSlipLines(QPainter* pPainter) {
         return;
     }
     const int slipPos = mixxx::overviewSlipLinePixel(
-            m_pSlipPositionControl->get(), m_maxPixelPos);
+            m_pSlipPositionControl->get(), static_cast<int>(m_maxPixelPos));
     if (slipPos < 0) {
         return;
     }

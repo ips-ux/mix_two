@@ -24,6 +24,7 @@
 #include "effects/backends/builtin/colorfxcommon.h"
 #include "effects/backends/effectprocessor.h"
 #include "engine/engine.h"
+#include "util/defs.h"
 #include "util/samplebuffer.h"
 
 class MixxxPlateX2;

@@ -15,6 +15,7 @@
 #include "effects/backends/builtin/colorfxfiltereffect.h"
 #include "engine/effects/engineeffectparameter.h"
 #include "engine/engine.h"
+#include "util/defs.h"
 #include "util/sample.h"
 
 namespace {

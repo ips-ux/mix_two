@@ -64,7 +64,7 @@ class NamedStatement {
             : m_pDb(pDb),
               m_pStmt(prepare(pDb, sql)) {
         if (!m_pStmt) {
-            m_error = sqliteMessage(pDb);
+            fail();
         }
     }
 
@@ -101,7 +101,7 @@ class NamedStatement {
 
     /// Runs the statement up to the next row.
     Result step() {
-        if (m_error) {
+        if (m_failed) {
             return Result::Error;
         }
         const int rc = sqlite3_step(m_pStmt.get());
@@ -111,7 +111,7 @@ class NamedStatement {
         if (rc == SQLITE_DONE) {
             return Result::Done;
         }
-        m_error = sqliteMessage(m_pDb);
+        fail();
         return Result::Error;
     }
 
@@ -145,7 +145,7 @@ class NamedStatement {
 
     /// The first error, or an empty string.
     QString error() const {
-        return m_error.value_or(QString());
+        return m_error;
     }
 
   private:
@@ -155,14 +155,21 @@ class NamedStatement {
     }
 
     void keepError(int rc) {
-        if (rc != SQLITE_OK && !m_error) {
-            m_error = sqliteMessage(m_pDb);
+        if (rc != SQLITE_OK && !m_failed) {
+            fail();
         }
+    }
+
+    void fail() {
+        m_failed = true;
+        m_error = sqliteMessage(m_pDb);
     }
 
     sqlite3* const m_pDb;
     const StatementPtr m_pStmt;
-    std::optional<QString> m_error;
+    // Not a std::optional<QString>: GCC 13 reports that one as uninitialized.
+    bool m_failed = false;
+    QString m_error;
 };
 
 /// Makes all changes between the constructor and release() one commit. If the

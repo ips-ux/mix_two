@@ -1092,9 +1092,9 @@ DeviceLibraryPlusExporter::Target DeviceLibraryPlusExporter::targetOf(const QStr
     if (ownStickPath) {
         if (ownRow && dlpPathKey(ownRow->path) == dlpPathKey(*ownStickPath)) {
             // The same file; keep the letter case of the row.
-            return Target{ownRow->path, false};
+            return Target{ownRow->path, false, std::nullopt, std::nullopt};
         }
-        return Target{*ownStickPath, false};
+        return Target{*ownStickPath, false, std::nullopt, std::nullopt};
     }
     const qint64 size = QFileInfo(location).size();
     Target result;
@@ -1103,13 +1103,13 @@ DeviceLibraryPlusExporter::Target DeviceLibraryPlusExporter::targetOf(const QStr
     if (ownRow && !ownRow->path.isEmpty()) {
         const QFileInfo onStick(absolutePath(ownRow->path));
         if (!isTaken(onStick)) {
-            return Target{ownRow->path, true};
+            return Target{ownRow->path, true, std::nullopt, std::nullopt};
         }
         if (!isContentsPath(ownRow->path) ||
                 (onStick.isFile() && !onStick.isSymLink() && onStick.size() == size)) {
             // The same size: the same file. A file outside /Contents is the
             // DJ's own file; the export never copies over it.
-            return Target{ownRow->path, false};
+            return Target{ownRow->path, false, std::nullopt, std::nullopt};
         }
         // Ruling R18: the copy in /Contents is not the file of the track now.
         // The new copy gets a new name below; the old one stays until the
