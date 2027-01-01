@@ -1584,6 +1584,14 @@ PioneerDDJ800.setPadLed = function(deck, mode, pad, on) {
     const midino = mode * 0x10 + pad;
     PioneerDDJ800.setLed(status, midino, on);
     PioneerDDJ800.setLed(status + 1, midino, on);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Outside hot cue mode, page 2 of the pads sends the note + 8 and the
+    // script folds it onto pads 1-8 (initPads): light that note too.
+    if (mode !== PioneerDDJ800.PAD_MODE.hotCue) {
+        PioneerDDJ800.setLed(status, midino + 8, on);
+        PioneerDDJ800.setLed(status + 1, midino + 8, on);
+    }
+    // End of AI-generated text.
 };
 
 PioneerDDJ800.refreshPads = function(deck, mode) {

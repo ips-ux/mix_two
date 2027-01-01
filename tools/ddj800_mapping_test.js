@@ -1172,6 +1172,48 @@ check("instant double checks leave both sides at 0", values["[Skin],left_deck_al
 }
 // End of AI-generated text.
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// Pad LEDs for both PAGE notes: outside hot cue mode the script folds page 2
+// (pad note + 8) onto pads 1-8, so the LED goes to both notes.
+{
+    const on = (from, status, midino) => {
+        const m = leds.slice(from).filter(x => x[0] === status && x[1] === midino).pop();
+        return !!m && m[2] === P.LED_ON;
+    };
+    const both = (from, midino) => [0x97, 0x98].every(st => on(from, st, midino) && on(from, st, midino + 8));
+    values["[Channel1],beatloop_size"] = 0;
+    values["[Channel1],loop_enabled"] = 0;
+    send(0x90, 0x6D, 0x7F); // deck 1 to BEAT LOOP mode
+    let l = leds.length;
+    engine.setValue("[Channel1]", "beatloop_size", P.beatLoopSizes[4] * P.decks[0].beatLoopScale);
+    engine.setValue("[Channel1]", "loop_enabled", 1);
+    check("pad LEDs: beat loop pad 5 on notes 0x64 and 0x6C", both(l, 0x64));
+    check("pad LEDs: beat loop pad 1 off on notes 0x60 and 0x68",
+            leds.slice(l).some(x => x[0] === 0x97 && x[1] === 0x68 && x[2] === P.LED_OFF));
+    engine.setValue("[Channel1]", "loop_enabled", 0);
+    send(0x90, 0x1E, 0x7F); // deck 1 to PAD FX1 (roll) mode
+    l = leds.length;
+    send(0x97, 0x12, 0x7F);
+    check("pad LEDs: roll pad 3 held -> notes 0x12 and 0x1A on", both(l, 0x12));
+    l = leds.length;
+    send(0x97, 0x12, 0x00);
+    check("pad LEDs: roll pad 3 released -> notes 0x12 and 0x1A off",
+            [0x12, 0x1A].every(no => leds.slice(l).some(x => x[0] === 0x97 && x[1] === no && x[2] === P.LED_OFF)));
+    l = leds.length;
+    send(0x90, 0x20, 0x7F); // deck 1 to BEAT JUMP mode
+    const jumpNotes = [];
+    for (let no = 0x20; no <= 0x2F; no++) {
+        jumpNotes.push(no);
+    }
+    check("pad LEDs: beat jump lights all 16 notes 0x20-0x2F", jumpNotes.every(no => on(l, 0x97, no)));
+    l = leds.length;
+    send(0x90, 0x1B, 0x7F); // deck 1 to HOT CUE mode
+    check("pad LEDs: hot cue mode sends only notes 0x00-0x0F",
+            leds.slice(l).filter(x => x[0] === 0x97 || x[0] === 0x98).every(x => x[1] <= 0x0F)
+            && leds.slice(l).some(x => x[0] === 0x97 && x[1] === 0x0F));
+}
+// End of AI-generated text.
+
 // Every bound handler runs without throwing (press and release).
 let thrown = 0;
 for (const k of Object.keys(handlers)) {
