@@ -1,0 +1,229 @@
+# AI-generated (Claude Code). Start of AI-generated text.
+# Mix Two: build, test and (only when asked) package Mix Two on the fork.
+#
+# - Runs only when started by hand (workflow_dispatch). Nothing runs on push.
+# - Uses no secrets, signs nothing and publishes nothing: packages are kept as
+#   workflow artifacts for 7 days. No release is made.
+# - Packaging is blocked (MIXTWO_ALLOW_PACKAGE, packaging/CPackConfig.cmake)
+#   until the owner decides where Mix Two keeps its settings. Set the input
+#   "allow_package" only for a package that stays with the owner.
+# - Windows: the FFmpeg of the build environment needs fdk-aac.dll, and a
+#   Mix Two package must not contain fdk-aac. The Windows package steps stop at
+#   that check (packaging/CPackMixTwoChecks.cmake) until the build environment
+#   has an FFmpeg without fdk-aac.
+name: Mix Two package
+
+on:
+  workflow_dispatch:
+    inputs:
+      allow_package:
+        description: "Make packages (only after the settings folder decision; not for other people)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  linux-deb:
+    name: Ubuntu 24.04 .deb
+    runs-on: ubuntu-24.04
+    env:
+      BUILDENV_BASEPATH: /home/runner/buildenv
+    steps:
+      - name: "Check out repository"
+        uses: actions/checkout@v7
+        with:
+          # The package version counts all commits.
+          fetch-depth: 0
+
+      - name: "Set up build environment"
+        run: tools/debian_buildenv.sh setup
+
+      - name: "Install packaging and check tools"
+        run: >-
+          sudo apt-get install -y --no-install-recommends
+          debhelper devscripts docbook-to-man markdown
+          desktop-file-utils appstream
+
+      - name: "Check the desktop and AppStream files"
+        run: |
+          desktop-file-validate res/linux/io.github.ips_ux.MixTwo.desktop
+          appstreamcli validate --no-net res/linux/io.github.ips_ux.MixTwo.metainfo.xml
+
+      - name: "Configure"
+        run: >-
+          cmake -S . -B build
+          -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          -DWARNINGS_FATAL=ON
+          -DDEBUG_ASSERTIONS_FATAL=OFF
+          -DQT6=ON
+          -DQML=ON
+          -DBULK=ON
+          -DFFMPEG=ON
+          -DLOCALECOMPARE=ON
+          -DMAD=ON
+          -DMODPLUG=ON
+          -DWAVPACK=ON
+          -DBATTERY=ON
+          -DBROADCAST=ON
+          -DHID=ON
+          -DKEYFINDER=OFF
+          -DLILV=ON
+          -DOPUS=ON
+          -DQTKEYCHAIN=ON
+          -DVINYLCONTROL=ON
+          -DINSTALL_USER_UDEV_RULES=OFF
+          -DMIXTWO_ALLOW_PACKAGE=${{ inputs.allow_package && 'ON' || 'OFF' }}
+
+      - name: "Build"
+        # make uses one core by default; a bare --parallel has no limit.
+        run: cmake --build build --parallel "$(nproc)"
+
+      - name: "Test"
+        run: ctest --timeout 90
+        working-directory: build
+        env:
+          GTEST_COLOR: 1
+          CTEST_PARALLEL_LEVEL: 3
+          CTEST_OUTPUT_ON_FAILURE: 1
+
+      - name: "Packaging is blocked"
+        if: ${{ !inputs.allow_package }}
+        run: echo "::notice::No package made. Packaging is blocked until the owner decides where Mix Two keeps its settings."
+
+      - name: "Package (.deb)"
+        if: ${{ inputs.allow_package }}
+        run: cpack -G DEB -V
+        working-directory: build
+
+      - name: "Check the package contents"
+        if: ${{ inputs.allow_package }}
+        run: |
+          dpkg-deb -I build/*.deb
+          dpkg-deb -c build/*.deb > contents.txt
+          # Outside /usr/share/mix-two, no path may be named like Mixxx's.
+          if grep -v '/usr/share/mix-two/' contents.txt | grep -E '(^|/)mixxx(/|\.|$)'; then
+            echo "::error::The package has a file that collides with a Mixxx package"
+            exit 1
+          fi
+          if grep -i 'fdk' contents.txt; then
+            echo "::error::The package contains fdk-aac"
+            exit 1
+          fi
+
+      - name: "Install next to the Ubuntu Mixxx package"
+        if: ${{ inputs.allow_package }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ./build/*.deb mixxx
+          dpkg -L mix-two | grep -E 'bin/mixtwo|share/mix-two/skins$|io.github.ips_ux.MixTwo'
+
+      - name: "Upload the .deb (artifact only)"
+        if: ${{ inputs.allow_package }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: mix-two-ubuntu-24.04-deb
+          path: build/*.deb
+          retention-days: 7
+          if-no-files-found: error
+
+  windows:
+    name: Windows x64 installer and zip
+    runs-on: windows-2025
+    env:
+      BUILDENV_BASEPATH: C:\buildenv
+    steps:
+      - name: "Check out repository"
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: "Set up cmake"
+        uses: jwlawson/actions-setup-cmake@v2.2
+        with:
+          # WiX Toolset >= 4 needs this CMake version.
+          cmake-version: "3.30.x"
+
+      - name: "Set up MSVC Developer Command Prompt"
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: "Set up build environment"
+        # With the cmd shell the ERRORLEVEL is checked
+        shell: cmd
+        run: tools/windows_buildenv.bat setup
+        env:
+          BUILDENV_RELEASE: TRUE
+
+      - name: "Configure"
+        env:
+          CC: cl
+          CXX: cl
+        run: >-
+          cmake -S . -B build
+          -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          -DCMAKE_PREFIX_PATH="${{ env.CMAKE_PREFIX_PATH }}"
+          -DVCPKG_TARGET_TRIPLET=x64-windows-release
+          -DWARNINGS_FATAL=ON
+          -DDEBUG_ASSERTIONS_FATAL=OFF
+          -DQT6=ON
+          -DQML=ON
+          -DBULK=ON
+          -DHSS1394=ON
+          -DLOCALECOMPARE=ON
+          -DMAD=ON
+          -DMEDIAFOUNDATION=ON
+          -DMODPLUG=ON
+          -DWAVPACK=ON
+          -DBATTERY=ON
+          -DBROADCAST=ON
+          -DHID=ON
+          -DKEYFINDER=OFF
+          -DLILV=ON
+          -DOPUS=ON
+          -DQTKEYCHAIN=ON
+          -DVINYLCONTROL=ON
+          -DMIXTWO_ALLOW_PACKAGE=${{ inputs.allow_package && 'ON' || 'OFF' }}
+
+      - name: "Build"
+        run: cmake --build build --parallel
+
+      - name: "Test"
+        run: ctest --timeout 90
+        working-directory: build
+        env:
+          GTEST_COLOR: 1
+          CTEST_PARALLEL_LEVEL: 3
+          CTEST_OUTPUT_ON_FAILURE: 1
+
+      - name: "Packaging is blocked"
+        if: ${{ !inputs.allow_package }}
+        run: echo "::notice::No package made. Packaging is blocked until the owner decides where Mix Two keeps its settings."
+
+      - name: "Install WiX Toolset"
+        if: ${{ inputs.allow_package }}
+        shell: pwsh
+        run: |
+          dotnet.exe tool install --global wix --version 6.0.2
+          wix extension add --global WixToolset.UI.wixext/6.0.2
+
+      - name: "Package (installer and zip, unsigned)"
+        if: ${{ inputs.allow_package }}
+        run: |
+          cpack -G WIX -V
+          cpack -G ZIP -V
+        working-directory: build
+
+      - name: "Upload the installer and the zip (artifacts only)"
+        if: ${{ inputs.allow_package }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: mix-two-windows-x64
+          path: |
+            build/*.msi
+            build/*.zip
+          retention-days: 7
+          if-no-files-found: error
+# End of AI-generated text.
