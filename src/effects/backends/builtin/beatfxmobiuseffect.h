@@ -8,6 +8,7 @@
 // and out at the top of a six-octave span.
 
 #include "effects/backends/builtin/beatfxcommon.h"
+#include "effects/backends/builtin/beatfxdsp.h"
 #include "util/class.h"
 
 class BeatFxMobiusState : public EffectState {

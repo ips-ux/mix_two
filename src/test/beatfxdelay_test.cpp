@@ -235,7 +235,9 @@ TEST(BeatFxDelayTest, PingPongTailContinuesWithSilentInputAndStaysInRange) {
     EXPECT_GT(tail, 0.05f);
     for (float sample : rig.m_out) {
         ASSERT_TRUE(std::isfinite(sample));
-        ASSERT_LE(std::abs(sample), 1.0f);
+        // The feedback bends softly above 1 (beatfx::softLimit), it does not
+        // clip at 1, so the repeats stay below the soft limit's ceiling of 2.
+        ASSERT_LE(std::abs(sample), 2.0f);
     }
     // It fades out in the end.
     float last = 0;

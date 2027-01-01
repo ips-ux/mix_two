@@ -65,14 +65,16 @@ void BeatFxMobiusEffect<Triangle>::processChannel(BeatFxMobiusState* pState,
             double pos = pState->sweep + static_cast<double>(v) / BeatFxMobiusState::kVoices;
             pos -= std::floor(pos);
             const double hz = kLowestHz * std::pow(2.0, pos * BeatFxMobiusState::kVoices);
-            double& ph = pState->osc[v];
-            ph += hz / sampleRate;
-            if (ph >= 1.0) {
-                ph -= 1.0;
-            }
+            const double& ph = pState->osc[v];
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // The phase moves first; the sawtooth reset is band-limited
+            // (PolyBLEP), so the wave aliases much less.
+            const double dt = hz / sampleRate;
+            pState->osc[v] = ph + dt >= 1.0 ? ph + dt - 1.0 : ph + dt;
             const CSAMPLE shape = Triangle
                     ? static_cast<CSAMPLE>(4.0 * std::abs(ph - 0.5) - 1.0)
-                    : static_cast<CSAMPLE>(2.0 * ph - 1.0);
+                    : static_cast<CSAMPLE>(2.0 * ph - 1.0 - beatfx::polyBlep(ph, dt));
+            // End of AI-generated text.
             // Raised-cosine window: silent at the span's ends.
             const CSAMPLE window = static_cast<CSAMPLE>(0.5 - 0.5 * std::cos(2.0 * M_PI * pos));
             wave += shape * window;
@@ -80,8 +82,12 @@ void BeatFxMobiusEffect<Triangle>::processChannel(BeatFxMobiusState* pState,
         pState->sweep += sweepStep;
         pState->sweep -= std::floor(pState->sweep);
         const CSAMPLE mixed = wave * kLevel * level.getNth(f);
-        pOutput[f * 2] = beatfx::clampSample(pInput[f * 2] + mixed);
-        pOutput[f * 2 + 1] = beatfx::clampSample(pInput[f * 2 + 1] + mixed);
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // No clip at 1: the engine has headroom above full scale, and a clip
+        // distorted loud music.
+        // End of AI-generated text.
+        pOutput[f * 2] = pInput[f * 2] + mixed;
+        pOutput[f * 2 + 1] = pInput[f * 2 + 1] + mixed;
     }
 
     // AI-generated (Claude Code). Start of AI-generated text.

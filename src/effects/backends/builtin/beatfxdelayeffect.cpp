@@ -148,8 +148,8 @@ void BeatFxPingPongEffect::processChannel(BeatFxPingPongState* pState,
         // The mono sum of the input goes into the left line, with the
         // right line's output fed back.
         const CSAMPLE mono = 0.5f * (pInput[f * 2] + pInput[f * 2 + 1]);
-        const CSAMPLE intoLeft = beatfx::clampSample(mono + rightOut * kFeedback);
-        const CSAMPLE intoRight = beatfx::clampSample(leftOut * kFeedback);
+        const CSAMPLE intoLeft = beatfx::softLimit(mono + rightOut * kFeedback);
+        const CSAMPLE intoRight = beatfx::softLimit(leftOut * kFeedback);
         pState->leftLine.write(intoLeft, intoLeft);
         pState->rightLine.write(intoRight, intoRight);
         const CSAMPLE_GAIN w = wet.getNth(f);

@@ -84,8 +84,8 @@ void BeatFxEchoEffect<LowCut>::processChannel(BeatFxEchoState* pState,
         }
         const CSAMPLE inL = pInput[f * 2];
         const CSAMPLE inR = pInput[f * 2 + 1];
-        pState->line.write(beatfx::clampSample(inL + echoL * kFeedback),
-                beatfx::clampSample(inR + echoR * kFeedback));
+        pState->line.write(beatfx::softLimit(inL + echoL * kFeedback),
+                beatfx::softLimit(inR + echoR * kFeedback));
         const CSAMPLE_GAIN w = wet.getNth(f);
         pOutput[f * 2] = echoL * w;
         pOutput[f * 2 + 1] = echoR * w;

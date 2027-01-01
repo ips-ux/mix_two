@@ -87,8 +87,11 @@ void BeatFxMtDelayEffect::processChannel(BeatFxMtDelayState* pState,
             sumR += r * level;
             gain *= kTapDecay;
         }
-        pOutput[f * 2] = beatfx::clampSample(sumL);
-        pOutput[f * 2 + 1] = beatfx::clampSample(sumR);
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // No clip at 1: the engine has headroom above full scale.
+        // End of AI-generated text.
+        pOutput[f * 2] = sumL;
+        pOutput[f * 2 + 1] = sumR;
     }
 
     if (enableState == EffectEnableState::Disabling) {

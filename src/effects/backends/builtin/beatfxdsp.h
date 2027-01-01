@@ -30,6 +30,24 @@ inline int framesFor(double seconds, double sampleRate) {
 
 // fadeWetToDry() is in beatfxcommon.h, which every BEAT FX includes.
 
+/// The PolyBLEP correction of a sawtooth reset: subtract it from a naive
+/// saw (2 * phase - 1) so that the jump at the reset is band-limited and
+/// aliases much less. `phase` is 0..1, `dt` the phase step per sample.
+inline double polyBlep(double phase, double dt) {
+    if (dt <= 0) {
+        return 0;
+    }
+    if (phase < dt) {
+        const double t = phase / dt;
+        return t + t - t * t - 1.0;
+    }
+    if (phase > 1.0 - dt) {
+        const double t = (phase - 1.0) / dt;
+        return t * t + t + t + 1.0;
+    }
+    return 0;
+}
+
 /// Limits how fast a value may change: at most `maxStep` per call. A sweep
 /// that is slower than the limit passes unchanged; a jump (for example after
 /// a new BEAT value) becomes a short glide.

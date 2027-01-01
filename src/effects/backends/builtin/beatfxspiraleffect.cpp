@@ -70,8 +70,8 @@ void BeatFxSpiralEffect::processChannel(BeatFxSpiralState* pState,
         delayFrames += (targetFrames - delayFrames) * glide;
         CSAMPLE l, r;
         pState->line.read(delayFrames, &l, &r);
-        pState->line.write(beatfx::clampSample(pInput[f * 2] + l * feedback),
-                beatfx::clampSample(pInput[f * 2 + 1] + r * feedback));
+        pState->line.write(beatfx::softLimit(pInput[f * 2] + l * feedback),
+                beatfx::softLimit(pInput[f * 2 + 1] + r * feedback));
         const CSAMPLE_GAIN w = wet.getNth(f);
         pOutput[f * 2] = l * w;
         pOutput[f * 2 + 1] = r * w;

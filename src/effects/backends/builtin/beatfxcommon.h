@@ -248,6 +248,18 @@ inline CSAMPLE clampSample(CSAMPLE value) {
 }
 
 // AI-generated (Claude Code). Start of AI-generated text.
+/// A soft limit for feedback paths: unity up to 1, then a smooth bend
+/// (tanh) that never reaches 2. It replaces a hard clip at 1, which made
+/// loud repeats distort. It keeps the sign.
+inline CSAMPLE softLimit(CSAMPLE value) {
+    const CSAMPLE magnitude = std::abs(value);
+    if (magnitude <= 1.0f) {
+        return value;
+    }
+    const CSAMPLE limited = 1.0f + std::tanh(magnitude - 1.0f);
+    return value < 0 ? -limited : limited;
+}
+
 /// The fade of an effect that makes the original sound itself (the engine
 /// does not add the dry sound for it). When the effect goes off (Disabling,
 /// its last buffer), the output moves from the effect sound to the original

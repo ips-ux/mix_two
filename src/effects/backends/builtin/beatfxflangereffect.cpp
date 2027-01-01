@@ -18,6 +18,12 @@ constexpr CSAMPLE_GAIN kPhaserFeedback = 0.4f;
 // second, so the sweep itself is not limited up to about 210 BPM.
 constexpr double kFlangerMaxMsPerSecond = 750.0;
 constexpr double kPhaserMaxOctavesPerSecond = 500.0;
+// Make-up gains of the effect sound (choice): without them, full LEVEL/DEPTH
+// was 2.4 dB (FLANGER) and 2.3 dB (PHASER) quieter than the original sound
+// on pink-like noise. Set from that measurement of this code, not from
+// rekordbox.
+constexpr CSAMPLE_GAIN kFlangerMakeup = 1.314f;
+constexpr CSAMPLE_GAIN kPhaserMakeup = 1.298f;
 // End of AI-generated text.
 } // namespace
 
@@ -99,8 +105,8 @@ void BeatFxSweepEffect<Phaser>::processChannel(BeatFxSweepState* pState,
             }
             pState->feedbackL = xL;
             pState->feedbackR = xR;
-            wetL = 0.5f * (inL + xL);
-            wetR = 0.5f * (inR + xR);
+            wetL = kPhaserMakeup * 0.5f * (inL + xL);
+            wetR = kPhaserMakeup * 0.5f * (inR + xR);
         } else {
             // AI-generated (Claude Code). Start of AI-generated text.
             // The delay moves at a limited speed.
@@ -110,10 +116,10 @@ void BeatFxSweepEffect<Phaser>::processChannel(BeatFxSweepState* pState,
                     kFlangerMaxMsPerSecond / sampleRate);
             CSAMPLE dL, dR;
             pState->line.read(ms * 0.001 * sampleRate, &dL, &dR);
-            pState->line.write(beatfx::clampSample(inL + dL * kFlangerFeedback),
-                    beatfx::clampSample(inR + dR * kFlangerFeedback));
-            wetL = 0.5f * (inL + dL);
-            wetR = 0.5f * (inR + dR);
+            pState->line.write(beatfx::softLimit(inL + dL * kFlangerFeedback),
+                    beatfx::softLimit(inR + dR * kFlangerFeedback));
+            wetL = kFlangerMakeup * 0.5f * (inL + dL);
+            wetR = kFlangerMakeup * 0.5f * (inR + dR);
         }
         const CSAMPLE_GAIN m = mix.getNth(f);
         pOutput[f * 2] = inL * (1 - m) + wetL * m;

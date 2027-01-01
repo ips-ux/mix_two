@@ -10,6 +10,13 @@ namespace {
 constexpr double kMinMs = 0.3;
 constexpr double kMaxMs = 12.0;
 constexpr CSAMPLE_GAIN kFeedback = 0.45f;
+// AI-generated (Claude Code). Start of AI-generated text.
+// Make-up gain of the effect sound (choice): without it, full LEVEL/DEPTH
+// was 3.3 dB quieter than the original sound on pink-like noise, so the
+// sound dropped when the effect came on. Set from that measurement of this
+// code, not from rekordbox.
+constexpr CSAMPLE_GAIN kMakeup = 1.467f;
+// End of AI-generated text.
 } // namespace
 
 // static
@@ -75,13 +82,17 @@ void BeatFxEnigmaJetEffect::processChannel(BeatFxEnigmaJetState* pState,
             wetL += dL * window;
             wetR += dR * window;
         }
-        pState->line.write(beatfx::clampSample(inL + wetL * kFeedback),
-                beatfx::clampSample(inR + wetR * kFeedback));
+        pState->line.write(beatfx::softLimit(inL + wetL * kFeedback),
+                beatfx::softLimit(inR + wetR * kFeedback));
         pState->sweep += step;
         pState->sweep -= std::floor(pState->sweep);
         const CSAMPLE_GAIN m = mix.getNth(f);
-        pOutput[f * 2] = inL * (1 - m) + 0.5f * (inL + wetL) * m;
-        pOutput[f * 2 + 1] = inR * (1 - m) + 0.5f * (inR + wetR) * m;
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // The make-up gain keeps full LEVEL/DEPTH as loud as the original
+        // sound (pink-like noise).
+        // End of AI-generated text.
+        pOutput[f * 2] = inL * (1 - m) + kMakeup * 0.5f * (inL + wetL) * m;
+        pOutput[f * 2 + 1] = inR * (1 - m) + kMakeup * 0.5f * (inR + wetR) * m;
     }
 
     // AI-generated (Claude Code). Start of AI-generated text.
