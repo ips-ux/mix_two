@@ -108,6 +108,15 @@ TEST_F(SlipReturnTest, HotcueReleaseReturnsToBackground) {
     EXPECT_NEAR(background(), playPos(), kTolerance);
 }
 
+// A very fast tap: the press and the release come between two buffers.
+TEST_F(SlipReturnTest, PressAndReleaseInOneBuffer) {
+    startSlipPlay();
+    push("hotcue_1_activate");
+    play(3);
+    EXPECT_NEAR(background(), playPos(), kTolerance);
+    EXPECT_DOUBLE_EQ(1.0, get("slip_enabled"));
+}
+
 TEST_F(SlipReturnTest, HotcueReleaseWithoutSlipStaysAtHotcue) {
     set("play", 1);
     play(4);
