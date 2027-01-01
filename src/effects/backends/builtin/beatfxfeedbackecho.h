@@ -7,8 +7,10 @@
 // soft limit. Everything is allocation-free after resize().
 //
 // An insert is a class with resize(engineParameters) (outside the audio
-// thread), clear(), prepare(sampleRate) (once per buffer) and
-// process(&left, &right, sampleRate) (once per frame).
+// thread), clear(), prepare(sampleRate, delayFrames) (once per buffer),
+// latencyFrames(sampleRate) (its delay, once per frame) and
+// process(&left, &right, sampleRate) (once per frame). The tap is read the
+// latency earlier, so each repeat comes at the BEAT time.
 
 #include <algorithm>
 
@@ -23,7 +25,10 @@ struct NoInsert {
     }
     void clear() {
     }
-    void prepare(double) {
+    void prepare(double, double) {
+    }
+    double latencyFrames(double) const {
+        return 0;
     }
     void process(CSAMPLE*, CSAMPLE*, double) {
     }
@@ -48,8 +53,9 @@ class FeedbackEcho {
     /// Call once per buffer with the wanted delay in frames.
     void beginBuffer(double targetFrames, int frames, double sampleRate) {
         const double maxFrames = line.frames() - 2;
-        insert.prepare(sampleRate);
-        tap.beginBuffer(std::min(targetFrames, maxFrames), frames, sampleRate);
+        const double delayFrames = std::min(targetFrames, maxFrames);
+        insert.prepare(sampleRate, delayFrames);
+        tap.beginBuffer(delayFrames, frames, sampleRate);
     }
     /// One frame: returns the echo (after the insert) and writes the input
     /// plus the echo times `feedback` into the line.
@@ -60,7 +66,7 @@ class FeedbackEcho {
             CSAMPLE* pLeft,
             CSAMPLE* pRight) {
         CSAMPLE left, right;
-        tap.read(line, &left, &right);
+        tap.read(line, &left, &right, insert.latencyFrames(sampleRate));
         insert.process(&left, &right, sampleRate);
         line.write(softLimit(inLeft + left * feedback), softLimit(inRight + right * feedback));
         *pLeft = left;

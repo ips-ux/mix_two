@@ -64,7 +64,10 @@ struct EchoInsert {
         crusher.clear();
         shifter.clear();
     }
-    void prepare(double sampleRate) {
+    void prepare(double sampleRate, double delayFrames) {
+        if (isPitchKind(Kind)) {
+            shifter.setWindowForDelay(delayFrames, sampleRate);
+        }
         switch (Kind) {
         case EchoInsertKind::HighPass:
             svf.set(1000.0, 0.71, sampleRate);
@@ -78,6 +81,12 @@ struct EchoInsert {
         default:
             break;
         }
+    }
+    /// The delay that the insert adds. The filters and the crusher add less
+    /// than 0.5 ms per repeat near their corner and count as 0; the pitch
+    /// shifter adds half its window.
+    double latencyFrames(double sampleRate) const {
+        return isPitchKind(Kind) ? shifter.latencyFrames(sampleRate) : 0.0;
     }
     void process(CSAMPLE* pLeft, CSAMPLE* pRight, double sampleRate) {
         switch (Kind) {

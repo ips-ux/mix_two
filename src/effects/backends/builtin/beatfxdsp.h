@@ -179,15 +179,17 @@ class TapCrossfader {
         *pNextGain = static_cast<CSAMPLE>(std::sin(angle));
     }
 
-    /// Per frame: reads `line` through the crossfade.
-    void read(const DelayLine& line, CSAMPLE* pLeft, CSAMPLE* pRight) {
+    /// Per frame: reads `line` through the crossfade. `offset` frames come off
+    /// both read delays: the latency of an insert that the sound passes
+    /// after the read, so that the sum stays the delay time.
+    void read(const DelayLine& line, CSAMPLE* pLeft, CSAMPLE* pRight, double offset = 0) {
         double a, b;
         CSAMPLE ga, gb;
         next(&a, &b, &ga, &gb);
-        line.read(a, pLeft, pRight);
+        line.read(a - offset, pLeft, pRight);
         if (gb > 0) {
             CSAMPLE l, r;
-            line.read(b, &l, &r);
+            line.read(b - offset, &l, &r);
             *pLeft = *pLeft * ga + l * gb;
             *pRight = *pRight * ga + r * gb;
         }
@@ -282,14 +284,28 @@ class Crusher {
 };
 
 /// A pitch shifter for inserts (UP / DOWN ECHO, SPIRAL UP / DOWN, REVERB UP
-/// / DOWN): two read voices on a short delay line, half a window apart,
-/// each faded with a Hann window (the two windows add up to 1). A voice
+/// / DOWN): four read voices on a short delay line, a quarter of a window
+/// apart, each faded with a Hann window (the gains add up to 1). A voice
 /// whose delay changes by (1 - ratio) per frame reads at `ratio` times the
-/// speed, so the pitch moves by that ratio. The latency is about half the
-/// window (20 ms).
+/// speed, so the pitch moves by that ratio. A short sound comes out of each
+/// voice once; with four voices the energy centre of the copies stays
+/// within 0.15 ms of half the window for +-2 semitones (two voices moved it
+/// by up to 4.8 ms, three by up to 1.3 ms, so repeat 4 of an echo drifted).
+/// So the latency is half the window (20 ms for the full window of 40 ms);
+/// latencyFrames() gives it, so that an echo can read its tap that much
+/// earlier and the repeats stay on the beat.
 class DopplerPitchShifter {
   public:
     static constexpr double kWindowSeconds = 0.040;
+    static constexpr int kVoices = 4;
+    // The shortest window. A shorter window sounds rougher.
+    static constexpr double kMinWindowSeconds = 0.010;
+    // The window is at most this share of the echo time, so the latency
+    // (half the window) is at most 40 % of it.
+    static constexpr double kMaxWindowShare = 0.8;
+    // How fast the window may change, in seconds per second. The echo tap
+    // moves the other way by half of it, so the total delay stays the same.
+    static constexpr double kWindowSlewPerSecond = 0.2;
 
     void resize(const mixxx::EngineParameters& engineParameters) {
         m_line.resize(engineParameters, kWindowSeconds + 0.010);
@@ -298,19 +314,39 @@ class DopplerPitchShifter {
     void clear() {
         m_line.clear();
         m_phase = 0;
+        m_primed = false;
+    }
+    /// Once per buffer: the window for an echo of `delayFrames`. Without a
+    /// call the window is the full 40 ms.
+    void setWindowForDelay(double delayFrames, double sampleRate) {
+        m_targetSeconds = std::clamp(kMaxWindowShare * delayFrames / sampleRate,
+                kMinWindowSeconds,
+                kWindowSeconds);
+    }
+    /// The latency in frames now: half the window.
+    double latencyFrames(double sampleRate) const {
+        return 0.5 * (m_primed ? m_windowSeconds : m_targetSeconds) * sampleRate;
     }
     void process(double ratio, double sampleRate, CSAMPLE* pLeft, CSAMPLE* pRight) {
+        if (!m_primed) {
+            m_windowSeconds = m_targetSeconds;
+            m_primed = true;
+        }
+        const double slew = kWindowSlewPerSecond / sampleRate;
+        m_windowSeconds += std::clamp(m_targetSeconds - m_windowSeconds, -slew, slew);
         m_line.write(*pLeft, *pRight);
-        const double window = kWindowSeconds * sampleRate;
+        const double window = m_windowSeconds * sampleRate;
         m_phase += (1.0 - ratio) / window;
         m_phase -= std::floor(m_phase);
         CSAMPLE left = 0;
         CSAMPLE right = 0;
-        for (int v = 0; v < 2; ++v) {
-            double p = m_phase + 0.5 * v;
+        for (int v = 0; v < kVoices; ++v) {
+            double p = m_phase + static_cast<double>(v) / kVoices;
             p -= std::floor(p);
             const double s = std::sin(M_PI * p);
-            const auto gain = static_cast<CSAMPLE>(s * s);
+            // Four Hann windows a quarter apart add up to 2: the gain makes
+            // the sum 1, so the shifter never adds gain to a feedback loop.
+            const auto gain = static_cast<CSAMPLE>(s * s * (2.0 / kVoices));
             CSAMPLE l, r;
             m_line.read(1.0 + p * window, &l, &r);
             left += l * gain;
@@ -323,6 +359,9 @@ class DopplerPitchShifter {
   private:
     DelayLine m_line;
     double m_phase = 0;
+    double m_targetSeconds = kWindowSeconds;
+    double m_windowSeconds = kWindowSeconds;
+    bool m_primed = false;
 };
 
 } // namespace beatfx
