@@ -355,6 +355,27 @@ check("LEVEL/DEPTH -> depth (parameter2) directly, past soft takeover", did(n, f
 n = sets.length;
 engine.setValue(fxSlot, "loaded_effect", 3); // FX SELECT loads a new effect
 check("a new effect takes the knob's position", did(n, fxSlot, "parameter2"));
+// AI-generated (Claude Code). Start of AI-generated text.
+// BEAT FX SELECT positions 0x20-0x2D load the Beat FX printed on the deck by
+// identity: beatfx_select takes the rekordbox roster number of that effect.
+{
+    const table = [24, 2, 15, 4, 5, 6, 21, 8, 9, 10, 11, 12, 22, 23];
+    let allRight = true;
+    for (let p = 0; p < 14; p++) {
+        const from = sets.length;
+        send(0x94, 0x20 + p, 0x7F);
+        const writes = setsSince(from).filter(s => s[0] === fxSlot && s[1] === "beatfx_select");
+        if (writes.length !== 1 || writes[0][2] !== table[p] || did(from, fxSlot, "loaded_effect")) {
+            allRight = false;
+            console.log("  FX SELECT position", p, JSON.stringify(writes));
+        }
+    }
+    check("FX SELECT 0x20-0x2D -> beatfx_select 24, 2, 15, 4, 5, 6, 21, 8, 9, 10, 11, 12, 22, 23; no loaded_effect", allRight);
+    n = sets.length;
+    send(0x94, 0x25, 0x00);
+    check("FX SELECT: a value of 0 writes nothing", setsSince(n).length === 0);
+}
+// End of AI-generated text.
 n = sets.length;
 send(0x94, 0x4B, 0x7F);
 // AI-generated (Claude Code). Start of AI-generated text.

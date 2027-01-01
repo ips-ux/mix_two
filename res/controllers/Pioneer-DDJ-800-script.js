@@ -138,6 +138,11 @@ PioneerDDJ800.fxAssignTargets = {
 
 PioneerDDJ800.beatFxUnit = "[EffectRack1_EffectUnit1]";
 PioneerDDJ800.beatFxSlot = "[EffectRack1_EffectUnit1_Effect1]";
+// AI-generated (Claude Code). Start of AI-generated text.
+// beatfx_select number (1-34, rekordbox's Beat FX order) of each BEAT FX
+// SELECT position 1-14 of the DDJ-800.
+PioneerDDJ800.beatFxSelectTable = [24, 2, 15, 4, 5, 6, 21, 8, 9, 10, 11, 12, 22, 23];
+// End of AI-generated text.
 PioneerDDJ800.padFx2Units = ["[EffectRack1_EffectUnit2]", "[EffectRack1_EffectUnit3]"];
 
 PioneerDDJ800.instantDoubleWindowMs = 300;
@@ -864,13 +869,16 @@ PioneerDDJ800.initBeatFx = function() {
     const unit = PioneerDDJ800.beatFxUnit;
     const slot = PioneerDDJ800.beatFxSlot;
 
-    // FX SELECT positions 0x20-0x2D load visible effect 1-14. Order the
-    // visible effects list in Preferences > Effects to match the labels.
-    for (let position = 0; position < 14; position++) {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // FX SELECT positions 0x20-0x2D load the effect printed at that position
+    // by identity: beatfx_select is the number of the effect in rekordbox's
+    // Beat FX list. It also works when an effect is hidden in Preferences.
+    PioneerDDJ800.beatFxSelectTable.forEach(function(number, position) {
         PioneerDDJ800.bindButton(S.fxNote, 0x20 + position, function() {
-            engine.setValue(slot, "loaded_effect", position + 1);
+            engine.setValue(slot, "beatfx_select", number);
         });
-    }
+    });
+    // End of AI-generated text.
 
     Object.keys(PioneerDDJ800.fxAssignTargets).forEach(function(note) {
         PioneerDDJ800.bindButton(S.fxNote, Number(note), function() {
