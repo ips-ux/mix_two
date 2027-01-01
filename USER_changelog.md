@@ -22,6 +22,20 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Slip hot cue, slip loop and Vinyl Speed Adjust
+
+- With SLIP on, a hot cue, loop or loop roll goes back to the background
+  position when it ends. SLIP stays on.
+- With two hot cue pads held, the deck goes back when you release the last one.
+- A loop that was on before you pushed SLIP does not go back.
+- Preferences > Decks has a Vinyl Speed Adjust group. Set Touch/Brake and
+  Release/Start from 0 to 5 seconds for all decks.
+- A synced deck with a start time catches up with the beat without a jump.
+- With SNAP off, reloop, saved loops and memory cues also wait for the beat.
+- The beat size box on the screen goes down to 1/64.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Pad FX, Release FX and five more Sound Color FX
 
 - PAD FX1 and PAD FX2 each have 16 effects for each deck. A pad plays its
@@ -56,7 +70,7 @@ Writing rules for this file (ASD-STE100):
 ### Vinyl brake and start
 
 - Each deck can have a vinyl brake time and a vinyl start time. Both are 0 by
-  default, so PLAY and PAUSE act as before. There is no screen for them yet.
+  default, so PLAY and PAUSE act as before.
 - With a brake time, PAUSE or a touch of the jog top slows the deck to a stop.
   With a start time, PLAY or a release of the jog top speeds it up.
 - The pitch changes as on a turntable, also with Master Tempo on.
