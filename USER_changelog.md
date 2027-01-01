@@ -22,6 +22,19 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Slip mode: play goes back to the background
+
+- When you release the jog dial in slip mode, play goes on from the background
+  position. After a spin, this occurs when the spin ends.
+- The same occurs when a reverse ends, and when you push PLAY after a pause.
+  Slip mode stays on.
+- SLIP REVERSE no longer turns off a slip mode that was on before.
+- The background keeps the current tempo, also with SYNC on. If you turn on
+  slip mode while the deck is paused, the background waits for PLAY.
+- Slip mode that you turn on while a track loads no longer loses the position.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Beat FX: no clicks, no hard clip, steady rolls
 
 - The Beat FX do not click when you switch them on or off, or when you push
