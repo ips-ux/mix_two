@@ -314,6 +314,73 @@ You can always drag-and-drop tracks on screen to clone a deck.</string>
         </property>
        </widget>
       </item>
+      <item row="10" column="0" colspan="3">
+       <widget class="QGroupBox" name="groupBoxVinylSpeedAdjust">
+        <property name="title">
+         <string>Vinyl Speed Adjust</string>
+        </property>
+        <layout class="QGridLayout" name="gridLayoutVinylSpeedAdjust">
+         <item row="0" column="0">
+          <widget class="QLabel" name="labelVinylBrakeTime">
+           <property name="text">
+            <string>Touch/Brake</string>
+           </property>
+           <property name="buddy">
+            <cstring>spinBoxVinylBrakeTime</cstring>
+           </property>
+          </widget>
+         </item>
+         <item row="0" column="1">
+          <widget class="QDoubleSpinBox" name="spinBoxVinylBrakeTime">
+           <property name="suffix">
+            <string> s</string>
+           </property>
+           <property name="decimals">
+            <number>1</number>
+           </property>
+           <property name="minimum">
+            <double>0.000000000000000</double>
+           </property>
+           <property name="maximum">
+            <double>5.000000000000000</double>
+           </property>
+           <property name="singleStep">
+            <double>0.100000000000000</double>
+           </property>
+          </widget>
+         </item>
+         <item row="1" column="0">
+          <widget class="QLabel" name="labelVinylStartTime">
+           <property name="text">
+            <string>Release/Start</string>
+           </property>
+           <property name="buddy">
+            <cstring>spinBoxVinylStartTime</cstring>
+           </property>
+          </widget>
+         </item>
+         <item row="1" column="1">
+          <widget class="QDoubleSpinBox" name="spinBoxVinylStartTime">
+           <property name="suffix">
+            <string> s</string>
+           </property>
+           <property name="decimals">
+            <number>1</number>
+           </property>
+           <property name="minimum">
+            <double>0.000000000000000</double>
+           </property>
+           <property name="maximum">
+            <double>5.000000000000000</double>
+           </property>
+           <property name="singleStep">
+            <double>0.100000000000000</double>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
      </layout>
     </widget>
    </item>

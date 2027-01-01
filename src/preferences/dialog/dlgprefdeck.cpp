@@ -521,6 +521,8 @@ DlgPrefDeck::~DlgPrefDeck() {
     qDeleteAll(m_rateRangeControls);
     qDeleteAll(m_keylockModeControls);
     qDeleteAll(m_keyunlockModeControls);
+    qDeleteAll(m_vinylBrakeControls);
+    qDeleteAll(m_vinylStartControls);
 }
 
 // AI-generated (Claude Code). Start of AI-generated text.
@@ -534,6 +536,16 @@ void DlgPrefDeck::updateDeckSettingCheckBoxes() {
 // End of AI-generated text.
 
 void DlgPrefDeck::slotUpdate() {
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: Vinyl Speed Adjust shows the value of deck 1 (all decks get
+    // the same value on Apply).
+    if (!m_vinylBrakeControls.isEmpty()) {
+        spinBoxVinylBrakeTime->setValue(m_vinylBrakeControls[0]->get());
+        spinBoxVinylStartTime->setValue(m_vinylStartControls[0]->get());
+    }
+    m_vinylBrakeShown = spinBoxVinylBrakeTime->value();
+    m_vinylStartShown = spinBoxVinylStartTime->value();
+    // End of AI-generated text.
     // AI-generated (Claude Code). Start of AI-generated text.
     updateDeckSettingCheckBoxes();
     // End of AI-generated text.
@@ -653,6 +665,9 @@ void DlgPrefDeck::slotResetToDefaults() {
     checkBoxQuantizeLoop->setChecked(true);
     checkBoxQuantizeAllDecks->setChecked(false);
     checkBoxMemoryCueCallLock->setChecked(false);
+    // Mix Two: Vinyl Speed Adjust is off by default.
+    spinBoxVinylBrakeTime->setValue(0.0);
+    spinBoxVinylStartTime->setValue(0.0);
     // End of AI-generated text.
 
     // What to do if someone loads into a playing deck
@@ -881,6 +896,19 @@ void DlgPrefDeck::slotApply() {
     m_pQuantizeLoop->set(checkBoxQuantizeLoop->isChecked() ? 1.0 : 0.0);
     m_pQuantizeAllDecks->set(checkBoxQuantizeAllDecks->isChecked() ? 1.0 : 0.0);
     m_pMemoryCueCallLock->set(checkBoxMemoryCueCallLock->isChecked() ? 1.0 : 0.0);
+    // Mix Two: Vinyl Speed Adjust writes all decks when it was changed.
+    if (spinBoxVinylBrakeTime->value() != m_vinylBrakeShown) {
+        for (ControlProxy* pControl : std::as_const(m_vinylBrakeControls)) {
+            pControl->set(spinBoxVinylBrakeTime->value());
+        }
+        m_vinylBrakeShown = spinBoxVinylBrakeTime->value();
+    }
+    if (spinBoxVinylStartTime->value() != m_vinylStartShown) {
+        for (ControlProxy* pControl : std::as_const(m_vinylStartControls)) {
+            pControl->set(spinBoxVinylStartTime->value());
+        }
+        m_vinylStartShown = spinBoxVinylStartTime->value();
+    }
     // End of AI-generated text.
 
     m_pConfig->setValue(kConfigKeyScratchAlgorithm, m_scratchAlgorithm);
@@ -998,6 +1026,21 @@ void DlgPrefDeck::slotNumDecksChanged(double new_count, bool initializing) {
         m_keyunlockModeControls.push_back(new ControlProxy(
                 group, "keyunlockMode"));
         m_keyunlockModeControls.last()->set(static_cast<double>(m_keyunlockMode));
+        // AI-generated (Claude Code). Start of AI-generated text.
+        m_vinylBrakeControls.push_back(new ControlProxy(group,
+                QStringLiteral("vinyl_brake_time"),
+                nullptr,
+                ControlFlag::AllowMissingOrInvalid));
+        m_vinylStartControls.push_back(new ControlProxy(group,
+                QStringLiteral("vinyl_start_time"),
+                nullptr,
+                ControlFlag::AllowMissingOrInvalid));
+        // A deck added later takes the one value of the setting.
+        if (!initializing && i > 0) {
+            m_vinylBrakeControls.last()->set(m_vinylBrakeControls[0]->get());
+            m_vinylStartControls.last()->set(m_vinylStartControls[0]->get());
+        }
+        // End of AI-generated text.
     }
 
     m_iNumConfiguredDecks = numdecks;

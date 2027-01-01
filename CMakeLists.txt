@@ -3147,6 +3147,7 @@ if(BUILD_TESTING)
     src/test/enginesyncplatterbend_test.cpp
     src/test/vinylramp_test.cpp
     src/test/keylockquality_test.cpp
+    src/test/dlgprefdeckvinyl_test.cpp
     src/test/platterrender_test.cpp
     src/test/queuedlist_test.cpp
     src/test/legacyextpdb_test.cpp
@@ -3376,6 +3377,9 @@ if(BUILD_TESTING)
   target_link_libraries(mixxx-test PRIVATE SQLite3::SQLite3)
   # Mix Two: the ANLZ writer tests parse the written files with the Kaitai reader.
   target_link_libraries(mixxx-test PRIVATE rekordbox_metadata Kaitai)
+  # Mix Two: dlgprefdeckvinyl_test includes a preferences page, whose generated
+  # ui header is in mixxx-lib's autogen folder.
+  target_include_directories(mixxx-test PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/mixxx-lib_autogen/include")
 
   if(BUILD_BENCH)
     add_compile_definitions(USE_BENCH)

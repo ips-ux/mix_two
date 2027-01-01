@@ -91,6 +91,16 @@ class DlgPrefDeck : public DlgPreferencePage, public Ui::DlgPrefDeckDlg  {
     QList<ControlProxy*> m_rateControls;
     QList<ControlProxy*> m_rateDirectionControls;
     QList<ControlProxy*> m_rateRangeControls;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: Vinyl Speed Adjust, one value for all decks
+    // ([ChannelN],vinyl_brake_time and vinyl_start_time).
+    QList<ControlProxy*> m_vinylBrakeControls;
+    QList<ControlProxy*> m_vinylStartControls;
+    // The values shown by slotUpdate: Apply writes all decks only when the
+    // DJ changed a value, so other saved deck values stay.
+    double m_vinylBrakeShown = 0.0;
+    double m_vinylStartShown = 0.0;
+    // End of AI-generated text.
     QList<ControlProxy*> m_keylockModeControls;
     QList<ControlProxy*> m_keyunlockModeControls;
 
