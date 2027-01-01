@@ -802,30 +802,35 @@ TEST_F(LoopingControlTest, BeatLoopSize_SetRangeCheck) {
     m_pButtonLoopDouble->set(0.0);
     EXPECT_EQ(300.0, m_pBeatLoopSize->get());
 
+    // Mix Two: the smallest loop is 1/64 beat (was 1/32), as the DJ players
+    // and the DDJ-800 beat loop pads use.
     // Set BeatLoopSize to the minimum allowed value
-    m_pBeatLoopSize->set(1 / 32.0);
-    EXPECT_EQ(1 / 32.0, m_pBeatLoopSize->get());
+    m_pBeatLoopSize->set(1 / 64.0);
+    EXPECT_EQ(1 / 64.0, m_pBeatLoopSize->get());
 
     m_pBeatLoopSize->set(1 / 10.0);
     EXPECT_EQ(1 / 10.0, m_pBeatLoopSize->get());
 
-    // Set BeatLoopSize to a value below the allowed minimum of 1/32 -> This must be ignored
-    m_pBeatLoopSize->set(1 / 33.0);
+    // Set BeatLoopSize to a value below the allowed minimum of 1/64 -> This must be ignored
+    m_pBeatLoopSize->set(1 / 65.0);
     EXPECT_EQ(1 / 10.0, m_pBeatLoopSize->get());
 
     m_pBeatLoopSize->set(0);
     EXPECT_EQ(1 / 10.0, m_pBeatLoopSize->get());
 
-    // Halve BeatLoopSize (the result is 1/20 which is in the allowed range)
+    // Halve BeatLoopSize (the results 1/20 and 1/40 are in the allowed range)
     m_pButtonLoopHalve->set(1.0);
     m_pButtonLoopHalve->set(0.0);
     EXPECT_EQ(1 / 20.0, m_pBeatLoopSize->get());
+    m_pButtonLoopHalve->set(1.0);
+    m_pButtonLoopHalve->set(0.0);
+    EXPECT_EQ(1 / 40.0, m_pBeatLoopSize->get());
 
-    // Halve BeatLoopSize (the result would be 1/40 which is below the allowed
-    // minimum of 1/32 -> This must be ignored)
+    // Halve BeatLoopSize (the result would be 1/80 which is below the allowed
+    // minimum of 1/64 -> This must be ignored)
     m_pButtonLoopHalve->set(1.0);
     m_pButtonLoopHalve->set(0.0);
-    EXPECT_EQ(1 / 20.0, m_pBeatLoopSize->get());
+    EXPECT_EQ(1 / 40.0, m_pBeatLoopSize->get());
 }
 
 TEST_F(LoopingControlTest, BeatLoopSize_SetDoesNotStartLoop) {
@@ -953,30 +958,34 @@ TEST_F(LoopingControlTest, BeatjumpSize_SetRangeCheck) {
     m_pButtonBeatJumpSizeDouble->set(0.0);
     EXPECT_EQ(300.0, m_pBeatJumpSize->get());
 
+    // Mix Two: the beat sizes start at 1/64 beat (was 1/32).
     // Set BeatJumpSize to the minimum allowed value
-    m_pBeatJumpSize->set(1 / 32.0);
-    EXPECT_EQ(1 / 32.0, m_pBeatJumpSize->get());
+    m_pBeatJumpSize->set(1 / 64.0);
+    EXPECT_EQ(1 / 64.0, m_pBeatJumpSize->get());
 
     m_pBeatJumpSize->set(1 / 10.0);
     EXPECT_EQ(1 / 10.0, m_pBeatJumpSize->get());
 
-    // Set BeatJumpSize to a value below the allowed minimum of 1/32 -> This must be ignored
-    m_pBeatJumpSize->set(1 / 33.0);
+    // Set BeatJumpSize to a value below the allowed minimum of 1/64 -> This must be ignored
+    m_pBeatJumpSize->set(1 / 65.0);
     EXPECT_EQ(1 / 10.0, m_pBeatJumpSize->get());
 
     m_pBeatJumpSize->set(0);
     EXPECT_EQ(1 / 10.0, m_pBeatJumpSize->get());
 
-    // Halve BeatJumpSize (the result is 1/20 which is in the allowed range)
+    // Halve BeatJumpSize (the results 1/20 and 1/40 are in the allowed range)
     m_pButtonBeatJumpSizeHalve->set(1.0);
     m_pButtonBeatJumpSizeHalve->set(0.0);
     EXPECT_EQ(1 / 20.0, m_pBeatJumpSize->get());
+    m_pButtonBeatJumpSizeHalve->set(1.0);
+    m_pButtonBeatJumpSizeHalve->set(0.0);
+    EXPECT_EQ(1 / 40.0, m_pBeatJumpSize->get());
 
-    // Halve BeatJumpSize (the result would be 1/40 which is below the allowed
-    // minimum of 1/32 -> This must be ignored)
+    // Halve BeatJumpSize (the result would be 1/80 which is below the allowed
+    // minimum of 1/64 -> This must be ignored)
     m_pButtonBeatJumpSizeHalve->set(1.0);
     m_pButtonBeatJumpSizeHalve->set(0.0);
-    EXPECT_EQ(1 / 20.0, m_pBeatJumpSize->get());
+    EXPECT_EQ(1 / 40.0, m_pBeatJumpSize->get());
 }
 
 TEST_F(LoopingControlTest, Beatjump_JumpsByBeats) {
@@ -1262,6 +1271,69 @@ TEST_F(LoopingControlTest, LoopResizeUsingAnchor) {
     ProcessBuffer();
     EXPECT_FRAMEPOS_EQ(mixxx::audio::FramePos{175}, currentFramePos());
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// Mix Two: the DDJ-800 beat loop pads start at 1/64 beat (manual p.54).
+TEST_F(LoopingControlTest, BeatLoopSixtyFourthLength) {
+    const auto bpm = mixxx::Bpm{120};
+    m_pTrack1->trySetBpm(bpm);
+    ProcessBuffer();
+    PollingControlProxy toggle(m_sGroup1,
+            QStringLiteral("beatloop_0.015625_toggle"),
+            ControlFlag::AllowMissingOrInvalid);
+    ASSERT_TRUE(toggle.valid());
+    toggle.set(1.0);
+    toggle.set(0.0);
+    ProcessBuffer();
+    EXPECT_TRUE(isLoopEnabled());
+    const double beatLengthFrames = 60.0 * 44100.0 / bpm.value();
+    const double loopFrames =
+            mixxx::audio::FramePos::fromEngineSamplePos(m_pLoopEndPoint->get()) -
+            mixxx::audio::FramePos::fromEngineSamplePos(m_pLoopStartPoint->get());
+    EXPECT_NEAR(beatLengthFrames / 64.0, loopFrames, 1.0);
+    EXPECT_EQ(1 / 64.0, m_pBeatLoopSize->get());
+}
+
+TEST_F(LoopingControlTest, LoopHalveReachesSixtyFourth) {
+    m_pTrack1->trySetBpm(120.0);
+    ProcessBuffer();
+    m_pBeatLoopSize->set(1 / 32.0);
+    m_pButtonBeatLoopActivate->set(1.0);
+    m_pButtonBeatLoopActivate->set(0.0);
+    ProcessBuffer();
+    m_pButtonLoopHalve->set(1);
+    m_pButtonLoopHalve->set(0);
+    ProcessBuffer();
+    EXPECT_EQ(1 / 64.0, m_pBeatLoopSize->get());
+    EXPECT_TRUE(isLoopEnabled());
+    const double loopFrames =
+            mixxx::audio::FramePos::fromEngineSamplePos(m_pLoopEndPoint->get()) -
+            mixxx::audio::FramePos::fromEngineSamplePos(m_pLoopStartPoint->get());
+    EXPECT_NEAR(60.0 * 44100.0 / 120.0 / 64.0, loopFrames, 1.0);
+}
+
+TEST_F(LoopingControlTest, LoopHalveStopsAtSixtyFourth) {
+    m_pTrack1->trySetBpm(120.0);
+    ProcessBuffer();
+    m_pBeatLoopSize->set(1 / 64.0);
+    m_pButtonLoopHalve->set(1);
+    m_pButtonLoopHalve->set(0);
+    EXPECT_EQ(1 / 64.0, m_pBeatLoopSize->get());
+}
+
+TEST_F(LoopingControlTest, SixtyFourthControlsExist) {
+    for (const char* item : {"beatloop_0.015625_activate",
+                 "beatloop_0.015625_enabled",
+                 "beatlooproll_0.015625_activate",
+                 "beatjump_0.015625_forward",
+                 "beatjump_0.015625_backward",
+                 "loop_move_0.015625_forward",
+                 "loop_move_0.015625_backward"}) {
+        EXPECT_TRUE(ControlObject::exists(ConfigKey(m_sGroup1, QString::fromLatin1(item))))
+                << item;
+    }
+}
+// End of AI-generated text.
 
 TEST_F(LoopingControlTest, LoopBeatloopReverse) {
     // Activating a new loop with a loop active should warp the playposition

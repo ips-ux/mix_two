@@ -25,8 +25,26 @@ bool positionNear(mixxx::audio::FramePos a, mixxx::audio::FramePos target) {
 }
 } // namespace
 
-double LoopingControl::s_dBeatSizes[] = { 0.03125, 0.0625, 0.125, 0.25, 0.5,
-                                          1, 2, 4, 8, 16, 32, 64, 128, 256, 512 };
+// AI-generated (Claude Code). Start of AI-generated text.
+// Mix Two: the list starts at 1/64 beat, as the DJ players and the DDJ-800
+// beat loop pads do (Mixxx starts at 1/32).
+// End of AI-generated text.
+double LoopingControl::s_dBeatSizes[] = {0.015625,
+        0.03125,
+        0.0625,
+        0.125,
+        0.25,
+        0.5,
+        1,
+        2,
+        4,
+        8,
+        16,
+        32,
+        64,
+        128,
+        256,
+        512};
 
 // Used to generate the beatloop_%SIZE, beatjump_%SIZE, and loop_move_%SIZE CO
 // ConfigKeys.
