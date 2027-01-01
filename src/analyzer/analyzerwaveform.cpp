@@ -29,10 +29,10 @@ constexpr double kMidHighFreqHz = 2000.0;
 // A local copy of WaveformStride::m_legacyOverallData and
 // m_legacyFilteredData for the loop in processSamples.
 struct LegacyPeaks {
-    float overall[ChannelCount];
-    float low[ChannelCount];
-    float mid[ChannelCount];
-    float high[ChannelCount];
+    float overall[ChannelCount] = {};
+    float low[ChannelCount] = {};
+    float mid[ChannelCount] = {};
+    float high[ChannelCount] = {};
 
     void loadFrom(const WaveformStride& stride) {
         for (int c = 0; c < ChannelCount; ++c) {

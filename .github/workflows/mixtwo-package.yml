@@ -78,7 +78,8 @@ jobs:
 
       - name: "Build"
         # make uses one core by default; a bare --parallel has no limit.
-        run: cmake --build build --parallel "$(nproc)"
+        # -k: go on after an error, so that one run shows all the errors.
+        run: cmake --build build --parallel "$(nproc)" -- -k
 
       - name: "Test"
         run: ctest --timeout 90
