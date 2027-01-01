@@ -5,8 +5,11 @@
 // comes on, and at LEVEL/DEPTH 0 it is the original sound.
 #include <gtest/gtest.h>
 
+#include <QCoreApplication>
+#include <QElapsedTimer>
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <vector>
 
 #include "effects/backends/builtin/beatfxreverseeffect.h"
@@ -238,6 +241,109 @@ TEST(BeatFxPitchTest, PitchHasNoOldSoundAtTheNextOn) {
             expectNoOldSoundAtTheNextOn(rate, frames);
         }
     }
+}
+
+// Frames from ON to the first frame where the shifted sound is clearly
+// heard (the output differs from the 440 Hz input by more than 0.05), with
+// a sine in. -1 if that does not happen in 1 s.
+int framesToShiftedSound(Rig<BeatFxPitchEffect>* pRig, Sine* pSine) {
+    const int n = pRig->bufferFrames();
+    for (int start = 0; start < pRig->sampleRate(); start += n) {
+        const auto in = pSine->next(n);
+        const auto& out = pRig->run(in.data(),
+                start == 0 ? EffectEnableState::Enabling : EffectEnableState::Enabled);
+        for (int i = 0; i < n * 2; ++i) {
+            if (std::abs(out[i] - in[i]) > 0.05f) {
+                return start + i / 2;
+            }
+        }
+    }
+    return -1;
+}
+
+void runOff(Rig<BeatFxPitchEffect>* pRig, Sine* pSine) {
+    const auto in = pSine->next(pRig->bufferFrames());
+    pRig->run(in.data(), EffectEnableState::Disabling);
+}
+
+// OFF, then ON again after 0.5 s: the shifted sound comes as fast as at
+// the first ON (within one buffer), because the stretcher that played is
+// reset outside the audio thread while the effect is off.
+TEST(BeatFxPitchTest, PitchIsAsFastAtALaterOnAsAtTheFirstOn) {
+    Rig<BeatFxPitchEffect> rig(kQuarter, 1.0);
+    Sine sine(440, 0.5, rig.sampleRate());
+    const int first = framesToShiftedSound(&rig, &sine);
+    ASSERT_GT(first, 0);
+    runOff(&rig, &sine);
+    // 0.5 s off: the main thread resets the used stretcher.
+    BeatFxPitchState::resetUsedStretchersNow();
+    const int later = framesToShiftedSound(&rig, &sine);
+    std::printf("PITCHTIME first=%d later=%d frames at %d Hz\n", first, later, rig.sampleRate());
+    EXPECT_GT(later, 0);
+    EXPECT_LE(later, first + rig.bufferFrames());
+}
+
+// A very fast OFF, ON, OFF, ON: at the second OFF the spare is not reset
+// yet, so the drain is the fallback. No old sound comes back, and the
+// shifted sound comes after the drain.
+TEST(BeatFxPitchTest, PitchFastOffAndOnHasNoOldSound) {
+    Rig<BeatFxPitchEffect> rig(kQuarter, 1.0);
+    Sine sine(440, 0.5, rig.sampleRate());
+    ASSERT_GT(framesToShiftedSound(&rig, &sine), 0);
+    runOff(&rig, &sine);
+    // ON again at once: the clean spare plays.
+    const int fast = framesToShiftedSound(&rig, &sine);
+    std::printf("PITCHTIME fast=%d frames at %d Hz\n", fast, rig.sampleRate());
+    EXPECT_GT(fast, 0);
+    runOff(&rig, &sine);
+    // ON again at once: the first stretcher is not reset yet.
+    const std::vector<float> silence(rig.samplesPerBuffer(), 0.0f);
+    double oldPeak = 0;
+    for (int b = 0; b < rig.sampleRate() / 2 / rig.bufferFrames(); ++b) {
+        const auto& out = rig.run(silence.data(),
+                b == 0 ? EffectEnableState::Enabling : EffectEnableState::Enabled);
+        for (float v : out) {
+            oldPeak = std::max(oldPeak, static_cast<double>(std::abs(v)));
+        }
+    }
+    EXPECT_LE(oldPeak, 1e-6);
+    // Both were used: after the reset both are clean again.
+    runOff(&rig, &sine);
+    EXPECT_EQ(1, BeatFxPitchState::resetUsedStretchersNow());
+    const int after = framesToShiftedSound(&rig, &sine);
+    EXPECT_GT(after, 0);
+    EXPECT_LE(after, fast + rig.bufferFrames());
+}
+
+// The effect is unloaded (its state goes) while a reset is open: the reset
+// does not reach the deleted state.
+TEST(BeatFxPitchTest, PitchUnloadWhileAResetIsOpen) {
+    {
+        Rig<BeatFxPitchEffect> rig(kQuarter, 1.0);
+        Sine sine(440, 0.5, rig.sampleRate());
+        framesToShiftedSound(&rig, &sine);
+        runOff(&rig, &sine);
+    }
+    EXPECT_EQ(0, BeatFxPitchState::resetUsedStretchersNow());
+}
+
+// With an application, the timer on the main thread does the reset while
+// the effect is off.
+TEST(BeatFxPitchTest, PitchTimerResetsTheUsedStretcher) {
+    if (!QCoreApplication::instance()) {
+        GTEST_SKIP() << "no application";
+    }
+    Rig<BeatFxPitchEffect> rig(kQuarter, 1.0);
+    Sine sine(440, 0.5, rig.sampleRate());
+    const int first = framesToShiftedSound(&rig, &sine);
+    runOff(&rig, &sine);
+    QElapsedTimer clock;
+    clock.start();
+    while (clock.elapsed() < 300) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+    }
+    EXPECT_EQ(0, BeatFxPitchState::resetUsedStretchersNow());
+    EXPECT_LE(framesToShiftedSound(&rig, &sine), first + rig.bufferFrames());
 }
 #endif
 
