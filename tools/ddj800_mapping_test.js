@@ -633,7 +633,11 @@ const samplerPadUp = (deck, pad) => send(0x97 + deck * 2, SAMPLER_PAD + pad, 0x0
 const setNumSamplers = count => { values["[App],num_samplers"] = count; };
 const shiftPageLeft = deck => send(0x90 + deck, 0x04, 0x7F);
 const shiftPageRight = deck => send(0x90 + deck, 0x7C, 0x7F);
-const samplerPlayed = (from, i) => did(from, "[Sampler" + i + "]", "cue_gotoandplay", 1);
+// AI-generated (Claude Code). Start of AI-generated text.
+// A plain pad on a loaded slot pushes [SamplerN],sampler_pad (the engine plays
+// the slot from its start; the release matters for the gate).
+const samplerPlayed = (from, i) => did(from, "[Sampler" + i + "]", "sampler_pad", 1);
+// End of AI-generated text.
 const lastPadLed = (deck, pad) => {
     const m = leds.filter(x => x[0] === 0x97 + deck * 2 && x[1] === SAMPLER_PAD + pad).pop();
     return m ? m[2] > 0 : null;
@@ -675,7 +679,10 @@ samplerPad(0, 0);
 check("sampler: a plain pad on a playing slot starts it again", samplerPlayed(n, 1) && !did(n, "[Sampler1]", "cue_gotoandstop"));
 n = sets.length;
 samplerPadUp(0, 0);
-check("sampler: pad release does nothing", setsSince(n).length === 0);
+// AI-generated (Claude Code). Start of AI-generated text.
+check("sampler: pad release -> sampler_pad 0 on the same slot, nothing else",
+        did(n, "[Sampler1]", "sampler_pad", 0) && setsSince(n).length === 1);
+// End of AI-generated text.
 
 // SHIFT + pad.
 n = sets.length;
@@ -805,6 +812,53 @@ n = sets.length;
 samplerPad(0, 0);
 check("sampler: bank 1 of 64 samplers, then 16 samplers: deck 1 pad 1 is [Sampler1]", samplerPlayed(n, 1));
 resetSamplers(16);
+// End of AI-generated text.
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// sampler_pad is momentary: the release always reaches the slot that the
+// press pushed, also after a bank change, a pad mode change or a side change.
+{
+    const pressAt = (deck, pad) => { const from = sets.length; samplerPad(deck, pad); return from; };
+    const releaseAt = (deck, pad) => { const from = sets.length; samplerPadUp(deck, pad); return from; };
+    resetSamplers(64);
+    send(0x90, SAMPLER_MODE_BUTTON, 0x7F); // the left side shows deck 1 again
+    values["[Sampler1],track_loaded"] = 1;
+    values["[Sampler17],track_loaded"] = 1;
+    n = pressAt(0, 0);
+    check("sampler_pad: plain pad on a loaded slot -> sampler_pad 1, no cue_gotoandplay",
+            did(n, "[Sampler1]", "sampler_pad", 1) && !did(n, "[Sampler1]", "cue_gotoandplay"));
+    shiftPageRight(0);
+    n = releaseAt(0, 0);
+    check("sampler_pad: bank change while held -> the release goes to [Sampler1]",
+            did(n, "[Sampler1]", "sampler_pad", 0) && !did(n, "[Sampler17]", "sampler_pad"));
+    n = releaseAt(0, 0);
+    check("sampler_pad: a second release sends nothing", setsSince(n).length === 0);
+    shiftPageLeft(0);
+    pressAt(0, 0);
+    n = sets.length;
+    send(0x90, 0x1B, 0x7F); // HOT CUE mode while the pad is held
+    check("sampler_pad: pad mode change while held -> sampler_pad 0", did(n, "[Sampler1]", "sampler_pad", 0));
+    send(0x90, SAMPLER_MODE_BUTTON, 0x7F);
+    pressAt(0, 0);
+    n = sets.length;
+    send(0x92, 0x0B, 0x7F); // deck 3 takes the left side while the pad is held
+    check("sampler_pad: side change while held -> sampler_pad 0", did(n, "[Sampler1]", "sampler_pad", 0));
+    send(0x90, 0x0B, 0x7F); // back to deck 1
+    send(0x90, SAMPLER_MODE_BUTTON, 0x7F);
+    n = pressAt(0, 1);
+    samplerPadUp(0, 1);
+    check("sampler_pad: an empty slot: press and release send nothing", setsSince(n).length === 0);
+    n = sets.length;
+    samplerPad(0, 1, true);
+    check("sampler_pad: SHIFT + pad on an empty slot still loads the selected track",
+            did(n, "[Sampler2]", "LoadSelectedTrack", 1) && !did(n, "[Sampler2]", "sampler_pad"));
+    values["[Sampler1],play"] = 1;
+    n = sets.length;
+    samplerPad(0, 0, true);
+    check("sampler_pad: SHIFT + pad on a playing slot still stops it", did(n, "[Sampler1]", "cue_gotoandstop", 1) && !did(n, "[Sampler1]", "sampler_pad"));
+    values["[Sampler1],play"] = 0;
+    resetSamplers(16);
+}
 // End of AI-generated text.
 
 // AI-generated (Claude Code). Start of AI-generated text.

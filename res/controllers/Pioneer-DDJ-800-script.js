@@ -232,6 +232,12 @@ PioneerDDJ800.isShownDeck = function(deck) {
 
 PioneerDDJ800.setSideAlt = function(control, alt) {
     if (PioneerDDJ800.numDecks >= 3 && engine.getValue("[Skin]", control) !== alt) {
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // A pad held on the deck that the side leaves gets its release now.
+        const sideDeck = control === "left_deck_alt" ? 0 : 1;
+        PioneerDDJ800.releaseHeldPads(sideDeck);
+        PioneerDDJ800.releaseHeldPads(sideDeck + 2);
+        // End of AI-generated text.
         engine.setValue("[Skin]", control, alt);
         // The side now has the other deck: its strip controls are in the
         // positions of the old deck. Not while the position report at start
@@ -527,6 +533,8 @@ PioneerDDJ800.init = function() {
             slipReverseTimer: 0,
             // A touch on the jog top scratches the track (vinyl mode).
             scratching: false,
+            // Pad index -> [group, key] of a momentary pad control that is held.
+            heldPads: {},
             padFx2Held: {},
         });
     }
@@ -600,6 +608,9 @@ PioneerDDJ800.shutdown = function() {
     engine.setValue("[Skin]", "ddj800_mic_eq_hi", 0.5);
     engine.setValue("[Skin]", "ddj800_mic_eq_low", 0.5);
     for (let deck = 0; deck < PioneerDDJ800.numDecks; deck++) {
+        // AI-generated (Claude Code). Start of AI-generated text.
+        PioneerDDJ800.releaseHeldPads(deck);
+        // End of AI-generated text.
         if (PioneerDDJ800.decks[deck].slipReverseTimer) {
             engine.stopTimer(PioneerDDJ800.decks[deck].slipReverseTimer);
         }
@@ -1430,6 +1441,7 @@ PioneerDDJ800.initPads = function(deck) {
 
 PioneerDDJ800.selectPadMode = function(deck, mode) {
     const note = PioneerDDJ800.STATUS.deckNote + deck;
+    PioneerDDJ800.releaseHeldPads(deck);
     PioneerDDJ800.decks[deck].padMode = mode;
     PioneerDDJ800.stopPadBlinks(deck);
     PioneerDDJ800.padModeButtons.forEach(function(midino, buttonMode) {
@@ -1511,6 +1523,12 @@ PioneerDDJ800.padPressed = function(deck, mode, pad, pressed, shift) {
     if (pressed && state.padMode !== mode) {
         PioneerDDJ800.selectPadMode(deck, mode);
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The release of a held pad goes to the control that its press pushed.
+    if (!pressed && PioneerDDJ800.releasePad(deck, pad)) {
+        return;
+    }
+    // End of AI-generated text.
 
     switch (mode) {
     case M.hotCue:
@@ -1535,13 +1553,14 @@ PioneerDDJ800.padPressed = function(deck, mode, pad, pressed, shift) {
         }
         break;
     case M.sampler: {
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // A pad on a loaded slot pushes sampler_pad while it is held: the
+        // engine plays the slot from the start, and with the gate on the
+        // release stops it. SHIFT + pad stops a slot that plays, or loads the
+        // selected track into an empty slot. It never overwrites a loaded slot.
         if (!pressed) {
             break;
         }
-        // AI-generated (Claude Code). Start of AI-generated text.
-        // As in rekordbox: a pad plays a loaded slot from the start. SHIFT +
-        // pad stops a slot that plays, or loads the selected track into an
-        // empty slot. It never overwrites a loaded slot.
         const sampler = PioneerDDJ800.samplerGroup(deck, pad);
         if (sampler === null) {
             break;
@@ -1549,7 +1568,7 @@ PioneerDDJ800.padPressed = function(deck, mode, pad, pressed, shift) {
         const loaded = engine.getValue(sampler, "track_loaded") > 0;
         if (!shift) {
             if (loaded) {
-                engine.setValue(sampler, "cue_gotoandplay", 1);
+                PioneerDDJ800.holdPad(deck, pad, sampler, "sampler_pad");
             }
         } else if (!loaded) {
             engine.setValue(sampler, "LoadSelectedTrack", 1);
@@ -1636,6 +1655,41 @@ PioneerDDJ800.padFx2 = function(deck, pad, pressed) {
         engine.setValue(slotGroup, "enabled", pressed ? 1 : 0);
     }
 };
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// Momentary pad controls (sampler_pad, Pad FX). A held pad remembers the
+// control that its press pushed, so its release reaches that control also
+// after a bank or page change. A pad mode change, a side change and shutdown
+// release every held pad of the deck at once, because the finger-up message
+// can then come in another mode or on the channel of the other deck.
+PioneerDDJ800.holdPad = function(deck, pad, group, key) {
+    PioneerDDJ800.releasePad(deck, pad);
+    engine.setValue(group, key, 1);
+    PioneerDDJ800.decks[deck].heldPads[pad] = [group, key];
+};
+
+// Returns true when the pad was held.
+PioneerDDJ800.releasePad = function(deck, pad) {
+    const state = PioneerDDJ800.decks[deck];
+    const held = state && state.heldPads[pad];
+    if (!held) {
+        return false;
+    }
+    delete state.heldPads[pad];
+    engine.setValue(held[0], held[1], 0);
+    return true;
+};
+
+PioneerDDJ800.releaseHeldPads = function(deck) {
+    const state = PioneerDDJ800.decks[deck];
+    if (!state) {
+        return;
+    }
+    for (const pad of Object.keys(state.heldPads)) {
+        PioneerDDJ800.releasePad(deck, Number(pad));
+    }
+};
+// End of AI-generated text.
 
 PioneerDDJ800.setPadLed = function(deck, mode, pad, on) {
     const status = PioneerDDJ800.STATUS.padNote + deck * 2;
