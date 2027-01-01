@@ -114,8 +114,10 @@ void BeatFxRollEffect<Slip>::processChannel(BeatFxRollState* pState,
             ++pState->recorded;
         }
         // AI-generated (Claude Code). Start of AI-generated text.
-        if (!pState->looping && pState->recorded < pState->loopFrames) {
-            // The first pass through plays the input while it is recorded.
+        if (!pState->looping && pState->recorded <= pState->loopFrames) {
+            // The first pass through plays the input while it is recorded:
+            // frames 0 to loopFrames - 1, so the first repeat starts exactly
+            // one loop after ON.
             rollL = inL;
             rollR = inR;
             pState->lastIndex = pState->recorded - 1;

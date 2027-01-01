@@ -9,6 +9,7 @@
 #include <cmath>
 #include <vector>
 
+#include "effects/backends/builtin/beatfxreverseeffect.h"
 #include "effects/backends/builtin/beatfxrolleffect.h"
 #ifdef __RUBBERBAND__
 #include "effects/backends/builtin/beatfxpitcheffect.h"
@@ -110,6 +111,40 @@ TEST(BeatFxRollTest, RollHasNoStepWhenTheTempoMoves) {
 
 TEST(BeatFxRollTest, SlipRollHasNoStepWhenTheTempoMoves) {
     expectNoStepWhenTheTempoMoves<BeatFxSlipRoll>();
+}
+
+// The frame of the first sound after frame `after`: an impulse at frame 0,
+// then silence, through `Effect` at 1/2 beat (12000 frames) and full depth.
+template<class Effect>
+int firstSoundAfter(int after) {
+    Rig<Effect> rig(kHalf, 1.0);
+    rig.setBeatLength(kBeatSeconds);
+    const int n = rig.bufferFrames();
+    std::vector<float> in(rig.samplesPerBuffer(), 0.0f);
+    for (int start = 0; start < 3 * 12000; start += n) {
+        in[0] = in[1] = start == 0 ? 1.0f : 0.0f;
+        const auto& out = rig.run(in.data(),
+                start == 0 ? EffectEnableState::Enabling : EffectEnableState::Enabled);
+        for (int f = 0; f < n; ++f) {
+            if (start + f > after && std::abs(out[f * 2]) > 1e-9f) {
+                return start + f;
+            }
+        }
+    }
+    return -1;
+}
+
+// The first repeat starts exactly one loop after ON: ROLL plays frame 0
+// again at frame 12000, not at frame 11999.
+TEST(BeatFxRollTest, RollFirstRepeatIsExactlyOneLoopLate) {
+    EXPECT_EQ(12000, firstSoundAfter<BeatFxRoll>(0));
+    EXPECT_EQ(12000, firstSoundAfter<BeatFxSlipRoll>(0));
+}
+
+// REV ROLL plays the loop backward from frame 12000, so frame 0 comes
+// again at the end of that pass, at frame 23999.
+TEST(BeatFxRollTest, RevRollFirstPassIsExactlyOneLoopLate) {
+    EXPECT_EQ(2 * 12000 - 1, firstSoundAfter<BeatFxRevRollEffect>(0));
 }
 
 #ifdef __RUBBERBAND__

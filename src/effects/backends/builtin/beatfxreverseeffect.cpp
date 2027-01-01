@@ -48,9 +48,11 @@ void BeatFxRevRollEffect::processChannel(BeatFxRollState* pState,
         const GroupFeatureState& groupFeatures) {
     const double sampleRate = engineParameters.sampleRate();
     const double seconds = beatfx::beatFraction(m_pBeat->value()) * beatfx::beatSeconds(groupFeatures);
+    // At most one frame less than the buffer: the first pass records one
+    // frame past the loop before the backward pass starts.
     const int wantFrames = std::clamp(static_cast<int>(seconds * sampleRate),
             beatfx::framesFor(kMinLoopSeconds, sampleRate),
-            pState->maxFrames);
+            pState->maxFrames - 1);
     if (enableState == EffectEnableState::Enabling) {
         pState->clear();
     }
@@ -83,8 +85,10 @@ void BeatFxRevRollEffect::processChannel(BeatFxRollState* pState,
             ++pState->recorded;
         }
         CSAMPLE rollL, rollR;
-        if (!pState->looping && pState->recorded < pState->loopFrames) {
-            // The first pass plays the input while it is recorded.
+        if (!pState->looping && pState->recorded <= pState->loopFrames) {
+            // The first pass plays the input while it is recorded: frames 0
+            // to loopFrames - 1, so the backward pass starts exactly one
+            // loop after ON.
             rollL = inL;
             rollR = inR;
         } else {
