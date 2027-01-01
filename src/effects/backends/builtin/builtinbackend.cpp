@@ -38,6 +38,7 @@
 #include "effects/backends/builtin/beatfxenigmajeteffect.h"
 #include "effects/backends/builtin/beatfxfilterechoeffect.h"
 #include "effects/backends/builtin/beatfxfiltereffect.h"
+#include "effects/backends/builtin/beatfxnoiseeffect.h"
 #ifndef __MACAPPSTORE__
 #include "effects/backends/builtin/beatfxshimmerreverbeffect.h"
 #endif
@@ -138,6 +139,7 @@ BuiltInBackend::BuiltInBackend() {
     registerEffect<BeatFxDownEcho>();
     registerEffect<BeatFxSpiralUp>();
     registerEffect<BeatFxSpiralDown>();
+    registerEffect<BeatFxNoiseEffect>();
 #ifndef __MACAPPSTORE__
     registerEffect<BeatFxReverbUp>();
     registerEffect<BeatFxReverbDown>();

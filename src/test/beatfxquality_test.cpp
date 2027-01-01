@@ -20,6 +20,7 @@
 #include "effects/backends/builtin/beatfxflangereffect.h"
 #include "effects/backends/builtin/beatfxmobiuseffect.h"
 #include "effects/backends/builtin/beatfxmtdelayeffect.h"
+#include "effects/backends/builtin/beatfxnoiseeffect.h"
 #ifdef __RUBBERBAND__
 #include "effects/backends/builtin/beatfxpitcheffect.h"
 #endif
@@ -88,7 +89,8 @@ using AllBeatFx = ::testing::Types<BeatFxLowCutEcho,
         BeatFxUpEcho,
         BeatFxDownEcho,
         BeatFxSpiralUp,
-        BeatFxSpiralDown
+        BeatFxSpiralDown,
+        BeatFxNoiseEffect
 #ifndef __MACAPPSTORE__
         ,
         BeatFxReverbUp,
@@ -234,11 +236,12 @@ TYPED_TEST(BeatFxQualityTest, MonoInGivesEqualChannels) {
     EXPECT_LE(difference, 1e-6);
 }
 
-// Silence in gives silence out: no effect adds DC or noise, except MOBIUS,
-// whose wave sounds with no input by design.
+// Silence in gives silence out: no effect adds DC or noise, except MOBIUS
+// and NOISE, which sound with no input by design.
 TYPED_TEST(BeatFxQualityTest, SilenceInGivesSilenceOut) {
-    if (TypeParam::getId().startsWith(QStringLiteral("org.mixtwo.beatfx.mobius"))) {
-        GTEST_SKIP() << "MOBIUS sounds with no input by design";
+    if (TypeParam::getId().startsWith(QStringLiteral("org.mixtwo.beatfx.mobius")) ||
+            TypeParam::getId() == QStringLiteral("org.mixtwo.beatfx.noise")) {
+        GTEST_SKIP() << "sounds with no input by design";
     }
     Rig<TypeParam> rig(kOne, 1.0);
     rig.setGrid(kBeatSeconds);

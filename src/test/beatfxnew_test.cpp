@@ -12,6 +12,7 @@
 #include "effects/backends/builtin/beatfxechoeffect.h"
 #include "effects/backends/builtin/beatfxfilterechoeffect.h"
 #include "effects/backends/builtin/beatfxfiltereffect.h"
+#include "effects/backends/builtin/beatfxnoiseeffect.h"
 #ifndef __MACAPPSTORE__
 #include "effects/backends/builtin/beatfxreverbeffect.h"
 #include "effects/backends/builtin/beatfxshimmerreverbeffect.h"
@@ -232,6 +233,69 @@ TEST(BeatFxNewEffectTest, ReverbDownAddsTheOctaveBelow) {
     EXPECT_GT(octaveShare<BeatFxReverbDown>(220), 10 * octaveShare<BeatFxReverbEffect>(220));
 }
 #endif
+
+// ---- NOISE ----
+
+// With no input the heard sound is the noise alone, at 48 kHz, 1 beat of
+// 0.5 s with a grid. Returns `seconds` of it after 0.25 s.
+std::vector<float> noiseAlone(double depth, double seconds) {
+    Rig<BeatFxNoiseEffect> rig(kOne, depth);
+    rig.setGrid(kBeatSeconds);
+    const std::vector<float> silence(rig.samplesPerBuffer(), 0.0f);
+    const int n = rig.bufferFrames();
+    const int warm = static_cast<int>(0.25 * 48000 / n);
+    const int buffers = warm + static_cast<int>(seconds * 48000 / n);
+    std::vector<float> heard;
+    for (int b = 0; b < buffers; ++b) {
+        const auto& out = rig.run(silence.data(),
+                b == 0 ? EffectEnableState::Enabling : EffectEnableState::Enabled);
+        if (b >= warm) {
+            heard.insert(heard.end(), out.begin(), out.end());
+        }
+    }
+    return heard;
+}
+
+TEST(BeatFxNewEffectTest, NoiseLevelFollowsDepth) {
+    const double full = rms(noiseAlone(1.0, 2.0));
+    const double half = rms(noiseAlone(0.5, 2.0));
+    ASSERT_GT(full, 0.01);
+    EXPECT_NEAR(0.5, half / full, 0.05);
+}
+
+TEST(BeatFxNewEffectTest, NoiseRisesAcrossEachBeat) {
+    // The rig's grid starts on a beat at frame 0, so frame f is at beat
+    // phase (f mod 24000) / 24000. Compare the share of high frequencies
+    // (the energy of the sample-to-sample difference against the energy)
+    // late in the beat with early in the beat.
+    Rig<BeatFxNoiseEffect> rig(kOne, 1.0);
+    rig.setGrid(kBeatSeconds);
+    const std::vector<float> silence(rig.samplesPerBuffer(), 0.0f);
+    double earlyDiff = 0, earlyEnergy = 0, lateDiff = 0, lateEnergy = 0;
+    float previous = 0;
+    int frame = 0;
+    for (int b = 0; b < 4 * 48000 / rig.bufferFrames(); ++b) {
+        const auto& out = rig.run(silence.data(),
+                b == 0 ? EffectEnableState::Enabling : EffectEnableState::Enabled);
+        for (int f = 0; f < rig.bufferFrames(); ++f, ++frame) {
+            const float v = out[f * 2];
+            const double phase = (frame % 24000) / 24000.0;
+            const double d = v - previous;
+            previous = v;
+            if (frame < 24000) {
+                continue;
+            }
+            if (phase > 0.05 && phase < 0.25) {
+                earlyDiff += d * d;
+                earlyEnergy += static_cast<double>(v) * v;
+            } else if (phase > 0.75 && phase < 0.95) {
+                lateDiff += d * d;
+                lateEnergy += static_cast<double>(v) * v;
+            }
+        }
+    }
+    EXPECT_GT(lateDiff / lateEnergy, 1.5 * (earlyDiff / earlyEnergy));
+}
 
 } // namespace
 // End of AI-generated text.

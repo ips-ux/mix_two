@@ -1308,6 +1308,7 @@ add_library(
   src/effects/backends/builtin/beatfxenigmajeteffect.cpp
   src/effects/backends/builtin/beatfxfilterechoeffect.cpp
   src/effects/backends/builtin/beatfxfiltereffect.cpp
+  src/effects/backends/builtin/beatfxnoiseeffect.cpp
   src/effects/backends/builtin/beatfxmobiuseffect.cpp
   src/effects/backends/builtin/beatfxflangereffect.cpp
   src/effects/backends/builtin/beatfxmtdelayeffect.cpp
