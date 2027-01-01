@@ -1,0 +1,232 @@
+// AI-generated (Claude Code). Start of AI-generated text.
+#include <gtest/gtest.h>
+
+#include <chrono>
+#include <cmath>
+
+#include "control/controlobject.h"
+#include "engine/channels/enginedeck.h"
+#include "engine/enginebuffer.h"
+#include "test/mockedenginebackendtest.h"
+#include "test/signalpathtest.h"
+#include "util/time.h"
+
+namespace {
+
+/// Mix Two: slip mode. The background (where the track would be without the
+/// scratch, reverse, loop or jump) moves at the live tempo once the deck has
+/// played, and follows the play position while the track has not left it.
+/// The mocked scaler makes positions exact.
+class EngineBufferSlipTest : public MockedEngineBackendTest {
+  protected:
+    EngineBufferSlipTest() {
+        mixxx::Time::setTestMode(true);
+    }
+    ~EngineBufferSlipTest() override {
+        mixxx::Time::setTestMode(false);
+    }
+
+    // BaseSignalPathTest processes 1024 samples, 512 stereo frames.
+    static constexpr double kFrames = 512.0;
+
+    void ProcessBuffer() {
+        const double rate = ControlObject::get(
+                ConfigKey(QStringLiteral("[App]"), QStringLiteral("samplerate")));
+        mixxx::Time::addTestTime(std::chrono::nanoseconds(
+                std::llround(kProcessBufferSize / 2.0 / rate * 1e9)));
+        MockedEngineBackendTest::ProcessBuffer();
+    }
+
+    void process(int buffers) {
+        for (int i = 0; i < buffers; ++i) {
+            ProcessBuffer();
+        }
+    }
+
+    EngineBuffer* buffer() const {
+        return m_pChannel1->getEngineBuffer();
+    }
+    double pos() const {
+        return buffer()->getPlayPos().value();
+    }
+    double slip() const {
+        return buffer()->getSlipPos().value();
+    }
+    void set(const char* name, double value) {
+        ControlObject::set(ConfigKey(m_sGroup1, QString::fromLatin1(name)), value);
+    }
+    double get(const char* name) const {
+        return ControlObject::get(ConfigKey(m_sGroup1, QString::fromLatin1(name)));
+    }
+    void seek(double frame) {
+        buffer()->queueNewPlaypos(mixxx::audio::FramePos(frame), EngineBuffer::SEEK_EXACT);
+    }
+    /// Plays, turns slip mode on and plays on.
+    double playInSlip(int buffers) {
+        set("play", 1.0);
+        process(10);
+        set("slip_enabled", 1.0);
+        process(buffers);
+        return pos();
+    }
+};
+
+TEST_F(EngineBufferSlipTest, BackgroundWaitsForPlayAfterAPausedStart) {
+    process(2);
+    const double start = pos();
+    set("slip_enabled", 1.0);
+    process(10);
+    // Paused: the background does not move.
+    EXPECT_DOUBLE_EQ(start, slip());
+    set("play", 1.0);
+    process(30);
+    const double played = pos();
+    EXPECT_DOUBLE_EQ(start + 30 * kFrames, played);
+    EXPECT_DOUBLE_EQ(played, slip());
+    // Reverse leaves the background, which plays on forward.
+    set("reverse", 1.0);
+    process(20);
+    EXPECT_DOUBLE_EQ(played + 20 * kFrames, slip());
+    EXPECT_LT(pos(), played);
+}
+
+TEST_F(EngineBufferSlipTest, BackgroundFollowsTheLiveTempo) {
+    const double before = playInSlip(10);
+    set("reverse", 1.0);
+    process(10);
+    set("rate", 0.5);
+    const double ratio = get("rate_ratio");
+    ASSERT_GT(std::fabs(ratio - 1.0), 0.01);
+    process(10);
+    EXPECT_NEAR(before + 10 * kFrames + 10 * kFrames * ratio, slip(), 1e-6);
+}
+
+TEST_F(EngineBufferSlipTest, BackgroundIsThePlayPositionUntilTheTrackLeavesIt) {
+    playInSlip(10);
+    // A tempo change without a deviation cannot make the background drift.
+    set("rate", 0.5);
+    process(20);
+    EXPECT_DOUBLE_EQ(pos(), slip());
+}
+
+TEST_F(EngineBufferSlipTest, HotCueJumpKeepsTheBackground) {
+    const double before = playInSlip(20);
+    seek(before - 20000.0); // as a hot cue does
+    process(30);
+    EXPECT_DOUBLE_EQ(before + 30 * kFrames, slip());
+    EXPECT_NEAR(before - 20000.0 + 29 * kFrames, pos(), kFrames + 1);
+}
+
+TEST_F(EngineBufferSlipTest, BeatJumpKeepsTheBackground) {
+    m_pTrack1->trySetBpm(120.0);
+    const double before = playInSlip(20);
+    set("beatjump_4_forward", 1.0);
+    set("beatjump_4_forward", 0.0);
+    process(10);
+    // 4 beats at 120 BPM are 2 s of track.
+    EXPECT_GT(pos(), before + 80000.0);
+    EXPECT_DOUBLE_EQ(before + 10 * kFrames, slip());
+}
+
+TEST_F(EngineBufferSlipTest, SlipPauseKeepsTheBackgroundRunning) {
+    const double before = playInSlip(20);
+    set("play", 0.0);
+    process(30);
+    EXPECT_DOUBLE_EQ(before, pos());
+    EXPECT_DOUBLE_EQ(before + 30 * kFrames, slip());
+}
+
+TEST_F(EngineBufferSlipTest, AJumpOfThePausedDeckStartsTheBackgroundAnew) {
+    playInSlip(20);
+    set("play", 0.0);
+    process(10);
+    seek(100000.0); // CUE or a hot cue while paused
+    process(5);
+    EXPECT_DOUBLE_EQ(100000.0, pos());
+    EXPECT_DOUBLE_EQ(100000.0, slip());
+    set("play", 1.0);
+    process(10);
+    EXPECT_DOUBLE_EQ(pos(), slip());
+}
+
+TEST_F(EngineBufferSlipTest, SlipOffAfterAReverseReturnsToTheBackground) {
+    const double before = playInSlip(20);
+    set("reverse", 1.0);
+    process(20);
+    set("reverse", 0.0);
+    set("slip_enabled", 0.0);
+    process(1);
+    // The return seek plays this buffer from the background.
+    EXPECT_NEAR(before + 21 * kFrames, pos(), kFrames + 1);
+}
+
+/// Loops need the real read-ahead, so these run through the signal path.
+class EngineBufferSlipLoopTest : public SignalPathTest {
+  protected:
+    void set(const char* name, double value) {
+        ControlObject::set(ConfigKey(m_sGroup1, QString::fromLatin1(name)), value);
+    }
+    double pos() const {
+        return m_pChannel1->getEngineBuffer()->getPlayPos().value();
+    }
+    double slip() const {
+        return m_pChannel1->getEngineBuffer()->getSlipPos().value();
+    }
+    double framesPerBuffer() const {
+        // Track frames per output buffer at normal speed.
+        return kProcessBufferSize / 2.0 *
+                ControlObject::get(ConfigKey(m_sGroup1, QStringLiteral("track_samplerate"))) /
+                ControlObject::get(ConfigKey(QStringLiteral("[App]"),
+                        QStringLiteral("samplerate")));
+    }
+    void process(int buffers) {
+        for (int i = 0; i < buffers; ++i) {
+            ProcessBuffer();
+        }
+    }
+    /// A loop of `frames` from just before the play position.
+    void loopHere(double frames) {
+        const double start = pos() - 256.0;
+        set("loop_start_position", start * 2.0);
+        set("loop_end_position", (start + frames) * 2.0);
+        set("reloop_toggle", 1.0);
+        set("reloop_toggle", 0.0);
+        m_loopStart = start;
+        m_loopEnd = start + frames;
+    }
+    double m_loopStart = 0.0;
+    double m_loopEnd = 0.0;
+};
+
+TEST_F(EngineBufferSlipLoopTest, LoopMadeInSlipKeepsTheBackground) {
+    set("play", 1.0);
+    process(10);
+    set("slip_enabled", 1.0);
+    process(10);
+    loopHere(8192.0);
+    const double before = slip();
+    process(60); // about 30000 frames: several loop passes
+    EXPECT_GE(pos(), m_loopStart - 1.0);
+    EXPECT_LT(pos(), m_loopEnd + 1.0);
+    EXPECT_NEAR(before + 60 * framesPerBuffer(), slip(), framesPerBuffer() + 2.0);
+    // Slip off: on from the background.
+    set("slip_enabled", 0.0);
+    process(1);
+    EXPECT_GT(pos(), m_loopEnd);
+}
+
+TEST_F(EngineBufferSlipLoopTest, LoopOnBeforeSlipLoopsTheBackgroundToo) {
+    set("play", 1.0);
+    process(10);
+    loopHere(8192.0);
+    process(2);
+    set("slip_enabled", 1.0);
+    process(2);
+    set("reverse", 1.0);
+    process(60);
+    EXPECT_GE(slip(), m_loopStart - 1.0);
+    EXPECT_LT(slip(), m_loopEnd + 1.0);
+}
+
+} // namespace
+// End of AI-generated text.

@@ -605,6 +605,8 @@ void EngineBuffer::slotTrackLoaded(TrackPointer pTrack,
     m_slipPos = mixxx::audio::kStartFramePos;
     m_dSlipRate = 0;
     m_slipModeState = SlipModeState::Disabled;
+    m_slipDeviated = false;
+    m_slipBackgroundPlayed = false;
 
     m_pReplayGain->set(pTrack->getReplayGain().getRatio());
 
@@ -968,7 +970,9 @@ void EngineBuffer::processTrackLocked(
     bool is_reverse = false;
 
     // Update the slipped position and seek to it if slip mode was disabled.
-    processSlip(bufferSize);
+    // Mix Two: the background moves at the live tempo (sync included, bend
+    // and phase correction not).
+    processSlip(bufferSize, paused, baseSampleRate * tempoRatio);
 
     // Note: This may affect the m_playPos, play, scaler and crossfade buffer
     processSeek(paused);
@@ -991,6 +995,13 @@ void EngineBuffer::processTrackLocked(
             outputBufferSize,
             &is_scratching,
             &is_reverse);
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: a scratch or reverse in slip mode leaves the background.
+    if (m_bSlipEnabledProcessing && (is_scratching || is_reverse)) {
+        m_slipDeviated = true;
+    }
+    // End of AI-generated text.
 
     bool useIndependentPitchAndTempoScaling = false;
 
@@ -1323,27 +1334,63 @@ void EngineBuffer::process(CSAMPLE* pOutput, const std::size_t bufferSize) {
     m_bCrossfadeReady = false;
 }
 
-void EngineBuffer::processSlip(std::size_t bufferSize) {
+void EngineBuffer::processSlip(std::size_t bufferSize, bool paused, double backgroundRate) {
     // Do a single read from m_bSlipEnabled so we don't run in to race conditions.
     bool enabled = m_pSlipButton->toBool();
     if (enabled != m_bSlipEnabledProcessing) {
         m_bSlipEnabledProcessing = enabled;
         if (enabled) {
             m_slipPos = m_playPos;
-            m_dSlipRate = m_rate_old;
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // Mix Two: the background starts at the play position and moves
+            // only once the deck has played.
+            m_slipDeviated = false;
+            m_slipBackgroundPlayed = false;
+            // End of AI-generated text.
         } else {
             // If m_slipQuitAndAdopt is 1 we've already quit slip mode
             // but we don't seek in that case.
-            if (m_slipQuitAndAdopt.fetchAndStoreAcquire(0) == 0) {
+            // Mix Two: also no seek when the track never left the background:
+            // the background is the play position, and a seek would only
+            // reset the scaler.
+            if (m_slipQuitAndAdopt.fetchAndStoreAcquire(0) == 0 && m_slipDeviated) {
                 // TODO(owen) assuming that looping will get canceled properly
                 seekExact(m_slipPos.toNearestFrameBoundary());
             }
             m_slipPos = mixxx::audio::kStartFramePos;
+            m_slipDeviated = false;
         }
     }
 
     // Increment slip position even if it was just toggled -- this ensures the position is correct.
     if (enabled) {
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // Mix Two: until the deck plays, the background is where the track
+        // is (also after a scratch or a jump of the paused deck).
+        if (!m_slipBackgroundPlayed) {
+            m_slipDeviated = false;
+        }
+        if (!paused) {
+            m_slipBackgroundPlayed = true;
+        }
+        if (!m_slipDeviated) {
+            const bool loopMadeInSlip =
+                    m_pLoopingControl->isLoopingEnabled() &&
+                    !m_pLoopingControl->loopOrRepeatWasEnabledBeforeSlipEnable();
+            if (loopMadeInSlip || m_pLoopingControl->isLoopRollActive() ||
+                    (paused && m_slipBackgroundPlayed)) {
+                // A loop or roll made in slip mode, or a slip pause.
+                m_slipDeviated = true;
+            } else {
+                // Not left: the background is the play position, so it
+                // cannot drift.
+                m_slipPos = m_playPos;
+            }
+        }
+        // The live tempo, not the rate at the moment slip mode went on.
+        m_dSlipRate = m_slipBackgroundPlayed ? backgroundRate : 0.0;
+        // End of AI-generated text.
+
         // `bufferSize` originates from `SoundManager::onDeviceOutputCallback`
         // and is always a multiple of channel count, so we can safely use integer division
         // to find the number of frames per buffer here.
@@ -1474,6 +1521,23 @@ void EngineBuffer::processSeek(bool paused) {
         if (kLogger.traceEnabled()) {
             kLogger.trace() << "processSeek" << getGroup() << "Seek to" << position;
         }
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // Mix Two: in slip mode a jump of the playing deck (hot cue, beat
+        // jump, needle) leaves the background. A phase correction by sync moves
+        // the background with the track. A jump of the paused deck starts the
+        // background anew at the new position (as if slip mode went on there).
+        if (m_bSlipEnabledProcessing) {
+            if (paused) {
+                m_slipDeviated = false;
+                m_slipBackgroundPlayed = false;
+                m_slipPos = position;
+            } else if (seekType == SEEK_PHASE && !m_slipDeviated) {
+                m_slipPos += position - m_playPos;
+            } else {
+                m_slipDeviated = true;
+            }
+        }
+        // End of AI-generated text.
         setNewPlaypos(position);
         m_previousBufferSeek = true;
     }

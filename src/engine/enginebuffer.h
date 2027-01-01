@@ -122,6 +122,14 @@ class EngineBuffer : public EngineObject {
     mixxx::audio::FramePos getPlayPos() const {
         return m_playPos;
     }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    /// Mix Two: the slip background position (where the track would be
+    /// without the scratch, reverse, loop or jump). Only valid while slip mode
+    /// is on; for tests and the engine thread.
+    mixxx::audio::FramePos getSlipPos() const {
+        return m_slipPos;
+    }
+    // End of AI-generated text.
     bool getScratching() const;
     bool isReverse() const;
     /// Returns current bpm value (not thread-safe)
@@ -145,7 +153,7 @@ class EngineBuffer : public EngineObject {
 
     // The process methods all run in the audio callback.
     void process(CSAMPLE* pOut, const std::size_t bufferSize) override;
-    void processSlip(std::size_t bufferSize);
+    void processSlip(std::size_t bufferSize, bool paused, double backgroundRate);
     void postProcessLocalBpm();
     void postProcess(const std::size_t bufferSize);
 
@@ -443,6 +451,18 @@ class EngineBuffer : public EngineObject {
     bool m_bSlipEnabledProcessing;
 
     SlipModeState m_slipModeState;
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: true while the track has left the background (scratch,
+    // reverse, a loop or roll made in slip mode, a jump, slip pause). While
+    // false the background is the play position. Engine thread only.
+    bool m_slipDeviated = false;
+    // Mix Two: the deck has played since slip mode went on; before that the
+    // background does not move.
+    bool m_slipBackgroundPlayed = false;
+    // Mix Two: the previous buffer's paused state.
+    bool m_slipPausedOld = false;
+    // End of AI-generated text.
 
     // Track samples are always given assuming a stereo track
     ControlObject* m_pTrackSamples;
