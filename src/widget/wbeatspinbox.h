@@ -12,8 +12,12 @@ class SkinContext;
 class WBeatSpinBox : public QDoubleSpinBox, public WBaseWidget {
     Q_OBJECT
   public:
-    WBeatSpinBox(QWidget* parent, const ConfigKey& configKey, int decimals = 5,
-            double minimum = 0.03125, double maximum = 512.00);
+    // Mix Two: down to 1/64 beat (LoopingControl), which needs 6 decimals.
+    WBeatSpinBox(QWidget* parent,
+            const ConfigKey& configKey,
+            int decimals = 6,
+            double minimum = 0.015625,
+            double maximum = 512.00);
 
     void setup(const QDomNode& node, const SkinContext& context);
 

@@ -1,6 +1,7 @@
 #include "widget/wbeatspinbox.h"
 
 #include <QKeyEvent>
+#include <cmath>
 #include <QRegularExpression>
 
 #include "control/controlobject.h"
@@ -92,9 +93,10 @@ QString WBeatSpinBox::textFromValue(double value) const {
         sFracPart = fractionString(1, 4);
     } else if (dFracPart == 0.75) {
         sFracPart = fractionString(3, 4);
-    } else if (dFracPart == 0.33333) {
+    } else if (std::abs(dFracPart - 1.0 / 3) < 0.00001) {
+        // Mix Two: with 6 decimals the value is 0.333333, not 0.33333.
         sFracPart = fractionString(1, 3);
-    } else if (dFracPart == 0.66667) {
+    } else if (std::abs(dFracPart - 2.0 / 3) < 0.00001) {
         sFracPart = fractionString(2, 3);
     } else if (dFracPart == 0.125) {
         sFracPart = fractionString(1, 8);
@@ -152,6 +154,12 @@ QString WBeatSpinBox::textFromValue(double value) const {
         sFracPart = fractionString(29, 32);
     } else if (dFracPart == 0.96875) {
         sFracPart = fractionString(31, 32);
+    } else if (dFracPart > 0 && dFracPart * 64 == std::floor(dFracPart * 64)) {
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // Mix Two: the odd 64ths (1/64, 3/64, ... 63/64); the even ones are
+        // above as 32ths or less.
+        sFracPart = fractionString(static_cast<int>(dFracPart * 64), 64);
+        // End of AI-generated text.
     } else {
         return locale().toString(value, 'g', 5);
     }

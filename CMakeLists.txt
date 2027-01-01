@@ -3288,6 +3288,7 @@ if(BUILD_TESTING)
     src/test/wbatterytest.cpp
     src/test/wcombobox_test.cpp
     src/test/beatfxbeat_test.cpp
+    src/test/beatsizedisplay_test.cpp
     src/test/beatfxdelay_test.cpp
     src/test/beatfxquality_test.cpp
     src/test/beatfxlevel_test.cpp
