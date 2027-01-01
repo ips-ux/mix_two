@@ -22,6 +22,23 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### DDJ-800: SLIP and pad lights, tempo tap, fader start with 4 decks
+
+- The SLIP button flashes while the track plays on in the background. This
+  occurs with slip on during a loop or roll, a reverse, or a scratch.
+- In SAMPLER mode a pad flashes while its slot plays. A loaded slot is lit,
+  an empty slot is dark.
+- After you push PAGE, the pads show their lights in every pad mode.
+- SHIFT + headphones CUE taps the tempo of the deck. The BPM of the track
+  does not change.
+- A BEAT JUMP pad sets the beat jump size on the screen.
+- With 4 decks, SHIFT + crossfader starts only the deck that each side of the
+  DDJ-800 controls.
+- With 4 decks, the TRIM and EQ knobs of deck 1 and 2 no longer move those
+  of deck 3 and 4. This is not tested on a DDJ-800.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### USB export: players can find the analysis of a track
 
 Mix Two now puts the analysis files of a track in the folder that players
