@@ -1493,6 +1493,12 @@ PioneerDDJ800.padPressed = function(deck, mode, pad, pressed, shift) {
     case M.beatJump:
         if (pressed) {
             const size = PioneerDDJ800.beatJumpSizes[pad] * state.beatJumpScale;
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // The screen shows beatjump_size: set it to the size of the pad.
+            if (engine.getValue(group, "beatjump_size") !== size) {
+                engine.setValue(group, "beatjump_size", size);
+            }
+            // End of AI-generated text.
             engine.setValue(group, "beatjump", pad % 2 === 0 ? -size : size);
         }
         break;

@@ -1273,6 +1273,40 @@ check("instant double checks leave both sides at 0", values["[Skin],left_deck_al
 }
 // End of AI-generated text.
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// A BEAT JUMP pad writes its size to beatjump_size first (the size that the
+// screen shows), then jumps. No write when the size is the same.
+{
+    const g = "[Channel1]";
+    send(0x90, 0x20, 0x7F); // deck 1 to BEAT JUMP mode
+    P.decks[0].beatJumpScale = 1;
+    values[g + ",beatjump_size"] = 4;
+    n = sets.length;
+    send(0x97, 0x22, 0x7F); // pad 3: 2 beats to the left
+    send(0x97, 0x22, 0x00);
+    const since = setsSince(n).filter(s => s[0] === g);
+    const sizeAt = since.findIndex(s => s[1] === "beatjump_size" && s[2] === 2);
+    const jumpAt = since.findIndex(s => s[1] === "beatjump" && s[2] === -2);
+    check("beat jump pad 3 -> beatjump_size 2, then beatjump -2", sizeAt >= 0 && jumpAt > sizeAt);
+    n = sets.length;
+    send(0x97, 0x23, 0x7F); // pad 4: 2 beats to the right
+    check("beat jump pad 4 -> beatjump +2, no beatjump_size write when the size is the same",
+            did(n, g, "beatjump", 2) && !did(n, g, "beatjump_size"));
+    send(0x97, 0x23, 0x00);
+    send(0x90, 0x2E, 0x7F); // PAGE right in BEAT JUMP mode: sizes x2
+    n = sets.length;
+    send(0x97, 0x27, 0x7F); // pad 8: 16 beats to the right
+    check("beat jump: after PAGE right, pad 8 -> beatjump_size 16 and beatjump +16",
+            did(n, g, "beatjump_size", 16) && did(n, g, "beatjump", 16));
+    send(0x97, 0x27, 0x00);
+    n = sets.length;
+    send(0x97, 0x27, 0x00);
+    check("beat jump: pad release writes nothing", setsSince(n).length === 0);
+    P.decks[0].beatJumpScale = 1;
+    send(0x90, 0x1B, 0x7F); // deck 1 back to HOT CUE mode
+}
+// End of AI-generated text.
+
 // Every bound handler runs without throwing (press and release).
 let thrown = 0;
 for (const k of Object.keys(handlers)) {
