@@ -68,6 +68,7 @@ class DlgPrefSound : public DlgPreferencePage, public Ui::DlgPrefSoundDlg  {
     void micMonitorModeComboBoxChanged(int value);
     void talkoverDuckingComboBoxChanged(int value);
     void duckStrengthSpinBoxChanged(int value);
+    void updateDuckingLevelControls();
     // AI-generated (Claude Code). Start of AI-generated text.
     void previewVolumeSliderChanged(int position);
     void previewVolumeControlChanged();
@@ -128,6 +129,8 @@ class DlgPrefSound : public DlgPreferencePage, public Ui::DlgPrefSoundDlg  {
     PollingControlProxy m_pMicMonitorMode;
     PollingControlProxy m_pTalkoverDucking;
     PollingControlProxy m_pDuckStrength;
+    // Mix Two: [Master],duckLevel, the talk over level.
+    PollingControlProxy m_pDuckLevel;
     PollingControlProxy m_pKeylockEngine;
 
     parented_ptr<ControlProxy> m_pAudioLatencyOverloadCount;

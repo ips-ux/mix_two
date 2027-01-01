@@ -504,21 +504,11 @@ void EngineMixer::process(const std::size_t bufferSize) {
                 CSAMPLE_GAIN_ONE);
     }
 
-    switch (m_pTalkoverDucking->getMode()) {
-    case EngineTalkoverDucking::OFF:
-        m_pTalkoverDucking->setAboveThreshold(false);
-        break;
-    case EngineTalkoverDucking::AUTO:
-        m_pTalkoverDucking->processKey(m_talkover.data(), bufferSize);
-        break;
-    case EngineTalkoverDucking::MANUAL:
-        m_pTalkoverDucking->setAboveThreshold(!m_activeTalkoverChannels.isEmpty());
-        break;
-    default:
-        DEBUG_ASSERT("!Unknown Ducking mode");
-        m_pTalkoverDucking->setAboveThreshold(false);
-        break;
-    }
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: the ducking modes are in EngineTalkoverDucking::processKey().
+    m_pTalkoverDucking->processKey(
+            m_talkover.data(), bufferSize, !m_activeTalkoverChannels.isEmpty());
+    // End of AI-generated text.
 
     // Calculate the crossfader gains for left and right side of the crossfader
     CSAMPLE_GAIN crossfaderLeftGain, crossfaderRightGain;
@@ -610,6 +600,10 @@ void EngineMixer::process(const std::size_t bufferSize) {
             CSAMPLE_GAIN duckingGain = m_pTalkoverDucking->getGain(iFrames);
             SampleUtil::applyRampingGain(m_main.data(), m_duckingGainOld, duckingGain, bufferSize);
             m_duckingGainOld = duckingGain;
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // Mix Two: TALK OVER ADVANCED lowers the mid range only.
+            m_pTalkoverDucking->processAdvanced(m_main.data(), bufferSize);
+            // End of AI-generated text.
 
             if (headphoneEnabled) {
                 processHeadphones(mainMixGainInHeadphones, bufferSize);
@@ -657,6 +651,10 @@ void EngineMixer::process(const std::size_t bufferSize) {
             CSAMPLE_GAIN duckingGain = m_pTalkoverDucking->getGain(iFrames);
             SampleUtil::applyRampingGain(m_main.data(), m_duckingGainOld, duckingGain, bufferSize);
             m_duckingGainOld = duckingGain;
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // Mix Two: TALK OVER ADVANCED lowers the mid range only.
+            m_pTalkoverDucking->processAdvanced(m_main.data(), bufferSize);
+            // End of AI-generated text.
 
             if (headphoneEnabled) {
                 processHeadphones(mainMixGainInHeadphones, bufferSize);
@@ -722,6 +720,10 @@ void EngineMixer::process(const std::size_t bufferSize) {
             CSAMPLE_GAIN duckingGain = m_pTalkoverDucking->getGain(iFrames);
             SampleUtil::applyRampingGain(m_main.data(), m_duckingGainOld, duckingGain, bufferSize);
             m_duckingGainOld = duckingGain;
+            // AI-generated (Claude Code). Start of AI-generated text.
+            // Mix Two: TALK OVER ADVANCED lowers the mid range only.
+            m_pTalkoverDucking->processAdvanced(m_main.data(), bufferSize);
+            // End of AI-generated text.
 
             if (headphoneEnabled) {
                 processHeadphones(mainMixGainInHeadphones, bufferSize);

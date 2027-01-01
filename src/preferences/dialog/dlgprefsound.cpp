@@ -103,6 +103,7 @@ DlgPrefSound::DlgPrefSound(QWidget* pParent,
           m_pMicMonitorMode(kMasterGroup, QStringLiteral("talkover_mix")),
           m_pTalkoverDucking(kMasterGroup, QStringLiteral("talkoverDucking")),
           m_pDuckStrength(kMasterGroup, QStringLiteral("duckStrength")),
+          m_pDuckLevel(kMasterGroup, QStringLiteral("duckLevel")),
           m_pKeylockEngine(kKeylockEngingeCfgkey),
           m_settingsModified(false),
           m_bLatencyChanged(false),
@@ -249,6 +250,13 @@ DlgPrefSound::DlgPrefSound(QWidget* pParent,
             QVariant(static_cast<int>(EngineTalkoverDucking::AUTO)));
     talkoverDuckingComboBox->addItem(tr("Manual"),
             QVariant(static_cast<int>(EngineTalkoverDucking::MANUAL)));
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: the TALK OVER modes of rekordbox.
+    talkoverDuckingComboBox->addItem(tr("Normal"),
+            QVariant(static_cast<int>(EngineTalkoverDucking::NORMAL)));
+    talkoverDuckingComboBox->addItem(tr("Advanced"),
+            QVariant(static_cast<int>(EngineTalkoverDucking::ADVANCED)));
+    // End of AI-generated text.
     talkoverDuckingComboBox->setCurrentIndex(talkoverDuckingComboBox->findData(
             static_cast<int>(m_pTalkoverDucking.get())));
     connect(talkoverDuckingComboBox,
@@ -263,6 +271,24 @@ DlgPrefSound::DlgPrefSound(QWidget* pParent,
             QOverload<int>::of(&QSpinBox::valueChanged),
             this,
             &DlgPrefSound::duckStrengthSpinBoxChanged);
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Mix Two: the talk over level of the Normal and Advanced modes.
+    for (const int level : EngineTalkoverDucking::kTalkoverLevelsDb) {
+        duckLevelComboBox->addItem(tr("%1 dB").arg(level), level);
+    }
+    duckLevelComboBox->setCurrentIndex(duckLevelComboBox->findData(
+            static_cast<int>(m_pDuckLevel.get())));
+    connect(duckLevelComboBox,
+            QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this,
+            [this](int index) {
+                if (index >= 0) {
+                    m_pDuckLevel.set(duckLevelComboBox->itemData(index).toDouble());
+                }
+            });
+    updateDuckingLevelControls();
+    // End of AI-generated text.
 
 #ifdef __PIPEWIRE__
     if (CmdlineArgs::Instance().getDeveloper()) {
@@ -623,10 +649,14 @@ void DlgPrefSound::slotUpdate() {
     {
         const QSignalBlocker modeBlocker(talkoverDuckingComboBox);
         const QSignalBlocker strengthBlocker(duckStrengthSpinBox);
+        const QSignalBlocker levelBlocker(duckLevelComboBox);
         talkoverDuckingComboBox->setCurrentIndex(talkoverDuckingComboBox->findData(
                 static_cast<int>(m_pTalkoverDucking.get())));
         duckStrengthSpinBox->setValue(
                 static_cast<int>(std::lround(m_pDuckStrength.get() * 100)));
+        duckLevelComboBox->setCurrentIndex(duckLevelComboBox->findData(
+                static_cast<int>(m_pDuckLevel.get())));
+        updateDuckingLevelControls();
     }
     // AI-generated (Claude Code). Start of AI-generated text.
     previewVolumeControlChanged();
@@ -1448,6 +1478,12 @@ void DlgPrefSound::slotResetToDefaults() {
             static_cast<int>(EngineTalkoverDucking::AUTO)));
     m_pDuckStrength.set(0.9);
     duckStrengthSpinBox->setValue(90);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    m_pDuckLevel.set(EngineTalkoverDucking::kDefaultTalkoverLevelDb);
+    duckLevelComboBox->setCurrentIndex(
+            duckLevelComboBox->findData(EngineTalkoverDucking::kDefaultTalkoverLevelDb));
+    updateDuckingLevelControls();
+    // End of AI-generated text.
 
     latencyCompensationSpinBox->setValue(latencyCompensationSpinBox->minimum());
 
@@ -1529,6 +1565,21 @@ void DlgPrefSound::micMonitorModeComboBoxChanged(int value) {
 
 void DlgPrefSound::talkoverDuckingComboBoxChanged(int value) {
     m_pTalkoverDucking.set(talkoverDuckingComboBox->itemData(value).toDouble());
+    updateDuckingLevelControls();
+}
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// Mix Two: the talk over level is for Normal and Advanced, the ducking
+// strength for Auto and Manual.
+void DlgPrefSound::updateDuckingLevelControls() {
+    const int mode = talkoverDuckingComboBox->currentData().toInt();
+    const bool pioneer = mode == EngineTalkoverDucking::NORMAL ||
+            mode == EngineTalkoverDucking::ADVANCED;
+    duckLevelLabel->setEnabled(pioneer);
+    duckLevelComboBox->setEnabled(pioneer);
+    duckStrengthLabel->setEnabled(!pioneer);
+    duckStrengthSpinBox->setEnabled(!pioneer);
+// End of AI-generated text.
 }
 
 // AI-generated (Claude Code). Start of AI-generated text.
