@@ -5,11 +5,26 @@
 #include <cmath>
 
 #include "effects/backends/builtin/beatfxcommon.h"
+#include "effects/backends/builtin/beatfxdelayeffect.h"
+#include "effects/backends/builtin/beatfxechoeffect.h"
+#include "effects/backends/builtin/beatfxflangereffect.h"
+#include "effects/backends/builtin/beatfxreverbeffect.h"
+#include "effects/backends/builtin/beatfxrolleffect.h"
+#include "effects/backends/builtin/beatfxspiraleffect.h"
+#include "effects/backends/builtin/beatfxtranseffect.h"
+#include "effects/backends/builtin/colorfxfiltereffect.h"
 #include "engine/effects/engineeffectparameter.h"
 #include "engine/engine.h"
 #include "util/sample.h"
 
 namespace {
+// Choice: the delay memory of the PAD FX ROLL, SLIP ROLL, ECHO, PING PONG
+// and SPIRAL is sized for this rate (their 8 s hold 96000 frames: 2 s at
+// 48 kHz, 1 s at 96 kHz), so all types of both banks fit in 25 MB per
+// deck. A longer beat is cut to what fits.
+constexpr int kPadDelaySizingRate = 12000;
+// Choice: a wet PAD FX rings at most 16 beats after its release.
+constexpr double kPadTailBeats = 16.0;
 // Choice: every switch of the sound (on, off, release) takes 5 ms.
 constexpr double kFadeSeconds = 0.005;
 // ECHO: each pass is 0.6 of the one before; the ends of each pass fade in
@@ -56,6 +71,15 @@ PadFxHostState::PadFxHostState(const QString& deckGroup)
         pBeat = std::make_unique<PollingControlProxy>(
                 ConfigKey(group, QStringLiteral("release_beat")),
                 ControlFlag::AllowMissingOrInvalid);
+        pMask = std::make_unique<PollingControlProxy>(
+                ConfigKey(group, QStringLiteral("held_mask")),
+                ControlFlag::AllowMissingOrInvalid);
+        pBeatOffset = std::make_unique<PollingControlProxy>(
+                ConfigKey(group, QStringLiteral("beat_offset")),
+                ControlFlag::AllowMissingOrInvalid);
+        padOut = mixxx::SampleBuffer(kMaxEngineSamples);
+        padFx = mixxx::SampleBuffer(kMaxEngineSamples);
+        padSend = mixxx::SampleBuffer(kMaxEngineSamples);
     }
     const auto pManifest = BeatFxVinylBrakeEffect::getManifest();
     QMap<QString, EngineEffectParameterPointer> parameters;
@@ -73,7 +97,9 @@ PadFxHostState::PadFxHostState(const QString& deckGroup)
 
 std::size_t PadFxHostState::bytes() const {
     std::size_t samples = static_cast<std::size_t>(brakeOut.size()) +
-            static_cast<std::size_t>(brakeState.buffer.size());
+            static_cast<std::size_t>(brakeState.buffer.size()) +
+            static_cast<std::size_t>(padOut.size()) + static_cast<std::size_t>(padFx.size()) +
+            static_cast<std::size_t>(padSend.size());
     for (const auto& voice : echo) {
         samples += static_cast<std::size_t>(voice.buffer.size());
     }
@@ -115,6 +141,234 @@ void PadFxHostEffect::initialize(const QSet<ChannelHandleAndGroup>& activeInputC
     for (const auto& input : activeInputChannels) {
         addStates(input.handle(), input.name());
     }
+    for (int p = 0; p < padfx::kNumPresets; ++p) {
+        const QString items[3] = {QStringLiteral("type"),
+                QStringLiteral("beat"),
+                QStringLiteral("level")};
+        for (int i = 0; i < 3; ++i) {
+            m_table[p][i] = std::make_unique<PollingControlProxy>(
+                    ConfigKey(QStringLiteral("[PadFX]"), padfx::tableItem(p, items[i])),
+                    ControlFlag::AllowMissingOrInvalid);
+        }
+    }
+    createInner(activeInputChannels, registeredOutputChannels);
+}
+
+namespace {
+std::unique_ptr<EffectProcessor> makeInner(int type, EffectManifestPointer* pManifest) {
+    switch (type) {
+    case padfx::kRoll:
+        *pManifest = BeatFxRoll::getManifest();
+        return std::make_unique<BeatFxRoll>();
+    case padfx::kSlipRoll:
+        *pManifest = BeatFxSlipRoll::getManifest();
+        return std::make_unique<BeatFxSlipRoll>();
+    case padfx::kEcho:
+        *pManifest = BeatFxEcho::getManifest();
+        return std::make_unique<BeatFxEcho>();
+    case padfx::kPingPong:
+        *pManifest = BeatFxPingPongEffect::getManifest();
+        return std::make_unique<BeatFxPingPongEffect>();
+    case padfx::kSpiral:
+        *pManifest = BeatFxSpiralEffect::getManifest();
+        return std::make_unique<BeatFxSpiralEffect>();
+    case padfx::kReverb:
+        *pManifest = BeatFxReverbEffect::getManifest();
+        return std::make_unique<BeatFxReverbEffect>();
+    case padfx::kTrans:
+        *pManifest = BeatFxTransEffect::getManifest();
+        return std::make_unique<BeatFxTransEffect>();
+    case padfx::kFlanger:
+        *pManifest = BeatFxFlanger::getManifest();
+        return std::make_unique<BeatFxFlanger>();
+    case padfx::kPhaser:
+        *pManifest = BeatFxPhaser::getManifest();
+        return std::make_unique<BeatFxPhaser>();
+    case padfx::kHpf:
+    case padfx::kLpf:
+        *pManifest = ColorFxFilter::getManifest();
+        return std::make_unique<ColorFxFilter>();
+    case padfx::kNoise:
+        *pManifest = ColorFxNoise::getManifest();
+        return std::make_unique<ColorFxNoise>();
+    default:
+        return nullptr;
+    }
+}
+
+bool hasLongDelay(int type) {
+    return type == padfx::kRoll || type == padfx::kSlipRoll || type == padfx::kEcho ||
+            type == padfx::kPingPong || type == padfx::kSpiral;
+}
+} // namespace
+
+void PadFxHostEffect::createInner(const QSet<ChannelHandleAndGroup>& activeInputChannels,
+        const QSet<ChannelHandleAndGroup>& registeredOutputChannels) {
+    const mixxx::EngineParameters delaySizing(
+            mixxx::audio::SampleRate(kPadDelaySizingRate), kMaxEngineFrames);
+    for (int type = padfx::kFirstEffectType; type <= padfx::kLastEffectType; ++type) {
+        Inner& inner = m_inner[type];
+        EffectManifestPointer pManifest;
+        inner.pEffect = makeInner(type, &pManifest);
+        if (!inner.pEffect || !pManifest) {
+            continue;
+        }
+        for (const auto& pParameter : pManifest->parameters()) {
+            inner.parameters.insert(pParameter->id(),
+                    EngineEffectParameterPointer(new EngineEffectParameter(pParameter)));
+            if (pParameter->id() == QStringLiteral("beat")) {
+                inner.beatMax = pParameter->getMaximum();
+            }
+        }
+        inner.pBeat = inner.parameters.value(QStringLiteral("beat"));
+        inner.pLevel = inner.parameters.value(QStringLiteral("depth"));
+        inner.pColor = inner.parameters.value(QStringLiteral("color"));
+        inner.wet = pManifest->addDryToWet();
+        inner.pEffect->loadEngineEffectParameters(inner.parameters);
+        inner.pEffect->initialize(activeInputChannels,
+                registeredOutputChannels,
+                hasLongDelay(type) ? delaySizing : maxParameters());
+    }
+}
+
+const CSAMPLE* PadFxHostEffect::padStage(PadFxHostState* pState,
+        const ChannelHandle& inputHandle,
+        const ChannelHandle& outputHandle,
+        const CSAMPLE* pInput,
+        const mixxx::EngineParameters& engineParameters,
+        const GroupFeatureState& groupFeatures) {
+    if (!pState->pMask) {
+        return pInput;
+    }
+    const auto maskBits = static_cast<unsigned long long>(std::llround(pState->pMask->get()));
+    const int offset = static_cast<int>(std::lround(pState->pBeatOffset->get()));
+    std::array<int, padfx::kNumTypes> activePreset;
+    activePreset.fill(-1);
+    bool work = false;
+    for (int p = 0; p < padfx::kNumPresets; ++p) {
+        if ((maskBits >> p) & 1ULL) {
+            const int type = static_cast<int>(std::lround(m_table[p][0]->get()));
+            if (padfx::isEffectType(type)) {
+                activePreset[type] = p;
+                work = true;
+            }
+        }
+    }
+    for (const auto& voice : pState->voices) {
+        work = work || voice.running;
+    }
+    if (!work) {
+        return pInput;
+    }
+
+    const int frames = engineParameters.framesPerBuffer();
+    const int samples = engineParameters.samplesPerBuffer();
+    const double sampleRate = engineParameters.sampleRate();
+    const auto step = static_cast<CSAMPLE>(frames / (kFadeSeconds * sampleRate));
+    const double tailLimit =
+            kPadTailBeats * beatfx::beatSeconds(groupFeatures) * sampleRate;
+    CSAMPLE* y = pState->padOut.data();
+    CSAMPLE* fx = pState->padFx.data();
+    CSAMPLE* send = pState->padSend.data();
+    SampleUtil::copy(y, pInput, samples);
+
+    for (int type = padfx::kFirstEffectType; type <= padfx::kLastEffectType; ++type) {
+        Inner& inner = m_inner[type];
+        PadFxHostState::Voice& voice = pState->voices[type];
+        const bool on = activePreset[type] >= 0;
+        if (!inner.pEffect || (!on && !voice.running)) {
+            continue;
+        }
+        if (on && !voice.running) {
+            voice.running = true;
+            voice.first = true;
+            voice.gain = 0;
+            voice.quietBuffers = 0;
+        }
+        if (on) {
+            const int p = activePreset[type];
+            voice.tailFrames = 0;
+            if (inner.pBeat) {
+                const double beat = std::round(m_table[p][1]->get()) + offset;
+                inner.pBeat->setValue(std::clamp(beat, 0.0, inner.beatMax));
+            }
+            const double level = std::clamp(m_table[p][2]->get(), 0.0, 1.0);
+            if (inner.pLevel) {
+                inner.pLevel->setValue(level);
+            }
+            if (inner.pColor) {
+                inner.pColor->setValue(type == padfx::kLpf ? 0.5 - 0.5 * level : 0.5 + 0.5 * level);
+            }
+        }
+        const CSAMPLE g0 = voice.gain;
+        const CSAMPLE g1 = moveTowards(g0, on ? 1.0f : 0.0f, step);
+        const EffectEnableState enableState =
+                voice.first ? EffectEnableState::Enabling : EffectEnableState::Enabled;
+        voice.first = false;
+        if (!inner.wet) {
+            // The effect replaces the sound: crossfade to it.
+            inner.pEffect->process(inputHandle,
+                    outputHandle,
+                    y,
+                    fx,
+                    engineParameters,
+                    enableState,
+                    groupFeatures);
+            for (int f = 0; f < frames; ++f) {
+                const CSAMPLE g = g0 + (g1 - g0) * (f + 1) / frames;
+                y[f * 2] += g * (fx[f * 2] - y[f * 2]);
+                y[f * 2 + 1] += g * (fx[f * 2 + 1] - y[f * 2 + 1]);
+            }
+            voice.gain = g1;
+            if (!on && g1 == 0) {
+                // Once more, switching off, so it starts clean next time.
+                inner.pEffect->process(inputHandle,
+                        outputHandle,
+                        y,
+                        fx,
+                        engineParameters,
+                        EffectEnableState::Disabling,
+                        groupFeatures);
+                voice.running = false;
+            }
+        } else {
+            // The effect adds to the sound: fade its input, keep the tail.
+            for (int f = 0; f < frames; ++f) {
+                const CSAMPLE g = g0 + (g1 - g0) * (f + 1) / frames;
+                send[f * 2] = y[f * 2] * g;
+                send[f * 2 + 1] = y[f * 2 + 1] * g;
+            }
+            inner.pEffect->process(inputHandle,
+                    outputHandle,
+                    send,
+                    fx,
+                    engineParameters,
+                    enableState,
+                    groupFeatures);
+            CSAMPLE peak = 0;
+            for (int i = 0; i < samples; ++i) {
+                y[i] += fx[i];
+                peak = std::max(peak, std::abs(fx[i]));
+            }
+            voice.gain = g1;
+            if (!on) {
+                voice.tailFrames += frames;
+                voice.quietBuffers = peak < kSilent ? voice.quietBuffers + 1 : 0;
+                if (g1 == 0 && (voice.quietBuffers >= 2 || voice.tailFrames > tailLimit)) {
+                    SampleUtil::clear(send, samples);
+                    inner.pEffect->process(inputHandle,
+                            outputHandle,
+                            send,
+                            fx,
+                            engineParameters,
+                            EffectEnableState::Disabling,
+                            groupFeatures);
+                    voice.running = false;
+                }
+            }
+        }
+    }
+    return y;
 }
 
 void PadFxHostEffect::initializeInputChannel(ChannelHandle inputChannel,
@@ -188,7 +442,10 @@ void PadFxHostEffect::process(const ChannelHandle& inputHandle,
         SampleUtil::copy(pOutput, pInput, engineParameters.samplesPerBuffer());
         return;
     }
-    processState(pState, pInput, pOutput, engineParameters, groupFeatures);
+    // The PAD FX first, then the Release FX on their sound.
+    const CSAMPLE* pSound = padStage(
+            pState, inputHandle, outputHandle, pInput, engineParameters, groupFeatures);
+    processState(pState, pSound, pOutput, engineParameters, groupFeatures);
 }
 
 void PadFxHostEffect::startEcho(PadFxHostState* pState, double lengthFrames, double sampleRate) {

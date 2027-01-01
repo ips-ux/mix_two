@@ -19,6 +19,15 @@
 // speed slowing to 0 in the beat length, and fades out in the last 20 % of
 // it. At the release of VINYL BRAKE or BACKSPIN the sound comes back within
 // 5 ms.
+//
+// PAD FX: the host also holds one effect of each PAD FX type (the BEAT FX
+// and SOUND COLOR FX classes, by identity). [PadFX_<deck>],held_mask says
+// which presets of the [PadFX] table play, beat_offset changes their beat.
+// Each effect fades in and out in 5 ms; an effect that adds to the dry
+// sound (ECHO, SPIRAL, ...) keeps ringing after the release until its tail
+// is silent or 16 beats have passed. To fit the memory limit, the delay
+// memory of ROLL, SLIP ROLL, ECHO, PING PONG and SPIRAL is sized for
+// kPadDelaySizingRate (choice): their 8 s become 2 s at 48 kHz.
 
 #include <QList>
 #include <QString>
@@ -30,6 +39,7 @@
 #include "effects/backends/builtin/beatfxvinylbrakeeffect.h"
 #include "effects/backends/builtin/releasefxcommon.h"
 #include "effects/backends/effectprocessor.h"
+#include "effects/padfx/padfxtable.h"
 #include "util/samplebuffer.h"
 
 class PadFxHostState {
@@ -79,6 +89,23 @@ class PadFxHostState {
     CSAMPLE fade = 0;
     CSAMPLE fadeTarget = 0;
     int lastCommand = 0;
+
+    // PAD FX: the held presets (one bit each) and the beat change, from the
+    // deck's PadFxManager controls.
+    std::unique_ptr<PollingControlProxy> pMask;
+    std::unique_ptr<PollingControlProxy> pBeatOffset;
+    // One voice for each effect type: its 5 ms fade and its tail.
+    struct Voice {
+        CSAMPLE gain = 0;
+        bool running = false;
+        bool first = true;
+        int quietBuffers = 0;
+        double tailFrames = 0;
+    };
+    std::array<Voice, padfx::kNumTypes> voices;
+    mixxx::SampleBuffer padOut;
+    mixxx::SampleBuffer padFx;
+    mixxx::SampleBuffer padSend;
 };
 
 class PadFxHostEffect : public EffectProcessor {
@@ -114,6 +141,25 @@ class PadFxHostEffect : public EffectProcessor {
     PadFxHostState* state(const ChannelHandle& input, const ChannelHandle& output) const;
 
   private:
+    // One effect of each PAD FX type, shared by the states of this deck
+    // (each effect keeps its own state for each output).
+    struct Inner {
+        std::unique_ptr<EffectProcessor> pEffect;
+        QMap<QString, EngineEffectParameterPointer> parameters;
+        EngineEffectParameterPointer pBeat;
+        EngineEffectParameterPointer pLevel; // depth
+        EngineEffectParameterPointer pColor; // the SOUND COLOR FX knob
+        double beatMax = 0;
+        bool wet = false; // the chain adds the dry sound to its output
+    };
+    void createInner(const QSet<ChannelHandleAndGroup>& activeInputChannels,
+            const QSet<ChannelHandleAndGroup>& registeredOutputChannels);
+    const CSAMPLE* padStage(PadFxHostState* pState,
+            const ChannelHandle& inputHandle,
+            const ChannelHandle& outputHandle,
+            const CSAMPLE* pInput,
+            const mixxx::EngineParameters& engineParameters,
+            const GroupFeatureState& groupFeatures);
     void addStates(ChannelHandle input, const QString& group);
     void startEcho(PadFxHostState* pState, double lengthFrames, double sampleRate);
     void processState(PadFxHostState* pState,
@@ -122,6 +168,9 @@ class PadFxHostEffect : public EffectProcessor {
             const mixxx::EngineParameters& engineParameters,
             const GroupFeatureState& groupFeatures);
 
+    std::array<Inner, padfx::kNumTypes> m_inner;
+    // [preset][type, beat, level] of the [PadFX] table.
+    std::array<std::array<std::unique_ptr<PollingControlProxy>, 3>, padfx::kNumPresets> m_table;
     QList<ChannelHandle> m_outputs;
     // [input handle][output handle]
     std::vector<std::vector<std::unique_ptr<PadFxHostState>>> m_states;

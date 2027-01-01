@@ -12,8 +12,13 @@
 
 namespace {
 const QString kGroup = QStringLiteral("[ReleaseFX]");
+const QString kTableGroup = QStringLiteral("[PadFX]");
 const QString kBeatFxUnit = QStringLiteral("[EffectRack1_EffectUnit1]");
 const QString kBeatFxSlot = QStringLiteral("[EffectRack1_EffectUnit1_Effect1]");
+constexpr int kTableType = 0;
+constexpr int kTableBeat = 1;
+constexpr int kTableLevel = 2;
+constexpr int kTableHold = 3;
 } // namespace
 
 struct PadFxManager::Deck {
@@ -23,6 +28,25 @@ struct PadFxManager::Deck {
     // the beat step of the length (0 to 8).
     std::unique_ptr<ControlObject> pRelease;
     std::unique_ptr<ControlObject> pReleaseBeat;
+    std::unique_ptr<ControlObject> pMask;
+    std::unique_ptr<ControlObject> pBeatOffset;
+    // Written by the controller and the screen.
+    std::unique_ptr<ControlObject> pBank;
+    std::unique_ptr<ControlObject> pPage;
+    std::array<std::unique_ptr<ControlPushButton>, padfx::kPadsPerPage> pads;
+    std::array<std::unique_ptr<ControlObject>, padfx::kPadsPerPage> padActive;
+    std::unique_ptr<ControlPushButton> pBeatUp;
+    std::unique_ptr<ControlPushButton> pBeatDown;
+    // The state of each pad, written by its press in any thread.
+    std::array<std::atomic<int>, padfx::kPadsPerPage> latched;   // the preset
+    std::array<std::atomic<unsigned>, padfx::kPadsPerPage> order; // press count
+    std::array<std::atomic<bool>, padfx::kPadsPerPage> toggled;   // HOLD ON
+    std::array<std::atomic<bool>, padfx::kPadsPerPage> cancelled; // by a Release FX
+    std::atomic<int> beatOffset{0};
+
+    bool held(int pad) const {
+        return (pads[pad]->get() > 0 || toggled[pad].load()) && !cancelled[pad].load();
+    }
 };
 
 PadFxManager::PadFxManager(std::function<void()> cancelCfx)
@@ -48,9 +72,36 @@ PadFxManager::PadFxManager(std::function<void()> cancelCfx)
             m_pHold.get(),
             [this](double value) { holdChanged(value); },
             Qt::DirectConnection);
+
+    // The PAD FX table, saved; the default applies only when nothing is
+    // saved.
+    const auto& defaults = padfx::defaultTable();
+    m_table.resize(padfx::kNumPresets);
+    for (int p = 0; p < padfx::kNumPresets; ++p) {
+        const double values[4] = {static_cast<double>(defaults[p].type),
+                static_cast<double>(defaults[p].beat),
+                defaults[p].level,
+                0.0};
+        const QString items[4] = {QStringLiteral("type"),
+                QStringLiteral("beat"),
+                QStringLiteral("level"),
+                QStringLiteral("hold")};
+        for (int i = 0; i < 4; ++i) {
+            m_table[p][i] = std::make_unique<ControlObject>(
+                    ConfigKey(kTableGroup, padfx::tableItem(p, items[i])),
+                    true,
+                    false,
+                    true,
+                    values[i]);
+        }
+    }
 }
 
 PadFxManager::~PadFxManager() = default;
+
+int PadFxManager::tableValue(int preset, int item) const {
+    return static_cast<int>(std::lround(m_table[preset][item]->get()));
+}
 
 void PadFxManager::addDeck(const QString& deckGroup) {
     const int count = m_numDecks.load(std::memory_order_acquire);
@@ -63,13 +114,59 @@ void PadFxManager::addDeck(const QString& deckGroup) {
         return;
     }
     auto pDeck = std::make_unique<Deck>();
+    Deck* pRaw = pDeck.get();
     pDeck->group = deckGroup;
     pDeck->routeKey = ConfigKey(kBeatFxUnit, QStringLiteral("group_%1_enable").arg(deckGroup));
-    const QString hostGroup = PadFxHostEffect::deckGroup(deckGroup);
-    pDeck->pRelease = std::make_unique<ControlObject>(ConfigKey(hostGroup, QStringLiteral("release")));
-    pDeck->pReleaseBeat = std::make_unique<ControlObject>(
-            ConfigKey(hostGroup, QStringLiteral("release_beat")));
-    pDeck->pReleaseBeat->set(beatfx::kDefaultBeatIndex);
+    const QString group = PadFxHostEffect::deckGroup(deckGroup);
+    const auto make = [&group](const QString& item, double value = 0.0) {
+        auto pControl = std::make_unique<ControlObject>(ConfigKey(group, item));
+        pControl->set(value);
+        return pControl;
+    };
+    pDeck->pRelease = make(QStringLiteral("release"));
+    pDeck->pReleaseBeat = make(QStringLiteral("release_beat"), beatfx::kDefaultBeatIndex);
+    pDeck->pMask = make(QStringLiteral("held_mask"));
+    pDeck->pBeatOffset = make(QStringLiteral("beat_offset"));
+    pDeck->pBank = make(QStringLiteral("bank"), 1);
+    pDeck->pPage = make(QStringLiteral("page"), 1);
+    for (int k = 0; k < padfx::kPadsPerPage; ++k) {
+        pDeck->latched[k].store(0);
+        pDeck->order[k].store(0);
+        pDeck->toggled[k].store(false);
+        pDeck->cancelled[k].store(false);
+        pDeck->padActive[k] = make(QStringLiteral("pad%1_active").arg(k + 1));
+        pDeck->pads[k] = std::make_unique<ControlPushButton>(
+                ConfigKey(group, QStringLiteral("pad%1").arg(k + 1)));
+        QObject::connect(
+                pDeck->pads[k].get(),
+                &ControlObject::valueChanged,
+                pDeck->pads[k].get(),
+                [this, pRaw, k](double value) { padChanged(pRaw, k, value); },
+                Qt::DirectConnection);
+    }
+    pDeck->pBeatUp = std::make_unique<ControlPushButton>(ConfigKey(group, QStringLiteral("beat_up")));
+    pDeck->pBeatDown =
+            std::make_unique<ControlPushButton>(ConfigKey(group, QStringLiteral("beat_down")));
+    QObject::connect(
+            pDeck->pBeatUp.get(),
+            &ControlObject::valueChanged,
+            pDeck->pBeatUp.get(),
+            [this, pRaw](double value) {
+                if (value > 0) {
+                    beatStep(pRaw, 1);
+                }
+            },
+            Qt::DirectConnection);
+    QObject::connect(
+            pDeck->pBeatDown.get(),
+            &ControlObject::valueChanged,
+            pDeck->pBeatDown.get(),
+            [this, pRaw](double value) {
+                if (value > 0) {
+                    beatStep(pRaw, -1);
+                }
+            },
+            Qt::DirectConnection);
     m_decks[count] = std::move(pDeck);
     m_numDecks.store(count + 1, std::memory_order_release);
     // A deck that comes while Release FX is held joins it.
@@ -84,6 +181,55 @@ void PadFxManager::holdChanged(double value) {
         if (m_pApplyOnCfx->get() > 0 && m_cancelCfx) {
             QMetaObject::invokeMethod(m_pHold.get(), m_cancelCfx, Qt::QueuedConnection);
         }
+    }
+    sourceChanged();
+}
+
+void PadFxManager::padChanged(Deck* pDeck, int pad, double value) {
+    if (value > 0) {
+        const int bank = std::clamp(static_cast<int>(std::lround(pDeck->pBank->get())),
+                1,
+                padfx::kNumBanks);
+        const int page = std::clamp(static_cast<int>(std::lround(pDeck->pPage->get())),
+                1,
+                padfx::kNumPages);
+        const int preset = padfx::presetIndex(bank, page, pad + 1);
+        const int type = tableValue(preset, kTableType);
+        const bool holdOn = padfx::isReleaseType(type) && tableValue(preset, kTableHold) > 0;
+        if (holdOn && pDeck->toggled[pad].load() && pDeck->latched[pad].load() == preset) {
+            // HOLD ON: the second press turns it off.
+            pDeck->toggled[pad].store(false);
+            pDeck->cancelled[pad].store(true);
+        } else {
+            pDeck->latched[pad].store(preset);
+            pDeck->order[pad].store(m_pressCount.fetch_add(1) + 1);
+            pDeck->toggled[pad].store(holdOn);
+            pDeck->cancelled[pad].store(false);
+            if (padfx::isReleaseType(type)) {
+                // A Release FX turns the other pads off until they are
+                // pressed again.
+                for (int k = 0; k < padfx::kPadsPerPage; ++k) {
+                    if (k != pad) {
+                        pDeck->cancelled[k].store(true);
+                        pDeck->toggled[k].store(false);
+                    }
+                }
+            }
+        }
+    }
+    sourceChanged();
+}
+
+void PadFxManager::beatStep(Deck* pDeck, int delta) {
+    bool anyHeld = false;
+    for (int k = 0; k < padfx::kPadsPerPage; ++k) {
+        anyHeld = anyHeld || pDeck->held(k);
+    }
+    if (anyHeld) {
+        const int offset = std::clamp(pDeck->beatOffset.load() + delta,
+                -kMaxBeatOffset,
+                kMaxBeatOffset);
+        pDeck->beatOffset.store(offset);
     }
     sourceChanged();
 }
@@ -104,17 +250,84 @@ void PadFxManager::sourceChanged() {
 }
 
 void PadFxManager::updateDeck(Deck* pDeck) {
-    const bool hold = m_pHold->get() > 0;
-    // The effect units are made after the first decks, so the control may
-    // be missing here.
-    const ControlObject* pRoute =
-            ControlObject::getControl(pDeck->routeKey, ControlFlag::AllowMissingOrInvalid);
-    const bool routed = pRoute && pRoute->get() > 0;
-    const int type = std::clamp(static_cast<int>(std::lround(m_pType->get())),
-            0,
-            kNumReleaseTypes - 1);
+    // The pads: for each effect the last pressed held pad; a held Release
+    // FX pad (the last pressed) wins over all of them.
+    std::array<int, padfx::kNumTypes> bestPreset;
+    std::array<unsigned, padfx::kNumTypes> bestOrder;
+    bestPreset.fill(-1);
+    bestOrder.fill(0);
+    std::array<int, padfx::kPadsPerPage> presetOf;
+    std::array<bool, padfx::kPadsPerPage> isHeld;
+    int releasePreset = -1;
+    unsigned releaseOrder = 0;
+    bool anyHeld = false;
+    for (int k = 0; k < padfx::kPadsPerPage; ++k) {
+        isHeld[k] = pDeck->held(k);
+        presetOf[k] = std::clamp(pDeck->latched[k].load(), 0, padfx::kNumPresets - 1);
+        if (!isHeld[k]) {
+            continue;
+        }
+        anyHeld = true;
+        const int type = tableValue(presetOf[k], kTableType);
+        const unsigned order = pDeck->order[k].load();
+        if (padfx::isReleaseType(type)) {
+            if (releasePreset < 0 || order > releaseOrder) {
+                releasePreset = presetOf[k];
+                releaseOrder = order;
+            }
+        } else if (padfx::isEffectType(type)) {
+            if (bestPreset[type] < 0 || order > bestOrder[type]) {
+                bestPreset[type] = presetOf[k];
+                bestOrder[type] = order;
+            }
+        }
+    }
+    double mask = 0;
+    if (releasePreset < 0) {
+        for (int type = padfx::kFirstEffectType; type <= padfx::kLastEffectType; ++type) {
+            if (bestPreset[type] >= 0) {
+                mask += static_cast<double>(1u << bestPreset[type]);
+            }
+        }
+    }
+    if (!anyHeld) {
+        pDeck->beatOffset.store(0);
+    }
+
+    // The Release FX: a pad first, else the Release FX button.
+    int release = 0;
+    double releaseBeat = m_pBeat->get();
+    if (releasePreset >= 0) {
+        release = padfx::releaseCommand(tableValue(releasePreset, kTableType));
+        releaseBeat = tableValue(releasePreset, kTableBeat);
+    } else if (m_pHold->get() > 0) {
+        // The effect units are made after the first decks, so the control
+        // may be missing here.
+        const ControlObject* pRoute =
+                ControlObject::getControl(pDeck->routeKey, ControlFlag::AllowMissingOrInvalid);
+        if (pRoute && pRoute->get() > 0) {
+            const int type = std::clamp(static_cast<int>(std::lround(m_pType->get())),
+                    0,
+                    kNumReleaseTypes - 1);
+            release = type + 1;
+        }
+    }
     // The length first: the host reads it when the command changes.
-    pDeck->pReleaseBeat->set(m_pBeat->get());
-    pDeck->pRelease->set(hold && routed ? type + 1 : 0);
+    pDeck->pReleaseBeat->set(releaseBeat);
+    pDeck->pRelease->set(release);
+    pDeck->pBeatOffset->set(pDeck->beatOffset.load());
+    pDeck->pMask->set(mask);
+    for (int k = 0; k < padfx::kPadsPerPage; ++k) {
+        bool playing = false;
+        if (isHeld[k]) {
+            if (releasePreset >= 0) {
+                playing = presetOf[k] == releasePreset;
+            } else {
+                const int type = tableValue(presetOf[k], kTableType);
+                playing = padfx::isEffectType(type) && bestPreset[type] == presetOf[k];
+            }
+        }
+        pDeck->padActive[k]->set(playing ? 1.0 : 0.0);
+    }
 }
 // End of AI-generated text.

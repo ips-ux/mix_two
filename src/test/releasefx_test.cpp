@@ -21,6 +21,19 @@
 #include "test/mixxxtest.h"
 #include "util/samplebuffer.h"
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+// windows.h before psapi.h
+#include <psapi.h>
+#endif
+
+#include "effects/padfx/padfxtable.h"
 namespace {
 
 const QString kDeck = QStringLiteral("[Channel1]");
@@ -389,6 +402,289 @@ TEST_F(ReleaseFxManagerTest, TheHostIsInNoEffectList) {
             PadFxHostEffect::getId(), EffectBackendType::BuiltIn);
     ASSERT_TRUE(pHost);
     EXPECT_TRUE(VisibleEffectsList::isInternal(pHost));
+}
+
+// ---- PAD FX ----
+
+// The memory that the process holds (Windows: private bytes), or 0.
+std::size_t processBytes() {
+#ifdef _WIN32
+    PROCESS_MEMORY_COUNTERS_EX counters;
+    if (K32GetProcessMemoryInfo(GetCurrentProcess(),
+                reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters),
+                sizeof(counters))) {
+        return counters.PrivateUsage;
+    }
+#endif
+    return 0;
+}
+
+double rms(const std::vector<float>& v, std::size_t begin, std::size_t end) {
+    double sum = 0;
+    for (std::size_t i = begin; i < end; ++i) {
+        sum += static_cast<double>(v[i]) * v[i];
+    }
+    return std::sqrt(sum / static_cast<double>(end - begin));
+}
+
+class PadFxTest : public ReleaseFxManagerTest {
+  protected:
+    static QString deckGroup(const QString& deck = kDeck) {
+        return PadFxHostEffect::deckGroup(deck);
+    }
+    // Presses (1) or releases (0) pad 1..8 of the deck in the current
+    // bank and page.
+    static void pad(int number, double value, const QString& deck = kDeck) {
+        ControlObject::set(ConfigKey(deckGroup(deck), QStringLiteral("pad%1").arg(number)), value);
+    }
+    static void choose(int bank, int page, const QString& deck = kDeck) {
+        ControlObject::set(ConfigKey(deckGroup(deck), QStringLiteral("bank")), bank);
+        ControlObject::set(ConfigKey(deckGroup(deck), QStringLiteral("page")), page);
+    }
+    static double mask(const QString& deck = kDeck) {
+        return get(deckGroup(deck), QStringLiteral("held_mask"));
+    }
+    static double active(int number) {
+        return get(deckGroup(), QStringLiteral("pad%1_active").arg(number));
+    }
+    static double bit(int preset) {
+        return static_cast<double>(1u << preset);
+    }
+};
+
+TEST_F(PadFxTest, TheTableStartsWithTheProvisionalPresets) {
+    for (int p = 0; p < 8; ++p) {
+        EXPECT_EQ(padfx::kRoll, get(QStringLiteral("[PadFX]"), padfx::tableItem(p, "type")));
+        EXPECT_EQ(p, get(QStringLiteral("[PadFX]"), padfx::tableItem(p, "beat")));
+    }
+    EXPECT_EQ(padfx::kReleaseVinylBrake,
+            get(QStringLiteral("[PadFX]"), QStringLiteral("bank1_pad15_type")));
+    EXPECT_EQ(padfx::kHpf, get(QStringLiteral("[PadFX]"), QStringLiteral("bank2_pad1_type")));
+}
+
+TEST_F(PadFxTest, TheTableIsSaved) {
+    set(QStringLiteral("[PadFX]"), QStringLiteral("bank1_pad1_beat"), 6);
+    set(QStringLiteral("[PadFX]"), QStringLiteral("bank2_pad3_type"), padfx::kEcho);
+    m_pEffectsManager.reset();
+    SetUp(); // the next start
+    EXPECT_EQ(6.0, get(QStringLiteral("[PadFX]"), QStringLiteral("bank1_pad1_beat")));
+    EXPECT_EQ(padfx::kEcho, get(QStringLiteral("[PadFX]"), QStringLiteral("bank2_pad3_type")));
+}
+
+TEST_F(PadFxTest, HoldOnAndReleaseOff) {
+    choose(1, 1);
+    pad(3, 1);
+    EXPECT_EQ(bit(2), mask());
+    EXPECT_EQ(1.0, active(3));
+    pad(3, 0);
+    EXPECT_EQ(0.0, mask());
+    EXPECT_EQ(0.0, active(3));
+}
+
+TEST_F(PadFxTest, SeveralPadsAtOnce) {
+    choose(1, 2);
+    pad(1, 1); // ECHO 1/2
+    pad(3, 1); // SPIRAL 1/2
+    pad(5, 1); // TRANS 1/4
+    EXPECT_EQ(bit(8) + bit(10) + bit(12), mask());
+}
+
+TEST_F(PadFxTest, TheSameEffectWithAnotherBeatOnlyPlaysTheLastPressed) {
+    choose(1, 1);
+    pad(1, 1); // ROLL 1/16
+    pad(2, 1); // ROLL 1/8
+    EXPECT_EQ(bit(1), mask());
+    EXPECT_EQ(0.0, active(1));
+    EXPECT_EQ(1.0, active(2));
+    pad(2, 0); // the first pad is still held: its ROLL plays again
+    EXPECT_EQ(bit(0), mask());
+}
+
+TEST_F(PadFxTest, AReleasePadTurnsTheOthersOff) {
+    choose(1, 2);
+    pad(1, 1); // ECHO
+    pad(7, 1); // Release FX VINYL BRAKE
+    EXPECT_EQ(0.0, mask());
+    EXPECT_EQ(2.0, get(deckGroup(), QStringLiteral("release")));
+    EXPECT_EQ(4.0, get(deckGroup(), QStringLiteral("release_beat")));
+    pad(7, 0); // the original sound returns, also with the ECHO pad held
+    EXPECT_EQ(0.0, get(deckGroup(), QStringLiteral("release")));
+    EXPECT_EQ(0.0, mask());
+    pad(1, 0);
+    pad(1, 1); // a new press plays it again
+    EXPECT_EQ(bit(8), mask());
+}
+
+TEST_F(PadFxTest, AHoldOnReleasePresetTogglesOnEachPress) {
+    set(QStringLiteral("[PadFX]"), QStringLiteral("bank1_pad16_hold"), 1);
+    choose(1, 2);
+    pad(8, 1);
+    pad(8, 0);
+    EXPECT_EQ(3.0, get(deckGroup(), QStringLiteral("release")));
+    pad(8, 1);
+    pad(8, 0);
+    EXPECT_EQ(0.0, get(deckGroup(), QStringLiteral("release")));
+}
+
+TEST_F(PadFxTest, TheBeatChangesWhileHeldAndResetsAfter) {
+    const QString group = deckGroup();
+    set(group, QStringLiteral("beat_up"), 1); // no pad held: nothing
+    EXPECT_EQ(0.0, get(group, QStringLiteral("beat_offset")));
+    choose(1, 1);
+    pad(1, 1);
+    set(group, QStringLiteral("beat_up"), 1);
+    set(group, QStringLiteral("beat_up"), 0);
+    EXPECT_EQ(1.0, get(group, QStringLiteral("beat_offset")));
+    set(group, QStringLiteral("beat_down"), 1);
+    set(group, QStringLiteral("beat_down"), 0);
+    set(group, QStringLiteral("beat_down"), 1);
+    EXPECT_EQ(-1.0, get(group, QStringLiteral("beat_offset")));
+    pad(1, 0);
+    EXPECT_EQ(0.0, get(group, QStringLiteral("beat_offset")));
+}
+
+TEST_F(PadFxTest, APageChangeWhileHeldKeepsTheEffect) {
+    choose(1, 1);
+    pad(4, 1);
+    choose(2, 2);
+    EXPECT_EQ(bit(3), mask());
+    pad(4, 0);
+    EXPECT_EQ(0.0, mask());
+}
+
+TEST_F(PadFxTest, APadPushAndReleaseOnTwoThreadsEndConsistent) {
+    choose(1, 1);
+    for (int i = 0; i < 300; ++i) {
+        std::atomic<bool> go{false};
+        std::thread push([&]() {
+            while (!go.load()) {
+            }
+            pad(1, 1);
+        });
+        std::thread release([&]() {
+            while (!go.load()) {
+            }
+            pad(1, 0);
+        });
+        go.store(true);
+        push.join();
+        release.join();
+        const bool held = get(deckGroup(), QStringLiteral("pad1")) > 0;
+        ASSERT_EQ(held ? bit(0) : 0.0, mask()) << "round " << i;
+        pad(1, 0);
+    }
+}
+
+TEST_F(PadFxTest, ADeckAddedLaterHasPads) {
+    const QString deck2 = QStringLiteral("[Channel2]");
+    addDeck(deck2);
+    choose(2, 1, deck2);
+    std::thread thread([&]() { pad(2, 1, deck2); });
+    thread.join();
+    EXPECT_EQ(bit(17), mask(deck2));
+    EXPECT_EQ(0.0, mask());
+}
+
+// The host: a pad acts in the next buffer, also when pushed from another
+// thread while the main thread does not run its event loop.
+TEST_F(PadFxTest, AHpfPadActsInTheNextBufferAndItsReleaseReturnsTheSound) {
+    choose(2, 1);
+    set(QStringLiteral("[PadFX]"), QStringLiteral("bank2_pad1_level"), 1.0);
+    HostRig rig;
+    const auto low = sine(100, 0.5);
+    for (int b = 0; b < 4; ++b) {
+        rig.run(low);
+    }
+    std::thread press([]() { pad(1, 1); });
+    press.join();
+    for (int b = 0; b < 8; ++b) {
+        rig.run(low);
+    }
+    const std::size_t end = rig.out.size();
+    EXPECT_LT(rms(rig.out, end - 512, end), 0.3 * rms(rig.in, end - 512, end));
+    std::thread release([]() { pad(1, 0); });
+    release.join();
+    rig.run(low); // the 5 ms fade back
+    const std::size_t from = rig.out.size();
+    rig.run(low);
+    rig.run(low);
+    for (std::size_t i = from; i < rig.out.size(); ++i) {
+        ASSERT_EQ(rig.in[i], rig.out[i]) << "sample " << i;
+    }
+}
+
+TEST_F(PadFxTest, AnEchoTailIsNotCutAtTheRelease) {
+    choose(1, 2);
+    HostRig rig;
+    rig.runSilence(2);
+    pad(1, 1); // ECHO 1/2 beat = 240 frames
+    rig.runSilence(1); // the 5 ms fade in
+    rig.run([](int frame) { return frame == 3 * kFrames + 10 ? 1.0f : 0.0f; });
+    pad(1, 0);
+    const std::size_t from = rig.out.size();
+    rig.runSilence(8);
+    EXPECT_GT(rms(rig.out, from, rig.out.size()), 1e-3);
+}
+
+TEST_F(PadFxTest, TwoPadsPlayAtOnce) {
+    choose(2, 1);
+    HostRig rig;
+    pad(1, 1); // HPF
+    pad(3, 1); // NOISE
+    EXPECT_EQ(1.0, active(1));
+    EXPECT_EQ(1.0, active(3));
+    for (int b = 0; b < 8; ++b) {
+        rig.runSilence(1);
+    }
+    const std::size_t end = rig.out.size();
+    EXPECT_GT(rms(rig.out, end - 512, end), 1e-3); // the noise
+}
+
+TEST_F(PadFxTest, IdleIsBitExact) {
+    HostRig rig;
+    for (int b = 0; b < 6; ++b) {
+        rig.run(sine(700, 1.5));
+    }
+    for (std::size_t i = 0; i < rig.out.size(); ++i) {
+        ASSERT_EQ(rig.in[i], rig.out[i]) << "sample " << i;
+    }
+}
+
+TEST_F(PadFxTest, EveryPresetOfBothBanksStaysFinite) {
+    HostRig rig;
+    for (int bank = 1; bank <= padfx::kNumBanks; ++bank) {
+        for (int page = 1; page <= padfx::kNumPages; ++page) {
+            choose(bank, page);
+            for (int number = 1; number <= padfx::kPadsPerPage; ++number) {
+                pad(number, 1);
+                for (int b = 0; b < 6; ++b) {
+                    rig.run(sine(230, 3.0));
+                }
+                pad(number, 0);
+                rig.runSilence(4);
+            }
+        }
+    }
+    for (std::size_t i = 0; i < rig.out.size(); ++i) {
+        ASSERT_TRUE(std::isfinite(rig.out[i]) && std::abs(rig.out[i]) < 50.0f) << "sample " << i;
+    }
+}
+
+TEST_F(PadFxTest, MemoryWithAllTypesIsAtMost25MegabytesPerDeck) {
+    // The most of three tries: freed memory of earlier tests that the
+    // process still holds can make one try read too low.
+    std::size_t bytes = 0;
+    std::size_t hostBuffers = 0;
+    for (int i = 0; i < 3; ++i) {
+        const std::size_t before = processBytes();
+        auto pRig = std::make_unique<HostRig>();
+        const std::size_t after = processBytes();
+        bytes = std::max(bytes, after > before ? after - before : 0);
+        hostBuffers = pRig->bytesPerDeck();
+    }
+    std::cout << "[ MEMORY   ] Pad FX and Release FX per deck (process): " << bytes
+              << " bytes; Release FX buffers alone: " << hostBuffers << " bytes" << std::endl;
+    EXPECT_LE(bytes, 25u * 1024u * 1024u);
 }
 
 } // namespace
