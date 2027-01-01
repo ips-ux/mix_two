@@ -22,6 +22,32 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Beat FX: 30 of the 34 rekordbox effects
+
+- New: FILTER, HELIX, NOISE, HPF ECHO, LPF ECHO, BPF ECHO, CRUSH ECHO, UP
+  ECHO, DOWN ECHO, SPIRAL UP, SPIRAL DOWN, REVERB UP and REVERB DOWN.
+- The sound of most new effects is the choice of Mix Two. It can be different
+  from rekordbox.
+- The BEAT FX SELECT switch of the DDJ-800 always loads the effect at its
+  position. This also works when you hide the effect in Preferences.
+- ROLL and SLIP ROLL repeat without a click. A small tempo change starts at
+  the next repeat.
+- MT DELAY, MOBIUS SAW and MOBIUS TRI have their rekordbox names.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Vinyl brake and start
+
+- Each deck can have a vinyl brake time and a vinyl start time. Both are 0 by
+  default, so PLAY and PAUSE act as before. There is no screen for them yet.
+- With a brake time, PAUSE or a touch of the jog top slows the deck to a stop.
+  With a start time, PLAY or a release of the jog top speeds it up.
+- The pitch changes as on a turntable, also with Master Tempo on.
+- PLAY, CUE, a hot cue, a load and an eject act at once during a brake.
+- With SLIP on, PLAY after a brake goes on from the background position.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Mixer: DJM-900NXS2 EQ, limiter, fader curves and talk over
 
 - Preferences > Mixer has two new EQ types: DJM-900NXS2 EQ and DJM-900NXS2
