@@ -1401,7 +1401,13 @@ void EngineBuffer::processSlip(std::size_t bufferSize, bool paused, double backg
         }
         // A return: asked for (hot cue or loop end, scratch or reverse end),
         // or PLAY after a slip pause (DDJ-800 manual p.60, slip braking).
-        const bool returnRequested = m_slipReturnRequested.fetchAndStoreAcquire(0) != 0;
+        // A request that comes with a jump of the playing deck in this
+        // buffer (a hot cue pushed and released between two buffers) waits
+        // for the next buffer, when the jump has left the background.
+        const bool jumpQueued = !paused && !m_slipDeviated &&
+                m_queuedSeek.getValue().seekType != SEEK_NONE;
+        const bool returnRequested = !jumpQueued &&
+                m_slipReturnRequested.fetchAndStoreAcquire(0) != 0;
         const bool slipReturn = m_slipDeviated && isSlipPosKnown(m_slipPos) &&
                 (returnRequested || (m_slipPausedOld && !paused));
         if (!paused) {

@@ -283,6 +283,29 @@ TEST_F(EngineBufferSlipReturnTest, RequestDoesNothingWhileOnTheBackground) {
     EXPECT_DOUBLE_EQ(slip(), pos());
 }
 
+// A hot cue pushed and released between two buffers: the jump and the
+// return request come together. The return must still come.
+TEST_F(EngineBufferSlipReturnTest, RequestWithAJumpInTheSameBufferReturnsInTheNext) {
+    const double before = playInSlip(20);
+    seek(before - 20000.0);
+    buffer()->requestSlipReturn();
+    process(1);
+    EXPECT_NEAR(before - 20000.0 + kFrames, pos(), 1.0); // the jump played
+    process(2);
+    EXPECT_DOUBLE_EQ(before + 3 * kFrames, slip());
+    EXPECT_DOUBLE_EQ(slip(), pos());
+}
+
+TEST_F(EngineBufferSlipReturnTest, AStaleRequestDoesNotUndoALaterJump) {
+    playInSlip(20);
+    buffer()->requestSlipReturn(); // nothing to return from: dropped
+    process(1);
+    const double before = pos();
+    seek(before - 20000.0);
+    process(3);
+    EXPECT_NEAR(before - 20000.0 + 3 * kFrames, pos(), 1.0);
+}
+
 TEST_F(EngineBufferSlipReturnTest, RequestWithSlipOffIsDropped) {
     set("play", 1.0);
     process(20);
