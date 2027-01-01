@@ -38,6 +38,8 @@ DlgPrefEffects::DlgPrefEffects(QWidget* pParent,
         auto* pLayout = new QVBoxLayout(pTab);
         m_pReleaseFxGroup = new ReleaseFxPrefGroup(pTab);
         pLayout->addWidget(m_pReleaseFxGroup);
+        m_pPadFxTableEditor = new PadFxTableEditor(pTab);
+        pLayout->addWidget(m_pPadFxTableEditor);
         pLayout->addStretch(1);
         effectsTabs->addTab(pTab, tr("Release FX and Pad FX"));
     }
@@ -152,6 +154,7 @@ void DlgPrefEffects::slotUpdate() {
     updateChainPresetButtons(0);
     // Mix Two: the saved RELEASE FX and PAD FX settings.
     m_pReleaseFxGroup->update();
+    m_pPadFxTableEditor->update();
 
     loadChainPresetLists();
 
@@ -169,6 +172,7 @@ void DlgPrefEffects::slotApply() {
             ConfigValue(radioButtonKeepMetaknobPosition->isChecked()));
     // Mix Two: the RELEASE FX and PAD FX settings.
     m_pReleaseFxGroup->apply();
+    m_pPadFxTableEditor->apply();
 }
 
 void DlgPrefEffects::saveChainPresetLists() {
@@ -186,6 +190,7 @@ void DlgPrefEffects::slotResetToDefaults() {
     slotUpdate();
     // Mix Two: after slotUpdate(), which shows the saved values.
     m_pReleaseFxGroup->resetToDefaults();
+    m_pPadFxTableEditor->resetToDefaults();
 }
 
 void DlgPrefEffects::clearEffectInfo() {

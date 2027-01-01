@@ -22,19 +22,22 @@ constexpr int kTableLevel = 2;
 constexpr int kTableHold = 3;
 
 // The state of one pad in one word: the press number (bits 0 to 31), the
-// preset (32 to 39), HOLD ON toggled (40) and cancelled by a Release FX
-// (41).
+// preset (32 to 39), HOLD ON toggled (40), cancelled by a Release FX (41)
+// and the type of the preset at the press (42 to 47), so a change of the
+// table applies at the next press.
 struct Press {
     unsigned order = 0;
     int preset = 0;
     bool toggled = false;
     bool cancelled = false;
+    int type = 0;
 
     std::uint64_t pack() const {
         return static_cast<std::uint64_t>(order) |
                 (static_cast<std::uint64_t>(preset & 0xff) << 32) |
                 (static_cast<std::uint64_t>(toggled ? 1 : 0) << 40) |
-                (static_cast<std::uint64_t>(cancelled ? 1 : 0) << 41);
+                (static_cast<std::uint64_t>(cancelled ? 1 : 0) << 41) |
+                (static_cast<std::uint64_t>(type & 0x3f) << 42);
     }
     static Press unpack(std::uint64_t word) {
         Press state;
@@ -42,6 +45,7 @@ struct Press {
         state.preset = static_cast<int>((word >> 32) & 0xff);
         state.toggled = ((word >> 40) & 1) != 0;
         state.cancelled = ((word >> 41) & 1) != 0;
+        state.type = static_cast<int>((word >> 42) & 0x3f);
         return state;
     }
 };
@@ -249,6 +253,7 @@ void PadFxManager::padChanged(Deck* pDeck, int pad, double value) {
             Press next;
             next.order = order;
             next.preset = preset;
+            next.type = type;
             if (holdOn && state.toggled && state.preset == preset) {
                 // HOLD ON: the second press turns it off.
                 next.toggled = false;
@@ -327,7 +332,7 @@ void PadFxManager::updateDeck(Deck* pDeck) {
             continue;
         }
         anyHeld = true;
-        const int type = tableValue(presetOf[k], kTableType);
+        const int type = state.type;
         const unsigned order = state.order;
         if (padfx::isReleaseType(type)) {
             if (releasePreset < 0 || order > releaseOrder) {

@@ -9,6 +9,7 @@
 class EffectsManager;
 class EffectManifestTableModel;
 class ReleaseFxPrefGroup;
+class PadFxTableEditor;
 
 class DlgPrefEffects : public DlgPreferencePage, public Ui::DlgPrefEffectsDlg {
     Q_OBJECT
@@ -52,6 +53,7 @@ class DlgPrefEffects : public DlgPreferencePage, public Ui::DlgPrefEffectsDlg {
     QList<QLabel*> m_effectsLabels;
     // Mix Two: owned by the Release FX and Pad FX tab.
     ReleaseFxPrefGroup* m_pReleaseFxGroup;
+    PadFxTableEditor* m_pPadFxTableEditor;
 
     UserSettingsPointer m_pConfig;
     VisibleEffectsListPointer m_pVisibleEffectsList;

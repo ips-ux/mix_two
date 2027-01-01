@@ -29,4 +29,31 @@ class ReleaseFxPrefGroup : public QGroupBox {
     QComboBox* m_pBeat;
     QCheckBox* m_pApplyOnCfx;
 };
+
+class QSpinBox;
+
+/// The PAD FX table: bank 1 and 2, pad 1 to 16, each with an effect, a
+/// beat, a level and HOLD (HOLD only for a Release FX). What a type does
+/// not use is disabled, not hidden, so the layout does not shift. A saved
+/// change applies at the next press of the pad.
+class PadFxTableEditor : public QGroupBox {
+    Q_OBJECT
+  public:
+    explicit PadFxTableEditor(QWidget* pParent);
+
+    void update();
+    void apply();
+    void resetToDefaults();
+
+  private:
+    struct Row {
+        QComboBox* pType;
+        QComboBox* pBeat;
+        QSpinBox* pLevel;
+        QCheckBox* pHold;
+    };
+    void typeChanged(int preset);
+
+    QList<Row> m_rows; // by preset
+};
 // End of AI-generated text.

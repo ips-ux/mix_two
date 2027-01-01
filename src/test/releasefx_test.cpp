@@ -639,6 +639,43 @@ TEST_F(PadFxTest, APushAReleaseAndANewPushOnThreeThreadsPlayTheNewPush) {
 }
 // End of AI-generated text.
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// A change of the table applies at the next press: a held pad keeps what
+// it had at its press.
+TEST_F(PadFxTest, ATableChangeAppliesAtTheNextPress) {
+    choose(1, 1);
+    HostRig rig;
+    const auto noise = [](int frame) {
+        const double x = std::sin(frame * 12.9898) * 43758.5453;
+        return static_cast<float>(x - std::floor(x) - 0.5);
+    };
+    rig.run(noise);
+    pad(2, 1); // ROLL 1/8 beat
+    for (int b = 0; b < 20; ++b) {
+        rig.run(noise);
+    }
+    set(QStringLiteral("[PadFX]"), QStringLiteral("bank1_pad2_type"), padfx::kNone);
+    // Another pad makes the manager compute again.
+    pad(5, 1);
+    pad(5, 0);
+    EXPECT_EQ(bit(1), mask());
+    const int from = rig.frame;
+    for (int b = 0; b < 20; ++b) {
+        rig.run(noise);
+    }
+    float largest = 0;
+    // After the 5 ms fade of pad 5.
+    for (int f = from + 4 * kFrames; f < rig.frame; ++f) {
+        largest = std::max(largest, std::abs(rig.left(f) - noise(f)));
+    }
+    EXPECT_GT(largest, 0.1f); // the roll still plays
+    pad(2, 0);
+    pad(2, 1); // now NONE
+    EXPECT_EQ(0.0, mask());
+    pad(2, 0);
+}
+// End of AI-generated text.
+
 TEST_F(PadFxTest, ADeckAddedLaterHasPads) {
     const QString deck2 = QStringLiteral("[Channel2]");
     addDeck(deck2);

@@ -260,13 +260,19 @@ const CSAMPLE* PadFxHostEffect::padStage(PadFxHostState* pState,
     bool work = false;
     for (int p = 0; p < padfx::kNumPresets; ++p) {
         if ((maskBits >> p) & 1ULL) {
-            const int type = static_cast<int>(std::lround(m_table[p][0]->get()));
+            if (!((pState->prevMask >> p) & 1ULL)) {
+                for (int i = 0; i < 3; ++i) {
+                    pState->latched[p][i] = m_table[p][i]->get();
+                }
+            }
+            const int type = static_cast<int>(std::lround(pState->latched[p][0]));
             if (padfx::isEffectType(type)) {
                 activePreset[type] = p;
                 work = true;
             }
         }
     }
+    pState->prevMask = maskBits;
     for (const auto& voice : pState->voices) {
         work = work || voice.running;
     }
@@ -307,7 +313,7 @@ const CSAMPLE* PadFxHostEffect::padStage(PadFxHostState* pState,
             voice.tailFrames = 0;
             if (inner.pBeat) {
                 const double beat = std::clamp(
-                        std::round(m_table[p][1]->get()) + offset, 0.0, inner.beatMax);
+                        std::round(pState->latched[p][1]) + offset, 0.0, inner.beatMax);
                 if (offset != voice.beatOffset) {
                     voice.beatOffset = offset;
                     voice.beatHalvings = 0;
@@ -327,7 +333,7 @@ const CSAMPLE* PadFxHostEffect::padStage(PadFxHostState* pState,
                 }
                 inner.pBeat->setValue(std::max(0.0, beat - voice.beatHalvings));
             }
-            const double level = std::clamp(m_table[p][2]->get(), 0.0, 1.0);
+            const double level = std::clamp(pState->latched[p][2], 0.0, 1.0);
             if (inner.pLevel) {
                 inner.pLevel->setValue(level);
             }

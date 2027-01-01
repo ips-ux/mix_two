@@ -110,6 +110,11 @@ class PadFxHostState {
         int beatHalvings = 0;
     };
     std::array<Voice, padfx::kNumTypes> voices;
+    // The table values (type, beat, level) of each preset, taken when its
+    // bit in the mask turns on (a press), so a change of the table applies
+    // at the next press.
+    std::array<std::array<double, 3>, padfx::kNumPresets> latched{};
+    unsigned long long prevMask = 0;
     mixxx::SampleBuffer padOut;
     mixxx::SampleBuffer padFx;
     mixxx::SampleBuffer padSend;
