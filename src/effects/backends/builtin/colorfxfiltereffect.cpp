@@ -30,6 +30,10 @@ double highPassQ(double amount) {
 constexpr double kNoiseLowHz = 150.0;
 constexpr double kNoiseHighHz = 12000.0;
 constexpr CSAMPLE_GAIN kNoiseLevel = 0.35f;
+// AI-generated (Claude Code). Start of AI-generated text.
+// Choice: the effect comes in over the first 5 % of the turn.
+constexpr double kFadeSpan = 0.05;
+// End of AI-generated text.
 } // namespace
 
 template<bool Noise>
@@ -73,54 +77,90 @@ void ColorFxFilterEffect<Noise>::processChannel(ColorFxFilterState* pState,
         const EffectEnableState enableState,
         const GroupFeatureState& groupFeatures) {
     Q_UNUSED(groupFeatures);
-    const colorfx::Turn t = colorfx::turn(m_pColor->value());
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The knob is smoothed and the coefficients are set once per block of
+    // colorfx::kBlockFrames frames. The effect comes in from the centre over
+    // kFadeSpan of the turn. With the knob at rest in the centre, the
+    // output is the input, sample for sample.
+    const double target = m_pColor->value();
     const double sampleRate = engineParameters.sampleRate();
     const int frames = engineParameters.framesPerBuffer();
+    const bool targetAtCentre = std::abs(target - 0.5) * 2.0 <= colorfx::kDeadZone;
+    const bool silentBefore = Noise ? pState->prevGain == 0 : pState->prevWet == 0;
 
-    if (Noise) {
-        // Left: low-pass coming down from the top. Right: high-pass going up.
-        if (t.right) {
-            pState->filter.set(colorfx::Biquad::Type::HighPass,
-                    colorfx::sweepHz(kNoiseLowHz, kNoiseHighHz, t.amount), 0.9, sampleRate);
-        } else {
-            pState->filter.set(colorfx::Biquad::Type::LowPass,
-                    colorfx::sweepHz(kNoiseHighHz, kNoiseLowHz, t.amount), 0.9, sampleRate);
-        }
-        const CSAMPLE_GAIN gain = kNoiseLevel * static_cast<CSAMPLE_GAIN>(t.amount);
-        const RampingValue<CSAMPLE_GAIN> level(pState->prevGain, gain, frames);
-        std::uniform_real_distribution<float> white(-1.0f, 1.0f);
-        for (int f = 0; f < frames; ++f) {
-            CSAMPLE nL = white(pState->rng);
-            CSAMPLE nR = white(pState->rng);
-            pState->filter.run(&nL, &nR);
-            const CSAMPLE_GAIN g = level.getNth(f);
-            pOutput[f * 2] = colorfx::clampSample(pInput[f * 2] + nL * g);
-            pOutput[f * 2 + 1] = colorfx::clampSample(pInput[f * 2 + 1] + nR * g);
-        }
-        pState->prevGain = gain;
+    if (targetAtCentre && pState->knob.atCentre() && silentBefore) {
+        SampleUtil::copy(pOutput, pInput, engineParameters.samplesPerBuffer());
+        pState->filter.clear();
     } else {
-        if (t.amount < 0.01) {
-            SampleUtil::copy(pOutput, pInput, engineParameters.samplesPerBuffer());
-            pState->filter.clear();
-        } else {
-            if (t.right) {
-                pState->filter.set(colorfx::Biquad::Type::HighPass,
-                        colorfx::sweepHz(kHpfBottomHz, kHpfTopHz, t.amount),
-                        highPassQ(t.amount),
-                        sampleRate);
-            } else {
-                pState->filter.set(colorfx::Biquad::Type::LowPass,
-                        colorfx::sweepHz(kLpfTopHz, kLpfBottomHz, t.amount), kFilterQ, sampleRate);
+        for (int start = 0; start < frames; start += colorfx::kBlockFrames) {
+            const int n = std::min(colorfx::kBlockFrames, frames - start);
+            const colorfx::Turn t = colorfx::turn(pState->knob.step(target, n, sampleRate));
+            if (t.right != pState->prevRight) {
+                // The other side: a new filter type, started from rest. The
+                // knob is in the dead zone here, so nothing of it is heard.
+                pState->filter.clear();
+                pState->prevRight = t.right;
             }
-            for (int f = 0; f < frames; ++f) {
-                CSAMPLE l = pInput[f * 2];
-                CSAMPLE r = pInput[f * 2 + 1];
-                pState->filter.run(&l, &r);
-                pOutput[f * 2] = l;
-                pOutput[f * 2 + 1] = r;
+            const double wet = colorfx::wetWeight(t.amount, kFadeSpan);
+            const CSAMPLE* pIn = pInput + start * 2;
+            CSAMPLE* pOut = pOutput + start * 2;
+            if (Noise) {
+                // Left: low-pass coming down from the top. Right: high-pass
+                // going up.
+                if (t.right) {
+                    pState->filter.set(colorfx::Biquad::Type::HighPass,
+                            colorfx::sweepHz(kNoiseLowHz, kNoiseHighHz, t.amount),
+                            0.9,
+                            sampleRate);
+                } else {
+                    pState->filter.set(colorfx::Biquad::Type::LowPass,
+                            colorfx::sweepHz(kNoiseHighHz, kNoiseLowHz, t.amount),
+                            0.9,
+                            sampleRate);
+                }
+                const CSAMPLE_GAIN gain = kNoiseLevel *
+                        static_cast<CSAMPLE_GAIN>(t.amount * wet);
+                const RampingValue<CSAMPLE_GAIN> level(pState->prevGain, gain, n);
+                std::uniform_real_distribution<float> white(-1.0f, 1.0f);
+                for (int f = 0; f < n; ++f) {
+                    CSAMPLE nL = white(pState->rng);
+                    CSAMPLE nR = white(pState->rng);
+                    pState->filter.run(&nL, &nR);
+                    const CSAMPLE_GAIN g = level.getNth(f);
+                    // No clamp: the dry sound passes unchanged.
+                    pOut[f * 2] = pIn[f * 2] + nL * g;
+                    pOut[f * 2 + 1] = pIn[f * 2 + 1] + nR * g;
+                }
+                pState->prevGain = gain;
+            } else {
+                if (t.right) {
+                    pState->filter.set(colorfx::Biquad::Type::HighPass,
+                            colorfx::sweepHz(kHpfBottomHz, kHpfTopHz, t.amount),
+                            highPassQ(t.amount),
+                            sampleRate);
+                } else {
+                    pState->filter.set(colorfx::Biquad::Type::LowPass,
+                            colorfx::sweepHz(kLpfTopHz, kLpfBottomHz, t.amount),
+                            kFilterQ,
+                            sampleRate);
+                }
+                const CSAMPLE w0 = pState->prevWet;
+                const CSAMPLE dw = (static_cast<CSAMPLE>(wet) - w0) / n;
+                for (int f = 0; f < n; ++f) {
+                    const CSAMPLE x0 = pIn[f * 2];
+                    const CSAMPLE x1 = pIn[f * 2 + 1];
+                    CSAMPLE l = x0;
+                    CSAMPLE r = x1;
+                    pState->filter.run(&l, &r);
+                    const CSAMPLE w = w0 + dw * (f + 1);
+                    pOut[f * 2] = x0 + w * (l - x0);
+                    pOut[f * 2 + 1] = x1 + w * (r - x1);
+                }
+                pState->prevWet = static_cast<CSAMPLE>(wet);
             }
         }
     }
+    // End of AI-generated text.
 
     if (enableState == EffectEnableState::Disabling) {
         pState->clear();

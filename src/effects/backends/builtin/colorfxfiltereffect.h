@@ -20,11 +20,21 @@ class ColorFxFilterState : public EffectState {
     void clear() {
         filter.clear();
         prevGain = 0;
+        // AI-generated (Claude Code). Start of AI-generated text.
+        knob.reset();
+        prevWet = 0;
+        prevRight = false;
+        // End of AI-generated text.
     }
 
     colorfx::Biquad filter;
     CSAMPLE_GAIN prevGain;
     std::minstd_rand rng;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    colorfx::Knob knob;
+    CSAMPLE prevWet;  // FILTER: the share of the filtered sound at the last frame
+    bool prevRight;   // the side of the knob in the last block
+    // End of AI-generated text.
 };
 
 template<bool Noise>

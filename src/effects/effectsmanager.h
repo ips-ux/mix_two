@@ -104,6 +104,16 @@ class EffectsManager {
     void addQuickEffectChain(const ChannelHandleAndGroup& deckHandleGroup);
     void soundColorFxChanged();
     void applySoundColorFx();
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The CFX set: one QuickEffect chain preset with the effect of each of
+    // the four buttons in its slot.
+    QStringList soundColorFxSetNames() const;
+    EffectChainPresetPointer soundColorFxSet() const;
+    void loadSoundColorFxSet(const QuickEffectChainPointer& pChain);
+    /// False when the chain holds a quick effect that the DJ chose.
+    bool soundColorFxOwnsChain(const QuickEffectChainPointer& pChain) const;
+    void adoptSoundColorFxChains();
+    // End of AI-generated text.
 
     void readEffectsXml();
     void readEffectsXmlSingleDeck(const QString& deckGroup);
@@ -144,6 +154,10 @@ class EffectsManager {
     std::array<std::unique_ptr<ControlPushButton>, kNumSoundColorFx> m_soundColorFxPress;
     std::array<std::unique_ptr<ControlPushButton>, kNumSoundColorFx> m_soundColorFxPressShift;
     bool m_soundColorFxApplyPending = false;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The button presets that the chains holding the CFX set were loaded with.
+    QStringList m_soundColorFxSetNames;
+    // End of AI-generated text.
 
     // This is set true when setup() is run. Then, the initial decks (their EQ
     // and QuickEffect chains) have been initialized, either with defaults or the

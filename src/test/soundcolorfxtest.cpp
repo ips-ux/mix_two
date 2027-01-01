@@ -5,8 +5,12 @@
 #include <QCoreApplication>
 
 #include "control/controlobject.h"
+#include "effects/backends/builtin/flangereffect.h"
+#include "effects/backends/effectsbackendmanager.h"
 #include "effects/chains/quickeffectchain.h"
 #include "effects/effectsmanager.h"
+#include "effects/effectslot.h"
+#include "effects/presets/effectchainpreset.h"
 #include "engine/channelhandle.h"
 #include "test/mixxxtest.h"
 
@@ -18,6 +22,18 @@ const QString kDeck = QStringLiteral("[Channel1]");
 class SoundColorFxTest : public MixxxTest {
   protected:
     void SetUp() override {
+        makeManager();
+    }
+
+    void TearDown() override {
+        m_pEffectsManager.reset();
+    }
+
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // A new EffectsManager, as at a start of Mix Two. The one before it
+    // saves effects.xml when it goes.
+    void makeManager() {
+        m_pEffectsManager.reset();
         auto pChannelHandleFactory = std::make_shared<ChannelHandleFactory>();
         m_pEffectsManager = std::make_shared<EffectsManager>(config(), pChannelHandleFactory);
         const QString mainGroup = QStringLiteral("[MasterOutput]");
@@ -30,11 +46,28 @@ class SoundColorFxTest : public MixxxTest {
         m_pEffectsManager->registerInputChannel(deck);
         m_pEffectsManager->addDeck(deck);
         m_pEffectsManager->setup();
+        QCoreApplication::processEvents();
     }
 
-    void TearDown() override {
-        m_pEffectsManager.reset();
+    // The slots of the deck's QuickEffect chain that are on, "1" or "0"
+    // each, in slot order.
+    QString slotsOn() const {
+        QString result;
+        for (int i = 0; i < EffectsManager::kNumSoundColorFx; ++i) {
+            result += ControlObject::get(ConfigKey(
+                              QuickEffectChain::formatEffectSlotGroup(kDeck, i),
+                              QStringLiteral("enabled"))) > 0
+                    ? QChar('1')
+                    : QChar('0');
+        }
+        return result;
     }
+
+    QString presetName() const {
+        const auto pChain = m_pEffectsManager->getQuickEffectChain(kDeck);
+        return pChain ? pChain->presetName() : QString();
+    }
+    // End of AI-generated text.
 
     QString state() const {
         QString result;
@@ -75,18 +108,76 @@ TEST_F(SoundColorFxTest, PressRules) {
     EXPECT_EQ(0.0, quickEffectEnabled());
 }
 
+// Mix Two: the chain holds the four button effects all the time (the preset
+// "CFX SET"); a push switches slots on and off, so the chain is not loaded
+// again. This test asserted the old combined preset names before.
 TEST_F(SoundColorFxTest, SeveralEffectsShareTheChain) {
     m_pEffectsManager->setSoundColorFxPreset(2, QStringLiteral("NOISE"));
     m_pEffectsManager->setSoundColorFxPreset(3, QStringLiteral("FILTER"));
     press(2, false);
     press(3, true);
     EXPECT_EQ(1.0, quickEffectEnabled());
-    const auto pChain = m_pEffectsManager->getQuickEffectChain(kDeck);
-    ASSERT_TRUE(pChain);
-    EXPECT_EQ(QStringLiteral("NOISE + FILTER"), pChain->presetName());
-    press(3, true); // SHIFT + FILTER off: NOISE alone, its own preset
-    EXPECT_EQ(QStringLiteral("NOISE"), pChain->presetName());
+    EXPECT_EQ(QStringLiteral("CFX SET"), presetName());
+    EXPECT_EQ(QStringLiteral("0011"), slotsOn());
+    press(3, true); // SHIFT + FILTER off: NOISE alone
+    EXPECT_EQ(QStringLiteral("CFX SET"), presetName());
+    EXPECT_EQ(QStringLiteral("0010"), slotsOn());
     EXPECT_EQ(1.0, quickEffectEnabled());
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+TEST_F(SoundColorFxTest, SelectChangesSlotsNotThePreset) {
+    const auto pChain = m_pEffectsManager->getQuickEffectChain(kDeck);
+    ASSERT_TRUE(pChain);
+    press(0, false); // DUB ECHO
+    EXPECT_EQ(QStringLiteral("1000"), slotsOn());
+    const auto pSlot = pChain->getEffectSlot(0);
+    ASSERT_TRUE(pSlot);
+    const auto pLoaded = pSlot->getManifest();
+    press(1, false); // SWEEP: DUB ECHO goes off
+    EXPECT_EQ(QStringLiteral("0100"), slotsOn());
+    EXPECT_EQ(QStringLiteral("CFX SET"), presetName());
+    // The DUB ECHO slot keeps its effect: nothing was loaded again.
+    EXPECT_EQ(pLoaded, pSlot->getManifest());
+    ASSERT_TRUE(pLoaded);
+    EXPECT_EQ(QStringLiteral("org.mixtwo.colorfx.dubecho"), pLoaded->id());
+    press(1, false); // SWEEP again: all off
+    EXPECT_EQ(0.0, quickEffectEnabled());
+}
+
+TEST_F(SoundColorFxTest, SelectKeepsTheColorKnob) {
+    const QString chainGroup = QuickEffectChain::formatEffectChainGroup(kDeck);
+    ControlObject::set(ConfigKey(chainGroup, QStringLiteral("super1")), 0.8);
+    press(0, false);
+    press(1, false);
+    EXPECT_DOUBLE_EQ(0.8, ControlObject::get(ConfigKey(chainGroup, QStringLiteral("super1"))));
+}
+
+// At the start the set goes into a deck that has the shipped default quick
+// effect (here: nothing saved yet).
+TEST_F(SoundColorFxTest, StartLoadsTheSetOverTheDefault) {
+    EXPECT_EQ(QStringLiteral("CFX SET"), presetName());
+    EXPECT_EQ(QStringLiteral("0000"), slotsOn());
+    EXPECT_EQ(0.0, quickEffectEnabled());
+}
+
+// A quick effect that the DJ chose stays at the start; the first CFX push
+// loads the set, as before.
+TEST_F(SoundColorFxTest, StartKeepsAChosenQuickEffect) {
+    const auto pManifest = m_pEffectsManager->getBackendManager()->getManifest(
+            FlangerEffect::getId(), EffectBackendType::BuiltIn);
+    ASSERT_TRUE(pManifest);
+    const auto pChosen = EffectChainPresetPointer(new EffectChainPreset(pManifest));
+    m_pEffectsManager->getQuickEffectChain(kDeck)->loadChainPreset(pChosen);
+    const QString chosenName = presetName();
+    ASSERT_NE(QStringLiteral("CFX SET"), chosenName);
+
+    makeManager(); // the next start reads the saved quick effect
+    EXPECT_EQ(chosenName, presetName());
+    press(2, false); // NOISE
+    EXPECT_EQ(QStringLiteral("CFX SET"), presetName());
+    EXPECT_EQ(QStringLiteral("0010"), slotsOn());
+}
+// End of AI-generated text.
 
 } // namespace

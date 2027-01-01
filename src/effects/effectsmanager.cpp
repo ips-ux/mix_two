@@ -7,6 +7,7 @@
 #include "effects/chains/equalizereffectchain.h"
 #include "effects/chains/outputeffectchain.h"
 #include "effects/chains/quickeffectchain.h"
+#include "effects/presets/effectpreset.h"
 #include "effects/chains/standardeffectchain.h"
 #include "effects/effectslot.h"
 #include "effects/effectsmessenger.h"
@@ -22,6 +23,10 @@ namespace {
 const unsigned int kEffectMessagePipeFifoSize = 2048;
 const QString kEffectsXmlFile = QStringLiteral("effects.xml");
 const QString kSoundColorFxGroup = QStringLiteral("[SoundColorFX]");
+// AI-generated (Claude Code). Start of AI-generated text.
+// The name of the QuickEffect chain preset that holds the four CFX.
+const QString kSoundColorFxSetName = QStringLiteral("CFX SET");
+// End of AI-generated text.
 } // anonymous namespace
 
 EffectsManager::EffectsManager(
@@ -170,55 +175,112 @@ void EffectsManager::soundColorFxChanged() {
 }
 
 void EffectsManager::applySoundColorFx() {
-    QList<EffectChainPresetPointer> selected;
-    QStringList names;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // Every deck's QuickEffect chain holds the four button effects in its
+    // four slots (soundColorFxSet()). A push switches the slots on and off;
+    // the chain is loaded again only when a button's preset changes. So a
+    // change of effect does not replace a running effect (no click), and
+    // the engine fades each slot in and out. A chain with a quick effect
+    // that the DJ chose keeps it until the first CFX push.
     bool on = false;
     for (int i = 0; i < kNumSoundColorFx; ++i) {
-        if (m_soundColorFxButtons[i]->get() <= 0) {
-            continue;
-        }
-        on = true;
-        EffectChainPresetPointer pPreset =
-                m_pChainPresetManager->getPreset(soundColorFxPreset(i));
-        if (pPreset) {
-            selected.append(pPreset);
-            names.append(soundColorFxName(i));
-        }
+        on = on || m_soundColorFxButtons[i]->get() > 0;
     }
-
-    // One effect: its own preset. Several: their effects in button order
-    // (DUB ECHO, SWEEP, NOISE, FILTER) in one chain, as many as the chain
-    // has slots.
-    EffectChainPresetPointer pPreset;
-    if (selected.size() == 1) {
-        pPreset = selected.first();
-    } else if (selected.size() > 1) {
-        QList<EffectPresetPointer> effects;
-        for (const auto& pChainPreset : std::as_const(selected)) {
-            for (const auto& pEffect : pChainPreset->effectPresets()) {
-                if (pEffect && !pEffect->isEmpty() && effects.size() < kNumEffectsPerUnit) {
-                    effects.append(pEffect);
-                }
+    const bool setChanged = soundColorFxSetNames() != m_soundColorFxSetNames;
+    for (auto it = m_quickEffectChains.constBegin(); it != m_quickEffectChains.constEnd(); ++it) {
+        const QuickEffectChainPointer& pChain = it.value();
+        const bool holdsSet = pChain->presetName() == kSoundColorFxSetName;
+        if ((on && !holdsSet) || (holdsSet && setChanged)) {
+            loadSoundColorFxSet(pChain);
+        }
+        if (pChain->presetName() == kSoundColorFxSetName) {
+            for (int i = 0; i < kNumSoundColorFx; ++i) {
+                ControlObject::set(
+                        ConfigKey(QuickEffectChain::formatEffectSlotGroup(it.key(), i),
+                                QStringLiteral("enabled")),
+                        m_soundColorFxButtons[i]->get() > 0 ? 1.0 : 0.0);
             }
-        }
-        pPreset = EffectChainPresetPointer::create(names.join(QStringLiteral(" + ")),
-                selected.first()->mixMode(),
-                selected.first()->superKnob(),
-                effects);
-    }
-
-    for (const auto& pChain : std::as_const(m_quickEffectChains)) {
-        if (pPreset && pChain->presetName() != pPreset->name()) {
-            // Keep the COLOR knob where it is: the knob on the deck does not
-            // move when the effect changes.
-            const double superValue = pChain->getSuperParameter();
-            pChain->loadChainPreset(pPreset);
-            pChain->setSuperParameter(superValue, true);
         }
         ControlObject::set(ConfigKey(pChain->group(), QStringLiteral("enabled")),
                 on ? 1.0 : 0.0);
     }
+    m_soundColorFxSetNames = soundColorFxSetNames();
+    // End of AI-generated text.
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+QStringList EffectsManager::soundColorFxSetNames() const {
+    QStringList names;
+    for (int i = 0; i < kNumSoundColorFx; ++i) {
+        names.append(soundColorFxPreset(i));
+    }
+    return names;
+}
+
+EffectChainPresetPointer EffectsManager::soundColorFxSet() const {
+    // Slot i holds the first effect of button i's preset, or nothing.
+    QList<EffectPresetPointer> effects;
+    EffectChainMixMode::Type mixMode = EffectChainMixMode::DrySlashWet;
+    for (int i = 0; i < kNumSoundColorFx; ++i) {
+        const EffectChainPresetPointer pChainPreset =
+                m_pChainPresetManager->getPreset(soundColorFxPreset(i));
+        EffectPresetPointer pEffect;
+        if (pChainPreset) {
+            if (i == 0) {
+                mixMode = pChainPreset->mixMode();
+            }
+            for (const auto& pPreset : pChainPreset->effectPresets()) {
+                if (pPreset && !pPreset->isEmpty()) {
+                    pEffect = pPreset;
+                    break;
+                }
+            }
+        }
+        effects.append(pEffect ? pEffect : EffectPresetPointer(new EffectPreset()));
+    }
+    return EffectChainPresetPointer::create(kSoundColorFxSetName, mixMode, 0.5, effects);
+}
+
+void EffectsManager::loadSoundColorFxSet(const QuickEffectChainPointer& pChain) {
+    // Keep the COLOR knob where it is: the knob on the deck does not move
+    // when the effect changes.
+    const double superValue = pChain->getSuperParameter();
+    pChain->loadChainPreset(soundColorFxSet());
+    pChain->setSuperParameter(superValue, true);
+}
+
+bool EffectsManager::soundColorFxOwnsChain(const QuickEffectChainPointer& pChain) const {
+    // Empty, the shipped default, the set, or only CFX effects (one of the
+    // CFX chains or a mix of them): the buttons may load the set at start.
+    const QString name = pChain->presetName();
+    if (name.isEmpty() || name == kSoundColorFxSetName) {
+        return true;
+    }
+    const EffectChainPresetPointer pDefault = m_pChainPresetManager->getDefaultQuickEffectPreset();
+    if (pDefault && name == pDefault->name()) {
+        return true;
+    }
+    for (const auto& pSlot : pChain->getEffectSlots()) {
+        if (!pSlot || !pSlot->isLoaded()) {
+            continue;
+        }
+        const EffectManifestPointer pManifest = pSlot->getManifest();
+        if (!pManifest || !pManifest->id().startsWith(QStringLiteral("org.mixtwo.colorfx."))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void EffectsManager::adoptSoundColorFxChains() {
+    for (const auto& pChain : std::as_const(m_quickEffectChains)) {
+        if (soundColorFxOwnsChain(pChain)) {
+            loadSoundColorFxSet(pChain);
+        }
+    }
+    m_soundColorFxSetNames = soundColorFxSetNames();
+}
+// End of AI-generated text.
 
 EffectsManager::~EffectsManager() {
     m_pMessenger->initiateShutdown();
@@ -254,6 +316,11 @@ void EffectsManager::setup() {
     // Mix Two: the Sound Color FX buttons own the QuickEffect chains. Put
     // the chains in the buttons' state now (all off at start), so a chain
     // restored from effects.xml does not stay on with a stale effect.
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // A chain gets the CFX set now only if it has no quick effect that the
+    // DJ chose (see soundColorFxOwnsChain()).
+    adoptSoundColorFxChains();
+    // End of AI-generated text.
     applySoundColorFx();
 }
 
@@ -318,6 +385,14 @@ void EffectsManager::addDeck(const ChannelHandleAndGroup& deckHandleGroup) {
     // previous state.
     if (m_initializedFromEffectsXml) {
         readEffectsXmlSingleDeck(deckHandleGroup.m_name);
+        // AI-generated (Claude Code). Start of AI-generated text.
+        // Mix Two: a deck added later gets the CFX set by the same rule.
+        const auto pChain = m_quickEffectChains.value(deckHandleGroup.m_name);
+        if (pChain && soundColorFxOwnsChain(pChain)) {
+            loadSoundColorFxSet(pChain);
+        }
+        applySoundColorFx();
+        // End of AI-generated text.
     }
 }
 

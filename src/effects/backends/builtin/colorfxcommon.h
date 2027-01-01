@@ -5,6 +5,7 @@
 // control, COLOR: centre-detented, no effect at the centre, one behaviour
 // to the left and another to the right.
 
+#include <algorithm>
 #include <cmath>
 
 #include "effects/backends/effectmanifest.h"
@@ -19,7 +20,11 @@ inline void setCommonManifest(const EffectManifestPointer& pManifest,
         const QString& description,
         const QString& colorDescription) {
     pManifest->setAddDryToWet(false);
-    pManifest->setEffectRampsFromDry(true);
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The engine fades between the dry sound and the effect sound when an
+    // effect is switched on or off (one buffer), so the effects do not.
+    pManifest->setEffectRampsFromDry(false);
+    // End of AI-generated text.
     pManifest->setId(id);
     pManifest->setName(name);
     pManifest->setShortName(name);
@@ -56,6 +61,64 @@ inline Turn turn(double color) {
 inline double sweepHz(double from, double to, double t) {
     return from * std::pow(to / from, t);
 }
+
+// AI-generated (Claude Code). Start of AI-generated text.
+// The effects work in blocks of kBlockFrames frames: the knob is smoothed
+// and the filter coefficients are computed once per block, so a fast turn
+// moves in steps of 0.7 ms (at 48 kHz) and not of one whole buffer.
+constexpr int kBlockFrames = 32;
+// Choice: the knob follows the controller with a time constant of 10 ms.
+constexpr double kKnobSeconds = 0.010;
+// Choice: the centre dead zone is 1 % of the turn (COLOR within 0.005 of
+// 0.5), so a knob that rests in its detent is a true bypass.
+constexpr double kDeadZone = 0.01;
+
+/// The smoothed COLOR knob of one effect state.
+class Knob {
+  public:
+    void reset() {
+        m_started = false;
+    }
+    /// Moves the value towards `target` by one block of `frames` frames and
+    /// returns it. The first call after reset() jumps to the target (the
+    /// engine fades the effect in).
+    double step(double target, int frames, double sampleRate) {
+        if (!m_started) {
+            m_value = target;
+            m_started = true;
+            return m_value;
+        }
+        const double a = 1.0 - std::exp(-frames / (kKnobSeconds * sampleRate));
+        m_value += (target - m_value) * a;
+        if (std::abs(target - m_value) < 1e-6) {
+            m_value = target;
+        }
+        return m_value;
+    }
+    /// True when the knob rests in the centre dead zone.
+    bool atCentre() const {
+        return m_started && std::abs(m_value - 0.5) * 2.0 <= kDeadZone;
+    }
+    double value() const {
+        return m_value;
+    }
+
+  private:
+    double m_value = 0.5;
+    bool m_started = false;
+};
+
+/// How much of the effect sound is heard, 0..1: 0 in the dead zone, then an
+/// S-curve up to 1 over `span` of the turn. So the effect comes in from the
+/// centre without a step.
+inline double wetWeight(double amount, double span) {
+    if (amount <= kDeadZone) {
+        return 0.0;
+    }
+    const double x = std::min(1.0, (amount - kDeadZone) / span);
+    return x * x * (3.0 - 2.0 * x);
+}
+// End of AI-generated text.
 
 /// A second-order biquad filter for one stereo channel pair (direct form I).
 class Biquad {

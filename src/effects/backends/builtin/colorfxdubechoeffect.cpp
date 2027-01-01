@@ -12,6 +12,12 @@ constexpr CSAMPLE_GAIN kFeedback = 0.6f;
 constexpr double kMidHz = 900.0;
 constexpr double kMidQ = 0.8;
 constexpr double kHighHz = 2800.0;
+// AI-generated (Claude Code). Start of AI-generated text.
+// Choice: the echo time glides with a time constant of 50 ms after a tempo
+// change; an echo below this level (-100 dBFS) counts as silent.
+constexpr double kDelayGlideSeconds = 0.050;
+constexpr CSAMPLE kSilentTail = 1e-5f;
+// End of AI-generated text.
 } // namespace
 
 // static
@@ -42,38 +48,79 @@ void ColorFxDubEchoEffect::processChannel(ColorFxDubEchoState* pState,
         const mixxx::EngineParameters& engineParameters,
         const EffectEnableState enableState,
         const GroupFeatureState& groupFeatures) {
-    const colorfx::Turn t = colorfx::turn(m_pColor->value());
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The knob is smoothed per block of colorfx::kBlockFrames frames; the
+    // echo time glides (time constant kDelayGlideSeconds) after a tempo
+    // change instead of jumping. The dry sound is not clamped. With the
+    // knob at rest in the centre and the echo tail below -100 dBFS, the
+    // output is the input, sample for sample.
+    const double target = m_pColor->value();
     const double sampleRate = engineParameters.sampleRate();
     const int frames = engineParameters.framesPerBuffer();
-    double delayFrames = kDelayBeats * beatfx::beatSeconds(groupFeatures) * sampleRate;
-    delayFrames = std::min(delayFrames, pState->line.frames() - 2.0);
+    double targetDelay = kDelayBeats * beatfx::beatSeconds(groupFeatures) * sampleRate;
+    targetDelay = std::min(targetDelay, pState->line.frames() - 2.0);
+    const bool targetAtCentre = std::abs(target - 0.5) * 2.0 <= colorfx::kDeadZone;
 
-    if (t.right) {
-        pState->band.set(colorfx::Biquad::Type::HighPass, kHighHz, 0.8, sampleRate);
+    if (targetAtCentre && pState->knob.atCentre() && pState->tailSilent &&
+            pState->prevSend == 0 && pState->prevSendHigh == 0) {
+        SampleUtil::copy(pOutput, pInput, engineParameters.samplesPerBuffer());
+        if (pState->delayFrames >= 0) {
+            // Once, when the bypass starts: no old echo comes back later.
+            pState->line.clear();
+            pState->band.clear();
+            pState->high.clear();
+            pState->delayFrames = -1;
+        }
     } else {
-        pState->band.set(colorfx::Biquad::Type::BandPass, kMidHz, kMidQ, sampleRate);
-    }
-    const auto sendTarget = static_cast<CSAMPLE_GAIN>(t.amount);
-    const RampingValue<CSAMPLE_GAIN> send(pState->prevSend, sendTarget, frames);
+        if (pState->delayFrames < 0) {
+            pState->delayFrames = targetDelay;
+        }
+        CSAMPLE peak = 0;
+        for (int start = 0; start < frames; start += colorfx::kBlockFrames) {
+            const int n = std::min(colorfx::kBlockFrames, frames - start);
+            const colorfx::Turn t = colorfx::turn(pState->knob.step(target, n, sampleRate));
+            const double d0 = pState->delayFrames;
+            const double glide = 1.0 - std::exp(-n / (kDelayGlideSeconds * sampleRate));
+            const double d1 = d0 + (targetDelay - d0) * glide;
+            pState->delayFrames = d1;
 
-    for (int f = 0; f < frames; ++f) {
-        CSAMPLE eL, eR;
-        pState->line.read(delayFrames, &eL, &eR);
-        const CSAMPLE_GAIN s = send.getNth(f);
-        // Only the chosen band enters the echo, scaled by the knob; the
-        // repeats feed back through the same band.
-        CSAMPLE inL = pInput[f * 2] * s;
-        CSAMPLE inR = pInput[f * 2 + 1] * s;
-        pState->band.run(&inL, &inR);
-        pState->line.write(colorfx::clampSample(inL + eL * kFeedback),
-                colorfx::clampSample(inR + eR * kFeedback));
-        pOutput[f * 2] = colorfx::clampSample(pInput[f * 2] + eL);
-        pOutput[f * 2 + 1] = colorfx::clampSample(pInput[f * 2 + 1] + eR);
+            pState->band.set(colorfx::Biquad::Type::BandPass, kMidHz, kMidQ, sampleRate);
+            pState->high.set(colorfx::Biquad::Type::HighPass, kHighHz, 0.8, sampleRate);
+            const double amount = t.amount <= colorfx::kDeadZone ? 0.0 : t.amount;
+            const auto midTarget = static_cast<CSAMPLE_GAIN>(t.right ? 0.0 : amount);
+            const auto highTarget = static_cast<CSAMPLE_GAIN>(t.right ? amount : 0.0);
+            const RampingValue<CSAMPLE_GAIN> mid(pState->prevSend, midTarget, n);
+            const RampingValue<CSAMPLE_GAIN> high(pState->prevSendHigh, highTarget, n);
+
+            const CSAMPLE* pIn = pInput + start * 2;
+            CSAMPLE* pOut = pOutput + start * 2;
+            for (int f = 0; f < n; ++f) {
+                CSAMPLE eL, eR;
+                pState->line.read(d0 + (d1 - d0) * (f + 1) / n, &eL, &eR);
+                const CSAMPLE_GAIN sMid = mid.getNth(f);
+                const CSAMPLE_GAIN sHigh = high.getNth(f);
+                // Only the chosen band enters the echo, scaled by the knob.
+                // The repeats go back into the line without the band filter.
+                CSAMPLE midL = pIn[f * 2] * sMid;
+                CSAMPLE midR = pIn[f * 2 + 1] * sMid;
+                pState->band.run(&midL, &midR);
+                CSAMPLE highL = pIn[f * 2] * sHigh;
+                CSAMPLE highR = pIn[f * 2 + 1] * sHigh;
+                pState->high.run(&highL, &highR);
+                pState->line.write(colorfx::clampSample(midL + highL + eL * kFeedback),
+                        colorfx::clampSample(midR + highR + eR * kFeedback));
+                pOut[f * 2] = pIn[f * 2] + eL;
+                pOut[f * 2 + 1] = pIn[f * 2 + 1] + eR;
+                peak = std::max(peak, std::max(std::abs(eL), std::abs(eR)));
+            }
+            pState->prevSend = midTarget;
+            pState->prevSendHigh = highTarget;
+        }
+        pState->tailSilent = peak < kSilentTail;
     }
+    // End of AI-generated text.
 
     if (enableState == EffectEnableState::Disabling) {
         pState->clear();
-    } else {
-        pState->prevSend = sendTarget;
     }
 }

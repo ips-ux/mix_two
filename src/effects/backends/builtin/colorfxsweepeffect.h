@@ -17,11 +17,21 @@ class ColorFxSweepState : public EffectState {
         band.clear();
         envelope = 0;
         gateGain = 1;
+        // AI-generated (Claude Code). Start of AI-generated text.
+        knob.reset();
+        prevWet = 0;
+        prevRight = false;
+        // End of AI-generated text.
     }
 
     colorfx::Biquad band;
     CSAMPLE envelope; // the gate's level follower
     CSAMPLE gateGain;
+    // AI-generated (Claude Code). Start of AI-generated text.
+    colorfx::Knob knob;
+    CSAMPLE prevWet; // the share of the effect sound at the last frame
+    bool prevRight;  // the side of the knob in the last block
+    // End of AI-generated text.
 };
 
 class ColorFxSweepEffect : public EffectProcessorImpl<ColorFxSweepState> {

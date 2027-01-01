@@ -11,7 +11,13 @@ constexpr double kAttackSeconds = 0.002;
 constexpr double kReleaseSeconds = 0.06;
 // Band-pass (right): fixed centre, Q rising as the band narrows.
 constexpr double kBandHz = 1100.0;
-constexpr double kMinQ = 0.7;
+// AI-generated (Claude Code). Start of AI-generated text.
+// Choice: the widest band-pass has Q 0.5 (it was 0.7), and the band-pass
+// comes in over the first 25 % of the turn, the gate over the first 5 %.
+constexpr double kMinQ = 0.5;
+constexpr double kBandFadeSpan = 0.25;
+constexpr double kGateFadeSpan = 0.05;
+// End of AI-generated text.
 constexpr double kMaxQ = 12.0;
 } // namespace
 
@@ -44,46 +50,85 @@ void ColorFxSweepEffect::processChannel(ColorFxSweepState* pState,
         const EffectEnableState enableState,
         const GroupFeatureState& groupFeatures) {
     Q_UNUSED(groupFeatures);
-    const colorfx::Turn t = colorfx::turn(m_pColor->value());
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // The knob is smoothed and the band-pass is set once per block of
+    // colorfx::kBlockFrames frames. The effect comes in from the centre: the
+    // gate over kGateFadeSpan of the turn, the band-pass over kBandFadeSpan
+    // (its widest setting is already far from the dry sound). With the knob
+    // at rest in the centre, the output is the input, sample for sample.
+    const double target = m_pColor->value();
     const double sampleRate = engineParameters.sampleRate();
     const int frames = engineParameters.framesPerBuffer();
+    const bool targetAtCentre = std::abs(target - 0.5) * 2.0 <= colorfx::kDeadZone;
 
-    if (t.amount < 0.01) {
+    if (targetAtCentre && pState->knob.atCentre() && pState->prevWet == 0) {
         SampleUtil::copy(pOutput, pInput, engineParameters.samplesPerBuffer());
-        pState->clear();
-    } else if (t.right) {
-        const double q = kMinQ * std::pow(kMaxQ / kMinQ, t.amount);
-        pState->band.set(colorfx::Biquad::Type::BandPass, kBandHz, q, sampleRate);
-        // A band-pass loses level as it narrows; make up some of it.
-        const CSAMPLE makeup = static_cast<CSAMPLE>(1.0 + 0.5 * t.amount);
-        for (int f = 0; f < frames; ++f) {
-            CSAMPLE l = pInput[f * 2];
-            CSAMPLE r = pInput[f * 2 + 1];
-            pState->band.run(&l, &r);
-            pOutput[f * 2] = colorfx::clampSample(l * makeup);
-            pOutput[f * 2 + 1] = colorfx::clampSample(r * makeup);
-        }
+        pState->band.clear();
+        pState->envelope = 0;
+        pState->gateGain = 1;
     } else {
-        const CSAMPLE threshold = kGateMaxThreshold * static_cast<CSAMPLE>(t.amount);
-        const CSAMPLE attack = static_cast<CSAMPLE>(1.0 - std::exp(-1.0 / (kAttackSeconds * sampleRate)));
-        const CSAMPLE release = static_cast<CSAMPLE>(1.0 - std::exp(-1.0 / (kReleaseSeconds * sampleRate)));
-        for (int f = 0; f < frames; ++f) {
-            const CSAMPLE l = pInput[f * 2];
-            const CSAMPLE r = pInput[f * 2 + 1];
-            const CSAMPLE peak = std::max(std::abs(l), std::abs(r));
-            pState->envelope += (peak - pState->envelope) * (peak > pState->envelope ? attack : release);
-            // Below the threshold the gain falls off as the square of the
-            // shortfall: tighter the farther left the knob is.
-            CSAMPLE target = 1.0f;
-            if (pState->envelope < threshold) {
-                const CSAMPLE ratio = pState->envelope / threshold;
-                target = ratio * ratio;
+        const CSAMPLE attack = static_cast<CSAMPLE>(
+                1.0 - std::exp(-1.0 / (kAttackSeconds * sampleRate)));
+        const CSAMPLE release = static_cast<CSAMPLE>(
+                1.0 - std::exp(-1.0 / (kReleaseSeconds * sampleRate)));
+        for (int start = 0; start < frames; start += colorfx::kBlockFrames) {
+            const int n = std::min(colorfx::kBlockFrames, frames - start);
+            const colorfx::Turn t = colorfx::turn(pState->knob.step(target, n, sampleRate));
+            if (t.right != pState->prevRight) {
+                // The other side starts from rest; the knob is in the dead
+                // zone here, so nothing of it is heard.
+                pState->band.clear();
+                pState->envelope = 0;
+                pState->gateGain = 1;
+                pState->prevRight = t.right;
             }
-            pState->gateGain += (target - pState->gateGain) * (target > pState->gateGain ? attack : release);
-            pOutput[f * 2] = l * pState->gateGain;
-            pOutput[f * 2 + 1] = r * pState->gateGain;
+            const CSAMPLE* pIn = pInput + start * 2;
+            CSAMPLE* pOut = pOutput + start * 2;
+            const double wet = colorfx::wetWeight(
+                    t.amount, t.right ? kBandFadeSpan : kGateFadeSpan);
+            const CSAMPLE w0 = pState->prevWet;
+            const CSAMPLE dw = (static_cast<CSAMPLE>(wet) - w0) / n;
+            if (t.right) {
+                const double q = kMinQ * std::pow(kMaxQ / kMinQ, t.amount);
+                pState->band.set(colorfx::Biquad::Type::BandPass, kBandHz, q, sampleRate);
+                // A band-pass loses level as it narrows; make up some of it.
+                const CSAMPLE makeup = static_cast<CSAMPLE>(1.0 + 0.5 * t.amount);
+                for (int f = 0; f < n; ++f) {
+                    const CSAMPLE x0 = pIn[f * 2];
+                    const CSAMPLE x1 = pIn[f * 2 + 1];
+                    CSAMPLE l = x0;
+                    CSAMPLE r = x1;
+                    pState->band.run(&l, &r);
+                    const CSAMPLE w = w0 + dw * (f + 1);
+                    pOut[f * 2] = x0 + w * (l * makeup - x0);
+                    pOut[f * 2 + 1] = x1 + w * (r * makeup - x1);
+                }
+            } else {
+                const CSAMPLE threshold = kGateMaxThreshold * static_cast<CSAMPLE>(t.amount);
+                for (int f = 0; f < n; ++f) {
+                    const CSAMPLE l = pIn[f * 2];
+                    const CSAMPLE r = pIn[f * 2 + 1];
+                    const CSAMPLE peak = std::max(std::abs(l), std::abs(r));
+                    pState->envelope += (peak - pState->envelope) *
+                            (peak > pState->envelope ? attack : release);
+                    // Below the threshold the gain falls off as the square
+                    // of the shortfall: tighter the farther left the knob is.
+                    CSAMPLE gainTarget = 1.0f;
+                    if (pState->envelope < threshold) {
+                        const CSAMPLE ratio = pState->envelope / threshold;
+                        gainTarget = ratio * ratio;
+                    }
+                    pState->gateGain += (gainTarget - pState->gateGain) *
+                            (gainTarget > pState->gateGain ? attack : release);
+                    const CSAMPLE w = w0 + dw * (f + 1);
+                    pOut[f * 2] = l + w * (l * pState->gateGain - l);
+                    pOut[f * 2 + 1] = r + w * (r * pState->gateGain - r);
+                }
+            }
+            pState->prevWet = static_cast<CSAMPLE>(wet);
         }
     }
+    // End of AI-generated text.
 
     if (enableState == EffectEnableState::Disabling) {
         pState->clear();
