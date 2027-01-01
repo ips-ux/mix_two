@@ -211,6 +211,18 @@ PioneerDDJ800.showDeckOnSide = function(deck) {
     PioneerDDJ800.setSideAlt(deck % 2 === 0 ? "left_deck_alt" : "right_deck_alt", deck >= 2 ? 1 : 0);
 };
 
+// AI-generated (Claude Code). Start of AI-generated text.
+// True when the side of deck index "deck" (0-3) shows that deck. With fewer
+// than 3 decks every deck shows.
+PioneerDDJ800.isShownDeck = function(deck) {
+    if (PioneerDDJ800.numDecks < 3) {
+        return true;
+    }
+    const alt = engine.getValue("[Skin]", deck % 2 === 0 ? "left_deck_alt" : "right_deck_alt") ? 1 : 0;
+    return (deck >= 2 ? 1 : 0) === alt;
+};
+// End of AI-generated text.
+
 PioneerDDJ800.setSideAlt = function(control, alt) {
     if (PioneerDDJ800.numDecks >= 3 && engine.getValue("[Skin]", control) !== alt) {
         engine.setValue("[Skin]", control, alt);
@@ -729,10 +741,14 @@ PioneerDDJ800.initMixer = function() {
     PioneerDDJ800.connectLed("[Master]", "main_cue", S.globalNote, 0x62);
 
     // Crossfader start (sent by the controller when fader start is enabled).
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // With 3 or 4 decks a side of the controller shows one of two decks (1/3
+    // or 2/4). The hidden deck of that side does not start or go back.
+    // End of AI-generated text.
     const crossfaderStart = function(orientation, action) {
         for (let deck = 0; deck < PioneerDDJ800.numDecks; deck++) {
             const group = PioneerDDJ800.deckGroup(deck);
-            if (engine.getValue(group, "orientation") === orientation) {
+            if (engine.getValue(group, "orientation") === orientation && PioneerDDJ800.isShownDeck(deck)) {
                 action(group);
             }
         }

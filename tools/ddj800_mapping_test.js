@@ -954,33 +954,75 @@ check("instant double checks leave both sides at 0", values["[Skin],left_deck_al
     send(0x91, 0x66, 0x7F);
     check("fader start: channel fader start still sets play", did(m, "[Channel2]", "play", 1));
 
+    // AI-generated (Claude Code). Start of AI-generated text.
+    // With 3 or 4 decks the crossfader start acts only on the deck that its
+    // side of the controller shows, not on the hidden partner (1/3, 2/4).
+    const sides = (left, right) => { values["[Skin],left_deck_alt"] = left; values["[Skin],right_deck_alt"] = right; };
+    const untouched = (from, groups) => groups.every(g => !did(from, g, "cue_set") && !did(from, g, "cue_gotoandstop") && !did(from, g, "play"));
     reset();
     values["[Channel1],orientation"] = 0; values["[Channel3],orientation"] = 0;
     values["[Channel3],play"] = 1;
     values["[Channel2],orientation"] = 1; values["[Channel4],orientation"] = 2;
+    sides(0, 0);
     m = sets.length;
     send(0x96, 0x52, 0x7F);
-    check("fader start: crossfader back left, paused deck -> cue_set", did(m, "[Channel1]", "cue_set", 1) && !did(m, "[Channel1]", "cue_gotoandstop"));
-    check("fader start: crossfader back left, playing deck -> cue_gotoandstop", did(m, "[Channel3]", "cue_gotoandstop", 1) && !did(m, "[Channel3]", "cue_set"));
-    check("fader start: crossfader back left leaves other orientations", ["[Channel2]", "[Channel4]"].every(g => !did(m, g, "cue_set") && !did(m, g, "cue_gotoandstop")));
+    check("fader start: crossfader back left, side on deck 1, paused -> cue_set", did(m, "[Channel1]", "cue_set", 1) && !did(m, "[Channel1]", "cue_gotoandstop"));
+    check("fader start: crossfader back left, side on deck 1 -> deck 3 untouched", untouched(m, ["[Channel3]"]));
+    sides(1, 0);
+    m = sets.length;
+    send(0x96, 0x52, 0x7F);
+    check("fader start: crossfader back left, side on deck 3, playing -> cue_gotoandstop", did(m, "[Channel3]", "cue_gotoandstop", 1) && !did(m, "[Channel3]", "cue_set"));
+    check("fader start: crossfader back left, side on deck 3 -> deck 1 untouched", untouched(m, ["[Channel1]"]));
+    check("fader start: crossfader back left leaves other orientations", untouched(m, ["[Channel2]", "[Channel4]"]));
 
     reset();
     values["[Channel2],orientation"] = 2; values["[Channel4],orientation"] = 2;
     values["[Channel4],play"] = 1;
     values["[Channel1],orientation"] = 0; values["[Channel3],orientation"] = 1;
+    sides(0, 0);
     m = sets.length;
     send(0x96, 0x53, 0x7F);
-    check("fader start: crossfader back right, paused deck -> cue_set", did(m, "[Channel2]", "cue_set", 1) && !did(m, "[Channel2]", "cue_gotoandstop"));
-    check("fader start: crossfader back right, playing deck -> cue_gotoandstop", did(m, "[Channel4]", "cue_gotoandstop", 1) && !did(m, "[Channel4]", "cue_set"));
-    check("fader start: crossfader back right leaves other orientations", ["[Channel1]", "[Channel3]"].every(g => !did(m, g, "cue_set") && !did(m, g, "cue_gotoandstop")));
+    check("fader start: crossfader back right, side on deck 2, paused -> cue_set", did(m, "[Channel2]", "cue_set", 1) && !did(m, "[Channel2]", "cue_gotoandstop"));
+    check("fader start: crossfader back right, side on deck 2 -> deck 4 untouched", untouched(m, ["[Channel4]"]));
+    sides(0, 1);
+    m = sets.length;
+    send(0x96, 0x53, 0x7F);
+    check("fader start: crossfader back right, side on deck 4, playing -> cue_gotoandstop", did(m, "[Channel4]", "cue_gotoandstop", 1) && !did(m, "[Channel4]", "cue_set"));
+    check("fader start: crossfader back right leaves other orientations and deck 2", untouched(m, ["[Channel1]", "[Channel2]", "[Channel3]"]));
 
     reset();
-    values["[Channel1],orientation"] = 0; values["[Channel2],orientation"] = 2;
+    values["[Channel1],orientation"] = 0; values["[Channel3],orientation"] = 0; values["[Channel2],orientation"] = 2;
+    sides(0, 0);
     m = sets.length;
     send(0x96, 0x50, 0x7F);
     send(0x96, 0x51, 0x7F);
     check("fader start: crossfader start still sets play", did(m, "[Channel1]", "play", 1) && did(m, "[Channel2]", "play", 1));
+    check("fader start: crossfader start left, side on deck 1 -> only [Channel1] plays", untouched(m, ["[Channel3]"]));
+    sides(1, 0);
+    m = sets.length;
+    send(0x96, 0x50, 0x7F);
+    check("fader start: crossfader start left, side on deck 3 -> only [Channel3] plays", did(m, "[Channel3]", "play", 1) && untouched(m, ["[Channel1]"]));
+    // A deck of the right side set to the left crossfader side still starts
+    // when its side shows it.
     reset();
+    values["[Channel1],orientation"] = 0; values["[Channel2],orientation"] = 0;
+    sides(0, 0);
+    m = sets.length;
+    send(0x96, 0x50, 0x7F);
+    check("fader start: crossfader start left starts deck 2 when it is set to the left", did(m, "[Channel1]", "play", 1) && did(m, "[Channel2]", "play", 1));
+    // 2 decks: the side values play no part.
+    reset();
+    values["[Channel1],orientation"] = 0; values["[Channel2],orientation"] = 0;
+    sides(1, 1);
+    const savedDecks = P.numDecks;
+    P.numDecks = 2;
+    m = sets.length;
+    send(0x96, 0x50, 0x7F);
+    P.numDecks = savedDecks;
+    check("fader start: 2 decks, crossfader start ignores the side values", did(m, "[Channel1]", "play", 1) && did(m, "[Channel2]", "play", 1));
+    sides(0, 0);
+    reset();
+    // End of AI-generated text.
 }
 
 // BEAT FX ON/OFF flashes while the effect is on (manual p.65).
