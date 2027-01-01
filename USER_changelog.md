@@ -22,6 +22,18 @@ Writing rules for this file (ASD-STE100):
 ## Unreleased (2026-10-27)
 
 <!-- AI-generated (Claude Code). Start of AI-generated text. -->
+### Mix Two has its own name and program file
+
+- The window, the dialogs and the About box show Mix Two. The program file is
+  mixtwo.exe on Windows and mixtwo on Linux.
+- The icon is provisional.
+- An installer for Mix Two does not remove Mixxx. There is no installer yet,
+  because Mix Two still uses the settings folder of Mixxx.
+- Mix Two can read a broadcast password that Mixxx saved. It does not change
+  or delete that password.
+<!-- End of AI-generated text. -->
+
+<!-- AI-generated (Claude Code). Start of AI-generated text. -->
 ### Pad FX and Release FX settings
 
 - Preferences > Effects has a new tab: Release FX and Pad FX.
